@@ -11,7 +11,8 @@
     $('qrStatus').classList.toggle('error', error);
   }
   async function post(path, data = {}) {
-    const response = await fetch(endpoint + path, {method: 'POST', credentials: 'same-origin',
+    const choice = path==='/open' && config.shared ? config.branch_id : new URLSearchParams(location.search).get('branch');
+    const response = await fetch(endpoint + path + (choice?'?branch='+encodeURIComponent(choice):''), {method: 'POST', credentials: 'same-origin',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content},
       body: JSON.stringify(data)});
     let result;
@@ -44,21 +45,36 @@
     $('qrCooldown').textContent = cooldown ? 'Следующее открытие через ' + cooldown + ' с' : '';
   }
   function render(data) {
+    if(config.shared && data.shared && (config.branch_id||'')!==(data.branch_id||'')){location.reload();return;}
     currentState = data.state;
     nextHoursChange=data.access_hours?.next_change_at?Date.parse(data.access_hours.next_change_at)+(data.server_time?Date.now()-data.server_time*1000:0):0;
     const closed=data.state==='closed';
     const verified = ['active', 'no_pass'].includes(data.state) && data.verified === true;
     const active = data.state === 'active';
-    $('qrPhoneForm').hidden = verified||closed;
+    const choosing=data.state==='choose_branch';
+    $('qrBranches').hidden=!choosing;
+    $('qrChangeBranch').hidden=!(data.can_choose||data.verify_for_others);
+    $('qrChangeBranch').href=endpoint+(data.verify_for_others?'?branch=choose':'');
+    $('qrChangeBranch').textContent=data.verify_for_others?'Подтвердить номер для других филиалов':'Выбрать другой филиал';
+    $('qrBranches').replaceChildren();
+    if(choosing)for(const branch of data.branches){
+      const link=document.createElement('a');link.className='gate-action';link.textContent=branch.name;
+      link.href=endpoint+'?branch='+encodeURIComponent(branch.id);$('qrBranches').append(link);
+    }
+    $('qrPhoneForm').hidden = verified||closed||choosing;
     $('qrCodeForm').hidden = true;
     $('qrOpen').hidden = !active;
-    $('qrForget').hidden = !verified;
+    $('qrForget').hidden = !(verified||choosing);
     $('qrPreferences').hidden = !verified || !data.preferences_url || data.is_temporary === true;
     if (data.preferences_url && !data.is_temporary) $('qrPreferences').href = data.preferences_url;
     $('qrBadge').textContent = closed?'Вне рабочих часов':active ? 'Пропуск действует' : verified ? 'Нет пропуска' : 'Вход по телефону';
     $('qrBadge').classList.toggle('active', active);
     $('qrHeading').textContent = closed?'Сейчас доступ закрыт':verified ? (active ? (data.user_name || 'Добро пожаловать') : 'Пропуск не действует') : 'Ваш номер телефона';
-    $('qrDescription').textContent = closed?data.message:verified ? (active ? 'Вы рядом с воротами? Нажмите кнопку, чтобы открыть.' : 'Свяжитесь с администратором филиала, чтобы получить доступ.') : 'Проверим пропуск в этом филиале. При первом входе подтвердите номер кодом из сообщения.';
+    $('qrDescription').textContent = closed?data.message:verified ? (active ? 'Вы рядом с воротами? Нажмите кнопку, чтобы открыть.' : 'Свяжитесь с администратором филиала, чтобы получить доступ.') : 'При первом входе подтвердите номер кодом из сообщения.';
+    if(choosing){
+      $('qrHeading').textContent='Выберите филиал';$('qrBadge').textContent='Номер подтверждён';
+      $('qrDescription').textContent='Укажите филиал, в который вы направляетесь.';
+    }
     cooldownUntil = Math.max(cooldownUntil, Date.now() + (data.retry_after || 0) * 1000);
     expiresAt = data.expires_at ? Date.now() + Date.parse(data.expires_at) - (data.server_time ? data.server_time * 1000 : Date.now()) : 0;
     const pending = data.challenge;
@@ -142,6 +158,6 @@
   render(config);
   refresh();
   setInterval(tick, 250);
-  setInterval(() => { if (['active', 'no_pass','closed'].includes(currentState)) refresh(); }, 10000);
+  setInterval(() => { if (['active', 'no_pass','closed','choose_branch'].includes(currentState)) refresh(); }, 10000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 })();

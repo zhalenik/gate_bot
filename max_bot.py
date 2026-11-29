@@ -24,7 +24,6 @@ from polling_lock import PollingAlreadyRunning, polling_lease
 _RUNTIME: MaxBot | None = None
 _READY = threading.Event()
 _RUNNING = threading.Event()
-PAGE_SIZE = 20
 CALLBACK_MAX_AGE_SECONDS = 120
 
 
@@ -227,61 +226,22 @@ class MaxBot:
             from bot_workflows import BotWorkflows
             self.workflows = BotWorkflows(service, state)
 
-    def menu(self, user_id: str, *, page: int = 0, prefix: str = "") -> dict[str, Any]:
-        sections = self.service.menu_for_identity("max", user_id)
-        actions: list[tuple[dict[str, Any], dict[str, Any]]] = []
-        for section in sections:
-            for button in section.get("buttons", []):
-                if button.get("type") == "admin" and self.workflows and getattr(self.service, "desk", None):
-                    continue
-                if button.get("type") == "admin" or (section.get("active") and button.get("type") == "gate"):
-                    actions.append((section, button))
-        pages = max(1, (len(actions) + PAGE_SIZE - 1) // PAGE_SIZE)
-        page = min(max(page, 0), pages - 1)
-        rows: list[list[dict[str, str]]] = []
-        for section, button in actions[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
-            label = f"{section['branch_name']} · {button['label']}"[:128]
-            if button['type'] == 'gate' and section.get('retry_after'):
-                rows.append([{'type': 'callback', 'text': f"Подождите {section['retry_after']} с", 'payload': 'm:0'}])
-                continue
-            rows.append([{
-                "type": "callback", "text": label,
-                "payload": _action("g" if button["type"] == "gate" else "a", section["branch_id"], button["id"]),
-            }])
-        if pages > 1:
-            nav: list[dict[str, str]] = []
-            if page > 0:
-                nav.append({"type": "callback", "text": "← Назад", "payload": f"m:{page - 1}"})
-            if page + 1 < pages:
-                nav.append({"type": "callback", "text": "Далее →", "payload": f"m:{page + 1}"})
-            rows.append(nav)
-        rows.append([{"type": "callback", "text": "Обновить доступ", "payload": f"m:{page}"}])
-        if self.workflows:
-            for action in self.workflows.actions('max', user_id)[:20]:
-                rows.append([{'type': 'link', 'text': action['label'][:128], 'url': action['url']} if action.get('url') else
-                             {'type': 'callback', 'text': action['label'][:128], 'payload': action['callback']}])
-        if not sections:
-            rows.append([{"type": "request_contact", "text": "Поделиться номером"}])
-            explanation = (
-                "Чтобы найти ваши пропуски, нажмите «Поделиться номером». "
-                "Номер должен совпадать с номером в записи на услугу. "
-                "Можно также открыть персональную ссылку из уведомления."
-            )
-        elif not any(section.get("active") for section in sections):
-            explanation = "Сейчас активных пропусков нет. Доступ появится в установленное время перед вашей записью. При необходимости свяжитесь с администратором."
-        else:
-            explanation = "Выберите ворота нужного филиала или свяжитесь с администратором."
-            if pages > 1:
-                explanation += f" Страница {page + 1} из {pages}."
-        text = ((prefix + "\n\n") if prefix else "") + explanation
-        return {"text": text[:4000], "attachments": _keyboard(rows)}
+    def menu(self, user_id: str, *, page: int = 0, prefix: str = "", branch_id=None) -> dict[str, Any]:
+        from bot_menu import gate_menu
+        text,actions,need_contact=gate_menu(self,'max',user_id,page,branch_id,_action)
+        rows=[[{'type':'link','text':action['label'],'url':action['url']} if action.get('url') else
+               {'type':'callback','text':action['label'],'payload':action['callback']} for action in row]
+              for row in actions]
+        if need_contact:
+            rows.append([{'type':'request_contact','text':'Поделиться номером'}])
+        return {'text':((prefix+'\n\n' if prefix else '')+text)[:4000],'attachments':_keyboard(rows)}
 
     def _send(self, update: IncomingUpdate, text: str, *, attachments: Any = None) -> None:
         target = {"chat_id": update.chat_id} if update.chat_id is not None else {"user_id": int(update.user_id)}
         self.api.send_message(text=text[:4000], attachments=attachments, **target)
 
-    def _send_menu(self, update: IncomingUpdate, *, prefix: str = "") -> None:
-        menu = self.menu(update.user_id, prefix=prefix)
+    def _send_menu(self, update: IncomingUpdate, *, prefix: str = "", branch_id=None) -> None:
+        menu = self.menu(update.user_id, prefix=prefix, branch_id=branch_id)
         previous = self.state.get_checkpoint(self.namespace, 'menu:' + update.user_id, {})
         if previous.get('message_id') and hasattr(self.api, 'edit_message'):
             try:
@@ -383,7 +343,7 @@ class MaxBot:
             if token:
                 result = self.service.bind_token("max", update.user_id, token)
                 prefix = result.get("message", "")
-            self._send_menu(update, prefix=prefix)
+            self._send_menu(update, prefix=prefix, branch_id='')
         elif any(a.get("type") == "contact" for a in update.attachments):
             phone = verified_contact_phone(update, self._token)
             if phone is None:
@@ -410,11 +370,16 @@ class MaxBot:
                     return
             if update.text.strip().lower() not in {"/menu", "/help", "меню", "помощь", ""}:
                 prefix = "Для управления используйте кнопки. Введённый вручную номер телефона не подтверждает владельца."
-            self._send_menu(update, prefix=prefix)
+            self._send_menu(update, prefix=prefix, branch_id='')
 
     def _handle_callback(self, update: IncomingUpdate, *, stop_event: threading.Event | None = None) -> None:
         answer = {"chat_id": update.chat_id or update.user_id}
         value = update.callback_payload
+        if value=='contact:own':
+            self.api.answer_callback(update.callback_id, **answer)
+            self._send(update,'Поделитесь своим номером, чтобы получать пропуска всех филиалов.',
+                       attachments=_keyboard([[{'type':'request_contact','text':'Поделиться номером'}]]))
+            return
         if value.startswith('x:') and self.workflows:
             try:
                 view = self.workflows.action('max', update.user_id, value)
@@ -426,8 +391,10 @@ class MaxBot:
                 previous['refresh_at'] = time.time() + 300
                 self.state.set_checkpoint(self.namespace, 'menu:' + update.user_id, previous)
             return
-        if re.fullmatch(r"m:\d{1,6}", value):
-            menu = self.menu(update.user_id, page=int(value[2:]))
+        from bot_menu import navigation
+        destination=navigation(value)
+        if destination:
+            menu = self.menu(update.user_id,branch_id=destination[0],page=destination[1])
             if update.has_message:
                 self.api.answer_callback(update.callback_id, message=menu, **answer)
             else:

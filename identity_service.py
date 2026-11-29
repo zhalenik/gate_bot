@@ -124,6 +124,8 @@ class IdentityService:
                 db.execute('ALTER TABLE branch_registrations ADD COLUMN yclients_enabled INTEGER NOT NULL DEFAULT 1')
             if 'connection_mode' not in registration_columns:
                 db.execute('ALTER TABLE branch_registrations ADD COLUMN connection_mode TEXT NOT NULL DEFAULT "direct"')
+        from phone_people import PhonePeople
+        self.people = PhonePeople(self)
 
     @contextmanager
     def transaction(self, db=None):

@@ -49,6 +49,8 @@ class ProductNotifications:
         self._last_modem = None
         self._last_error = None
         with self.store.connect() as db:
+            from native_gate import setup
+            setup(db)
             db.execute('CREATE TABLE IF NOT EXISTS message_outbox(id TEXT PRIMARY KEY,audience TEXT NOT NULL,event TEXT NOT NULL,branch_id TEXT,channel TEXT NOT NULL,recipient TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL,created REAL NOT NULL,updated REAL NOT NULL,result TEXT)')
             db.execute('CREATE TABLE IF NOT EXISTS notification_inbox(id TEXT PRIMARY KEY,person_id TEXT NOT NULL,branch_id TEXT,event TEXT NOT NULL,payload TEXT NOT NULL,created REAL NOT NULL,read_at REAL)')
             db.execute('CREATE TABLE IF NOT EXISTS message_effects(id TEXT PRIMARY KEY,state TEXT NOT NULL,result TEXT,created REAL NOT NULL)')
@@ -65,7 +67,7 @@ class ProductNotifications:
 
     def _enqueue(self, key, audience, event, branch, channel, target, payload, db):
         key = hashlib.sha256(key.encode()).hexdigest()
-        if channel == 'push':
+        if channel == 'push' and event != 'ble_result':
             from pwa_service import client_push_text
             payload = {**payload,'text':client_push_text(event)}
         db.execute('INSERT OR IGNORE INTO message_outbox VALUES(?,?,?,?,?,?,?,"pending",?,?,NULL)',
@@ -112,6 +114,55 @@ class ProductNotifications:
         event = 'access_granted'
         from message_templates import pass_link
         text = pass_link(config.BASE_URL + '/opn/' + token)
+        stamp = [payload.get('access_revision',0),payload.get('access_expires')]
+        self._client_channels(token, payload, prefs, event, text, stamp, only_channel=only_channel)
+
+    def _beacon_bots(self, db, phone, branch_id):
+        """Only verified global bots can deliver an unattributed or guest response."""
+        if not client_delivery_enabled(db,branch_id):
+            return {}
+        contacts=self.identity.people.contacts(phone)
+        if not contacts:
+            return {}
+        cards=[(token,card) for token,card in self.identity.people.cards(phone).items()
+               if not card.get('is_temporary') and (branch_id is None or str(card['branch_id'])==str(branch_id))]
+        if not cards:
+            return contacts
+        allowed={}
+        for token,card in cards:
+            if not card.get('mailing_enabled') or not client_delivery_enabled(db,card['branch_id']):
+                continue
+            prefs=self.identity.prefs_for_token(token)
+            for channel,field in (('telegram','tg_id'),('max','max_id')):
+                if channel in contacts and str(card.get(field))==contacts[channel] and prefs['effective_channels'].get(channel):
+                    allowed[channel]=contacts[channel]
+        return allowed
+
+    def beacon_result(self, phone, token, text, request_id):
+        with self.store.connect() as db:
+            current=self.links.load_links().get(token) if token else None
+            if token and (not current or current.get('system_phone') or normalize_phone(current.get('phone'))!=phone):
+                return
+            if not current or current.get('is_temporary'):
+                branch_id=str(current['branch_id']) if current else None
+                for channel,target in self._beacon_bots(db,phone,branch_id).items():
+                    self._enqueue(json.dumps([request_id,channel,target]),'client','ble_result',None,
+                                  channel,target,{'text':text,'phone':phone,'beacon_branch':branch_id},db)
+                return
+            if not current.get('mailing_enabled'):
+                return
+            try:
+                prefs = self.identity.prefs_for_token(token)
+            except (ValueError,PermissionError):
+                return
+            if prefs['enabled'] and client_delivery_enabled(db,current['branch_id']):
+                self._client_channels(token,current,prefs,'ble_result',text,[request_id])
+
+    def _client_channels(self,token,payload,prefs,event,text,stamp,*,only_channel=None):
+        revision = payload.get('access_revision',0) if event=='access_granted' else None
+        metadata = {'text':text,'token':token,'revision':revision,'person_id':prefs['person_id']}
+        if event=='ble_result':
+            metadata['phone'] = normalize_phone(payload.get('phone'))
         targets = {'telegram': payload.get('tg_id'), 'max': payload.get('max_id'),
                    'sms': payload.get('phone'),
                    'email': prefs.get('email') if prefs.get('email_verified') else None}
@@ -122,10 +173,9 @@ class ProductNotifications:
                 if channel == 'push':
                     if enabled:
                         for target in self.pwa.targets(db,token,payload.get('branch_id'),prefs['person_id']):
-                            key=json.dumps([token,event,payload.get('access_revision',0),payload.get('access_expires'),'push',target])
+                            key=json.dumps([token,event,*stamp,'push',target])
                             self._enqueue(key,'client',event,payload.get('branch_id'),'push',target,
-                                {'text':text,'token':token,'revision':payload.get('access_revision',0),
-                                 'person_id':prefs['person_id'],'preference_channel':'push'},db)
+                                {**metadata,'preference_channel':'push'},db)
                     continue
                 target = targets.get(channel)
                 physical_channel = channel
@@ -141,10 +191,9 @@ class ProductNotifications:
                     physical_channel, target = plan['provider'], plan['target']
                 if not enabled or not target:
                     continue
-                key = json.dumps([token, event, payload.get('access_revision', 0), payload.get('access_expires'), physical_channel, target])
+                key = json.dumps([token,event,*stamp,physical_channel,target])
                 self._enqueue(key, 'client', event, payload.get('branch_id'), physical_channel, target,
-                              {'text': text, 'token': token, 'revision': payload.get('access_revision', 0),
-                               'person_id': prefs['person_id'], 'preference_channel': channel}, db)
+                              {**metadata,'preference_channel':channel},db)
 
     def event(self, event, branch_id, payload=None):
         if event not in TITLES:
@@ -196,6 +245,10 @@ class ProductNotifications:
                             event, self._encrypt({'text': text, **desk_context}), time.time()))
 
     def _allowed(self, row, payload):
+        beacon = row['audience']=='client' and row['event']=='ble_result'
+        if beacon and row['branch_id'] is None:
+            with self.store.connect() as db:
+                return self._beacon_bots(db,payload['phone'],payload.get('beacon_branch')).get(row['channel'])==payload['target']
         if row['audience'] in {'client','desk_reply'}:
             with self.store.connect() as db:
                 if not client_delivery_enabled(db,row['branch_id']):
@@ -232,7 +285,13 @@ class ProductNotifications:
                     return self.pwa.allowed(db,payload['target'],payload['token'],row['branch_id'],event='desk_reply')
             field = {'telegram':'tg_id', 'max':'max_id'}.get(row['channel'])
             return bool(field and current.get(field) and str(current[field]) == payload['target'])
-        if not timely_grant(row['event'], current) or not current.get('mailing_enabled') or current.get('access_revision', 0) != payload.get('revision'):
+        if not current or not current.get('mailing_enabled'):
+            return False
+        if beacon:
+            if (str(current.get('branch_id'))!=row['branch_id'] or current.get('system_phone')
+                    or normalize_phone(current.get('phone'))!=payload['phone']):
+                return False
+        elif not timely_grant(row['event'], current) or current.get('access_revision',0)!=payload.get('revision'):
             return False
         try:
             prefs = self.identity.prefs_for_token(payload['token'])
@@ -258,7 +317,7 @@ class ProductNotifications:
             target = plan['target']
         if str(target) != payload['target']:
             return False
-        return access_is_active(current) == (row['event'] == 'access_granted')
+        return beacon or access_is_active(current) == (row['event'] == 'access_granted')
 
     def send(self, channel, target, text, context):
         """Explicit service delivery, never retries an ambiguous external effect."""
@@ -323,7 +382,7 @@ class ProductNotifications:
                     sent = module.notify_text(str(target), text, actions=actions) if actions else module.notify_text(str(target), text)
                     result = {'status': 'accepted' if sent else 'unknown', 'confirmed': False}
             elif channel == 'push':
-                result = self.pwa.deliver(target,context)
+                result = self.pwa.deliver(target,{**context,'ble_message':text} if context.get('event')=='ble_result' else context)
             elif channel == 'office_push':
                 result = self.pwa.office.deliver(target,context)
             elif channel == 'email':
@@ -440,6 +499,10 @@ class ProductNotifications:
                 return bool(prefs['effective_channels'].get('sms'))
             except (ValueError,PermissionError):
                 return False
+        if context.get('event')=='ble_result':
+            with self.store.connect() as db:
+                row=db.execute('SELECT * FROM message_outbox WHERE id=?',(context.get('idempotency_key'),)).fetchone()
+                return bool(row and self._allowed(row,self._decrypt(row['payload'])))
         return True
 
     def process_once(self):
@@ -515,6 +578,8 @@ class ProductNotifications:
         return True
 
     def reconcile_hardware(self):
+        from native_gate import reconcile_results
+        reconcile_results(self)
         self._reconcile_sms_billing()
         if self.hardware is None:
             return

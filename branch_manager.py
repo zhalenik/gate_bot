@@ -7,6 +7,7 @@ import re
 import secrets
 from types import SimpleNamespace
 from storage.sql_documents import DocumentStore as JsonStore
+from storage.gate_indices import indices_for_display, stable_button_id
 from timeutil import timezone
 
 
@@ -95,9 +96,14 @@ class BranchManager:
                 stable_seen.add(stable_id)
         return data
 
-    def _dict_to_branch_object(self, branch_dict):
+    def _dict_to_branch_object(self, branch_dict, indices):
         data = deepcopy(self._validate(branch_dict))
-        buttons = [SimpleNamespace(id=self._button_id(button), stable_id=button.get('stable_id') or hashlib.sha256((str(data['branch_id'])+':gate:'+str(index)).encode()).hexdigest()[:24], type=button['type'], label=str(button.get('label', '')), phone=button['phone']) for index,button in enumerate(data.get('buttons', []))]
+        buttons = []
+        for position, button in enumerate(data.get('buttons', [])):
+            stable = stable_button_id(data['branch_id'], position, button)
+            buttons.append(SimpleNamespace(id=self._button_id(button), stable_id=stable, type=button['type'],
+                index=indices.get((str(data['branch_id']), stable)) if button['type']=='gate' else None,
+                label=str(button.get('label', '')), phone=button['phone']))
         return SimpleNamespace(branch_id=int(data['branch_id']), name=str(data.get('name', '')), logo=str(data.get('logo', '')), timezone=data.get('timezone', 'Europe/Moscow'), enabled=data.get('enabled', True) is True, yclients_enabled=data.get('yclients_enabled',True), sms_notifications_enabled=data.get('sms_notifications_enabled',False), id_origin=data.get('id_origin','yclients'), buttons=buttons,
                                pass_duration_hours=data.get('pass_duration_hours',8), auto_approve_pass_requests=data.get('auto_approve_pass_requests',False),
                                yclients_marketplace_state=data.get('yclients_marketplace_state'),
@@ -111,10 +117,16 @@ class BranchManager:
 
     def get_branch(self, branch_id):
         data = self.load_branches().get(str(branch_id))
-        return self._dict_to_branch_object(data) if data else None
+        return self._branch_objects([data])[0] if data else None
 
     def get_all_branches(self):
-        return [self._dict_to_branch_object(data) for data in self.load_branches().values()]
+        return self._branch_objects(self.load_branches().values())
+
+    def _branch_objects(self, rows):
+        if not rows:
+            return []
+        indices = indices_for_display(self.store, rows)
+        return [self._dict_to_branch_object(data, indices) for data in rows]
 
     def get_branch_name(self, branch_id):
         branch = self.get_branch(branch_id)
@@ -177,7 +189,7 @@ class BranchManager:
             # A QR belongs to the physical gate, never to its position in this
             # editable list. Legacy callers can preserve an unchanged route;
             # changing a route requires its explicit previously issued stable ID.
-            previous_ids = {button.get('stable_id') or hashlib.sha256((key+':gate:'+str(index)).encode()).hexdigest()[:24]: button
+            previous_ids = {stable_button_id(key,index,button): button
                             for index, button in enumerate(previous)}
             previous_routes = {self._button_id(button): stable for stable, button in previous_ids.items()}
             for button in value.get('buttons', []):

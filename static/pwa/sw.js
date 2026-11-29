@@ -23,7 +23,8 @@ self.addEventListener('push',event=>{
     try{const url=new URL(payload.url,self.location.origin);valid=url.origin===self.location.origin&&url.pathname===paths.gate&&!url.search&&!url.hash;}catch{}
     const body=valid&&typeof payload.body==='string'?payload.body.slice(0,500):'Откройте GateBot, чтобы проверить пропуск.';
     const chat=valid&&payload.tag==='gatebot-message';
-    event.waitUntil(self.registration.showNotification('GateBot',{body,tag:chat?'gatebot-message':'gatebot-pass',data:{url:paths.gate,chat}}));
+    const tag=valid && /^gatebot-ble-[0-9a-f]{24}$/.test(payload.tag) ? payload.tag : chat?'gatebot-message':'gatebot-pass';
+    event.waitUntil(self.registration.showNotification('GateBot',{body,tag,data:{url:paths.gate,chat}}));
 });
 self.addEventListener('notificationclick',event=>{
     event.notification.close();const paths=personalPaths();if(!paths)return;

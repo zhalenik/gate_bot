@@ -805,6 +805,11 @@ async function initializeBranchSettings() {
         });
         cell('Действие', type);
         cell('Название кнопки', label);
+        if (value.index) {
+            const index = element('small', 'form-hint', 'Индекс · ' + value.index);
+            label.after(index);
+            type.addEventListener('change', () => index.remove(), {once:true});
+        }
         cell('Телефон', phone);
         cell('Удалить', iconButton('Удалить кнопку', 'delete', () => row.remove()));
         rows.append(row);

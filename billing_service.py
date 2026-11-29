@@ -96,6 +96,17 @@ from billing_v2 import BillingV2Mixin
 
 
 class BillingService(BillingV2Mixin):
+    def plan_feature(self, db, branch_id, feature):
+        now = epoch(None)
+        term = self._term(db, str(branch_id), now)
+        if not term or term['ends'] is None or term['ends'] <= now:
+            return False
+        row = db.execute('SELECT c.payload FROM billing_catalog c JOIN billing_accounts a ON a.branch_id=? '
+                         'WHERE c.kind="plan" AND c.id=? AND a.suspended=0 AND NOT EXISTS '
+                         '(SELECT 1 FROM billing_cancelled_terms WHERE term_id=?)',
+                         (str(branch_id),term['plan_id'],term['id'])).fetchone()
+        return bool(row and json.loads(row[0]).get(feature) is True)
+
     def __init__(self, store=None):
         self.store = store if isinstance(store, ProductStore) else ProductStore(store)
         with self.store.connect() as db:

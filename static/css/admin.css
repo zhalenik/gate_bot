@@ -155,3 +155,15 @@
  .full-cabinet-bar .dropdown{top:auto;bottom:calc(100% + 6px);right:0;max-height:68dvh;overflow:auto;overscroll-behavior:contain}
  body:has(.full-cabinet-bar) .support-launcher{bottom:calc(75px + env(safe-area-inset-bottom))}
 }
+
+@media(max-width:759px){
+ #statisticsPage,#statisticsPage .admin-content,#statisticsFilters,#statisticsFilters .filter-section{box-sizing:border-box;min-width:0;max-width:100%}
+ #statisticsFilters .filter-section:last-child{flex-wrap:wrap}
+ #statisticsFilters :is(input:not([type=checkbox]),select,summary,.multi-options,.product-filter-field){min-width:0;max-width:100%;box-sizing:border-box}
+ #statisticsFilters .multi-options{width:100%}
+}
+@media(max-width:540px){
+ #statisticsFilters .filter-section,#statisticsFilters .filter-section:first-child{grid-template-columns:minmax(0,1fr)!important}
+ #statisticsFilters .multi-options{position:relative;inset:auto;margin-top:6px}
+ #statisticsFilters .filter-section:last-child>button{max-width:100%;white-space:normal}
+}

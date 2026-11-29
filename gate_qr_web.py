@@ -39,8 +39,8 @@ def create_blueprint(provider):
             session['gate_qr_browser'] = value
         return value
 
-    def cookie_name(raw):
-        return 'gatebot_qr_' + service().state(raw)['branch_id']
+    def credentials(raw):
+        return service().browser_credentials(raw,request.cookies)
 
     @bp.errorhandler(ValueError)
     def invalid(error):
@@ -122,13 +122,13 @@ def create_blueprint(provider):
     @bp.get('/gate/<raw>')
     def gate_page(raw):
         browser()
-        state = service().state(raw, request.cookies.get(cookie_name(raw)))
+        state = service().state(raw, credentials(raw)[1], request.args.get('branch'))
         g.client_appearance_branch=state['branch_id']
         return render_template('gate_qr.html', client_page=True, unavailable=None, bootstrap={'raw': raw, **state})
 
     @bp.post('/gate/<raw>/state')
     def state(raw):
-        data = service().state(raw, request.cookies.get(cookie_name(raw)))
+        data = service().state(raw, credentials(raw)[1], request.args.get('branch'))
         if data['state'] == 'phone_required':
             data['challenge'] = service().challenge_status(raw, browser())
         return jsonify(data)
@@ -142,15 +142,15 @@ def create_blueprint(provider):
         data = body()
         remember = data.get('remember', True)
         device = service().verify_code(raw, browser(), data.get('challenge_id'), data.get('code'), remember=remember)
-        response = jsonify(service().state(raw, device))
-        response.set_cookie(cookie_name(raw), device, max_age=DEVICE_SECONDS if remember else None, httponly=True, samesite='Lax',
+        response = jsonify(service().state(raw, device,request.args.get('branch')))
+        response.set_cookie(credentials(raw)[0], device, max_age=DEVICE_SECONDS if remember else None, httponly=True, samesite='Lax',
                             secure=current_app.config.get('SESSION_COOKIE_SECURE', False), path='/')
         return response
 
     @bp.post('/gate/<raw>/forget')
     def forget(raw):
-        name = cookie_name(raw)
-        service().forget_device(raw, request.cookies.get(name))
+        name,device = credentials(raw)
+        service().forget_device(raw, device, request.cookies)
         response = jsonify(status='success')
         response.delete_cookie(name, path='/', httponly=True, samesite='Lax', secure=current_app.config.get('SESSION_COOKIE_SECURE', False))
         return response
@@ -158,10 +158,10 @@ def create_blueprint(provider):
     @bp.post('/gate/<raw>/open')
     def open_gate(raw):
         data = body()
-        # Requests may never choose a target, client or route.
+        # The optional branch choice only disambiguates server-verified grants.
         if set(data) != {'request_id'} or not isinstance(data['request_id'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,80}', data['request_id']):
             raise ValueError('Некорректный запрос открытия ворот.')
-        result = service().open(raw, request.cookies.get(cookie_name(raw)), data['request_id'])
+        result = service().open(raw, credentials(raw)[1], data['request_id'],request.args.get('branch'))
         return jsonify(result), result.get('http_status', 200)
 
     return bp

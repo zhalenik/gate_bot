@@ -23,7 +23,6 @@ _RUNTIME: TelegramBot | None = None
 _LOOP: asyncio.AbstractEventLoop | None = None
 _READY = threading.Event()
 _RUNNING = threading.Event()
-PAGE_SIZE = 20
 
 
 def _audit(event: str, *, level: str = "INFO", branch_id: Any = None, **details: Any) -> None:
@@ -84,58 +83,22 @@ class TelegramBot:
             from bot_workflows import BotWorkflows
             self.workflows = BotWorkflows(service, state)
 
-    def menu(self, user_id: str, *, page: int = 0, prefix: str = "") -> tuple[str, Any]:
+    def menu(self, user_id: str, *, page: int = 0, prefix: str = "", branch_id=None) -> tuple[str, Any]:
         from telegram import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+        from bot_menu import gate_menu
+        text,rows,need_contact=gate_menu(self,'telegram',user_id,page,branch_id,_action)
+        if need_contact:
+            keyboard=ReplyKeyboardMarkup([[KeyboardButton("Поделиться номером",request_contact=True)]],
+                                         resize_keyboard=True,one_time_keyboard=True)
+        else:
+            keyboard=InlineKeyboardMarkup([[InlineKeyboardButton(action['label'],url=action.get('url'),
+                        callback_data=action.get('callback')) for action in row] for row in rows])
+        return ((prefix+'\n\n' if prefix else '')+text)[:4000],keyboard
 
-        sections = self.service.menu_for_identity("telegram", user_id)
-        extras = self.workflows.actions('telegram', user_id) if self.workflows else []
-        if not sections and not extras:
-            text = "Чтобы найти ваши пропуски, нажмите «Поделиться номером». Номер должен совпадать с номером в записи на услугу."
-            return ((prefix + "\n\n") if prefix else "") + text, ReplyKeyboardMarkup(
-                [[KeyboardButton("Поделиться номером", request_contact=True)]],
-                resize_keyboard=True, one_time_keyboard=True,
-            )
-        actions: list[tuple[dict[str, Any], dict[str, Any]]] = []
-        for section in sections:
-            for button in section.get("buttons", []):
-                if button.get("type") == "admin" and self.workflows and getattr(self.service, "desk", None):
-                    continue
-                if button.get("type") == "admin" or (section.get("active") and button.get("type") == "gate"):
-                    actions.append((section, button))
-        pages = max(1, (len(actions) + PAGE_SIZE - 1) // PAGE_SIZE)
-        page = min(max(page, 0), pages - 1)
-        rows = []
-        for section, button in actions[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]:
-            label = f"{section['branch_name']} · {button['label']}"[:128]
-            if button['type'] == 'gate' and section.get('retry_after'):
-                rows.append([InlineKeyboardButton(f"Подождите {section['retry_after']} с", callback_data='m:0')])
-                continue
-            rows.append([InlineKeyboardButton(
-                label, callback_data=_action("g" if button["type"] == "gate" else "a", section["branch_id"], button["id"]),
-            )])
-        if pages > 1:
-            nav = []
-            if page > 0:
-                nav.append(InlineKeyboardButton("← Назад", callback_data=f"m:{page - 1}"))
-            if page + 1 < pages:
-                nav.append(InlineKeyboardButton("Далее →", callback_data=f"m:{page + 1}"))
-            rows.append(nav)
-        rows.append([InlineKeyboardButton("Обновить доступ", callback_data=f"m:{page}")])
-        for action in extras[:20]:
-            rows.append([InlineKeyboardButton(action['label'][:128], **({'url': action['url']} if action.get('url') else {'callback_data': action['callback']}))])
-        text = (
-            "Выберите ворота нужного филиала или свяжитесь с администратором."
-            if any(section.get("active") for section in sections)
-            else "Сейчас активных пропусков нет. Доступ появится в установленное время перед вашей записью. При необходимости свяжитесь с администратором."
-        )
-        if pages > 1:
-            text += f" Страница {page + 1} из {pages}."
-        return (((prefix + "\n\n") if prefix else "") + text)[:4000], InlineKeyboardMarkup(rows)
-
-    async def _send_menu(self, message: Any, user_id: str, *, prefix: str = "") -> None:
-        text, keyboard = self.menu(user_id, prefix=prefix)
+    async def _send_menu(self, message: Any, user_id: str, *, prefix: str = "", branch_id=None) -> None:
+        text, keyboard = self.menu(user_id, prefix=prefix,branch_id=branch_id)
         previous = self.state.get_checkpoint(self.namespace, 'menu:' + user_id, {})
-        if previous.get('message_id') and self.bot is not None:
+        if previous.get('message_id') and self.bot is not None and hasattr(keyboard,'inline_keyboard'):
             from telegram.error import BadRequest
             try:
                 await self.bot.edit_message_text(chat_id=int(user_id), message_id=previous['message_id'], text=text, reply_markup=keyboard)
@@ -145,10 +108,10 @@ class TelegramBot:
                 if 'message is not modified' in str(error).lower():
                     self._remember_menu(user_id, previous['message_id'], text, keyboard)
                     return
-                if 'message to edit not found' not in str(error).lower():
+                if not any(hint in str(error).lower() for hint in ('message to edit not found',"message can't be edited")):
                     raise
         sent = await message.reply_text(text, reply_markup=keyboard)
-        if isinstance(getattr(sent, 'message_id', None), int):
+        if isinstance(getattr(sent, 'message_id', None), int) and hasattr(keyboard,'inline_keyboard'):
             self._remember_menu(user_id, sent.message_id, text, keyboard)
 
     def _remember_menu(self, user_id, message_id, text, keyboard):
@@ -205,12 +168,12 @@ class TelegramBot:
         if args:
             result = await asyncio.to_thread(self.service.bind_token, "telegram", user_id, args[0])
             prefix = result.get("message", "")
-        await self._send_menu(message, user_id, prefix=prefix)
+        await self._send_menu(message, user_id, prefix=prefix,branch_id='')
 
     async def on_menu(self, update: Any, context: Any) -> None:
         user_id = _private_user(update)
         if user_id is not None and update.effective_message is not None:
-            await self._send_menu(update.effective_message, user_id)
+            await self._send_menu(update.effective_message, user_id,branch_id='')
 
     async def on_message(self, update: Any, context: Any) -> None:
         user_id = _private_user(update)
@@ -264,6 +227,13 @@ class TelegramBot:
             await query.answer("Откройте личный диалог с ботом и обновите меню.")
             return
         value = query.data if isinstance(query.data, str) else ""
+        if value=='contact:own':
+            from telegram import KeyboardButton, ReplyKeyboardMarkup
+            await query.answer()
+            await query.message.reply_text('Поделитесь своим номером, чтобы получать пропуска всех филиалов.',
+                reply_markup=ReplyKeyboardMarkup([[KeyboardButton('Поделиться номером',request_contact=True)]],
+                                                  resize_keyboard=True,one_time_keyboard=True))
+            return
         if value.startswith('x:') and self.workflows:
             await query.answer()
             event_key = hashlib.sha256(f'admin:{query.id}'.encode()).hexdigest()
@@ -276,9 +246,11 @@ class TelegramBot:
             await self._workflow_view(query.message, user_id, view, query)
             self.state.finish(self.namespace, event_key, 'handled')
             return
-        if re.fullmatch(r"m:\d{1,6}", value):
+        from bot_menu import navigation
+        destination=navigation(value)
+        if destination:
             from telegram import InlineKeyboardMarkup
-            text, keyboard = self.menu(user_id, page=int(value[2:]))
+            text, keyboard = self.menu(user_id, branch_id=destination[0],page=destination[1])
             await query.answer()
             if isinstance(keyboard, InlineKeyboardMarkup):
                 # A repeated refresh can be unchanged; Telegram's BadRequest for

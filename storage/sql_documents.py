@@ -49,6 +49,8 @@ def write_document(db, name, value):
         sync_admin_roles(db,value)
     elif name == 'branches.json':
         from notification_policy import clear_disabled_sms
+        from storage.gate_indices import gate_indices
+        gate_indices(db, value.values())
         clear_disabled_sms(db, read_document(db, name), value)
     db.execute('INSERT INTO documents(name,payload) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET payload=excluded.payload',
                (name, json.dumps(value, ensure_ascii=False)))

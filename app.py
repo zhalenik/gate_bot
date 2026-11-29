@@ -114,6 +114,11 @@ def protect_request():
         return jsonify(status="error", message="Требуется вход в систему"), 401
     if request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
         return None
+    if request.endpoint == 'native_gate.open_beacon':
+        return None  # Native endpoint requires a personal bearer and never trusts cookies.
+    if request.endpoint in {'native_auth.code','native_auth.token','native_auth.revoke'}:
+        # Native login proves possession of the SMS code. Logout requires its bearer.
+        return None
     if request.endpoint in {'service_api.send_code','bot_webhooks.ingress'}:
         # Each integration authenticates its own provider header.
         return None
@@ -903,7 +908,7 @@ def _public_branch_settings(branch, *, include_modems=False):
         "pass_duration_hours": branch.pass_duration_hours,
         "auto_approve_pass_requests": branch.auto_approve_pass_requests,
         "buttons": [{"type": button.type, "label": button.label, "phone": button.phone,
-                     "stable_id": button.stable_id}
+                     "stable_id": button.stable_id, **({"index": button.index} if button.type=="gate" else {})}
                     for button in branch.buttons],
     }
 
@@ -990,7 +995,7 @@ def api_branch_settings():
         abort(400, description="Можно настроить до 12 кнопок")
     validated_buttons = []
     for item in buttons:
-        if not isinstance(item, dict) or not {"type", "label", "phone"}.issubset(item) or set(item) - {"type", "label", "phone", "stable_id"} or item.get("type") not in {"gate", "admin"}:
+        if not isinstance(item, dict) or not {"type", "label", "phone"}.issubset(item) or set(item) - {"type", "label", "phone", "stable_id", "index"} or item.get("type") not in {"gate", "admin"}:
             abort(400, description="Некорректная кнопка филиала")
         phone = _phone(item.get("phone"))
         if phone is None:
@@ -1508,6 +1513,8 @@ def unexpected_error(error):
 
 
 from identity_web import create_blueprint as identity_blueprint
+from native_auth import create_blueprint as native_auth_blueprint
+app.register_blueprint(native_auth_blueprint(product_provider))
 from product_web import create_blueprint as billing_blueprint
 from smtp_web import create_blueprint as smtp_blueprint
 from system_settings_web import create_blueprint as system_settings_blueprint
@@ -1530,9 +1537,13 @@ app.register_blueprint(branch_desk_blueprint(product_provider))
 app.register_blueprint(feedback_blueprint(product_provider))
 from service_api import create_blueprint as service_api_blueprint
 app.register_blueprint(service_api_blueprint(product_provider))
+from native_gate import blueprint as native_gate_blueprint
+app.register_blueprint(native_gate_blueprint(product_provider))
 from bot_webhooks import bp as bot_webhooks_blueprint
 app.register_blueprint(bot_webhooks_blueprint)
 from branch_appearance_web import create_blueprint as appearance_blueprint
+from ble_admin_web import create_blueprint as ble_admin_blueprint
+app.register_blueprint(ble_admin_blueprint(product_provider))
 app.register_blueprint(appearance_blueprint(product_provider))
 app.register_blueprint(branding_blueprint(product_provider))
 app.register_blueprint(pwa_blueprint(product_provider))

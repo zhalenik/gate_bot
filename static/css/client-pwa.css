@@ -16,6 +16,9 @@ body.client-pwa-installed{display:flex;flex-direction:column;height:100%;height:
 body.client-pwa-installed>main{min-height:0;flex:1 1 auto;width:100%;overflow:auto;overscroll-behavior-y:contain}
 .client-pwa-installed>.app-bar,.client-pwa-installed>.client-pwa-tabs{flex:none}
 .client-pwa-installed>.client-pwa-tabs{position:static}
+.installed-viewport{touch-action:pan-x pan-y}
+.installed-viewport body.client-pwa-installed{position:fixed;inset:0;height:auto}
+.installed-viewport body.client-pwa-installed :is(input,textarea,select):not([type=checkbox]):not([type=radio]){font-size:max(16px,var(--client-text-size,1em))}
 .client-pwa-installed #preferencesLink{display:none!important}
 .client-feedback-footer{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 18px;padding:20px 0;color:var(--muted)}
 .client-feedback-footer a,.client-feedback-footer button{color:inherit;font:inherit;font-size:.85rem;text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:4px;cursor:pointer}

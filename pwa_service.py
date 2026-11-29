@@ -155,7 +155,7 @@ class PwaService:
                 return False
             if revision is not None and client.get('access_revision',0) != revision:
                 return False
-            if event not in (None, 'desk_reply') and (not timely_grant(event, client) or not access_is_active(client)):
+            if event not in (None, 'desk_reply', 'ble_result') and (not timely_grant(event, client) or not access_is_active(client)):
                 return False
             return bool(self.identity.prefs_for_token(token)['effective_channels'].get('push'))
         except (ValueError, PermissionError):
@@ -178,6 +178,8 @@ class PwaService:
                    'url':'/pwa/'+quote(token,safe='')+'/gate', 'tag':'gatebot-pass'}
         if context.get('event')=='desk_reply':
             payload['tag']='gatebot-message'
+        elif context.get('event')=='ble_result':
+            payload.update(body=context['ble_message'],tag='gatebot-ble-'+context['idempotency_key'][:24])
         result = self.transport(subscription, payload, private, subject)
         if result.get('status') == 'expired':
             with self.store.connect() as db:

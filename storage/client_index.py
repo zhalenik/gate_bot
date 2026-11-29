@@ -78,6 +78,14 @@ def sync_client_index(db, links, previous=None):
                 if normalize_phone(client.get('phone')) != (phone or ''):
                     client['id_ycl'] = None
                 client.update(phone=phone or '',tg_id=None,max_id=None)
+    if db.execute('SELECT 1 FROM sqlite_master WHERE name="phone_people"').fetchone():
+        from phone_people import card_phone, inherit_channels
+        for token,client in links.items():
+            phone=card_phone(client)
+            if phone and phone!=card_phone(previous.get(token,{})):
+                db.execute('INSERT OR IGNORE INTO phone_people(phone) VALUES(?)',(phone,))
+                contacts=dict(db.execute('SELECT platform,user_id FROM phone_messengers WHERE phone=?',(phone,)))
+                inherit_channels(db,client,contacts)
     # Device proof belongs to the exact branch/client/phone identity. Revoke in
     # the same transaction as every writer (manual edit, CRM sync or removal),
     # even if the phone is later changed back before that browser visits again.

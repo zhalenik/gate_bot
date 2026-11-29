@@ -43,6 +43,7 @@
       }); actions.append(button);
     }
     function render(data) {
+      if(data.shared)description.textContent='Этот QR-код ведёт к одним воротам для нескольких филиалов. После подтверждения номера клиент увидит доступный ему филиал или сможет выбрать его.';
       title.textContent = data.gate_label || (gateId ? 'QR-код ворот' : 'QR-код регистрации в филиале'); actions.replaceChildren();
       picture.hidden = link.hidden = !data.enabled;
       if (data.enabled) {
@@ -54,17 +55,19 @@
           if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(data.url); status.textContent = 'Ссылка скопирована.'; }
           else { link.focus(); link.select(); status.textContent = 'Ссылка выделена — скопируйте её.'; }
         });
-        action('Заменить QR', async () => {
+        if(data.can_rotate!==false)action('Заменить QR', async () => {
           if (await confirmAction('Заменить QR-код?', 'Распечатанные ранее коды перестанут работать. Понадобится разместить новый код.', 'Заменить')) {
             render(await api(endpoint, 'rotate')); status.textContent = 'Новый код создан. Старый больше не действует.';
           }
         });
         action('Отключить', async () => {
-          if (await confirmAction('Отключить QR-код?', 'Вход через этот код станет недоступен. Действующие персональные пропуска сохранятся.', 'Отключить')) {
+          const warning=data.shared?(data.global_revoke?'Вход через общий QR-код станет недоступен во всех филиалах этих ворот.':'Ваш филиал перестанет принимать вход по этому QR-коду. Другие филиалы сохранят доступ.'):'Вход через этот код станет недоступен. Действующие персональные пропуска сохранятся.';
+          if (await confirmAction('Отключить QR-код?', warning, 'Отключить')) {
             render(await api(endpoint, 'revoke')); status.textContent = 'QR-код отключён.';
           }
         }, true);
       } else {
+        if(data.can_create===false){status.textContent='Общий QR-код отключён администрацией сервиса.';return;}
         status.textContent = 'QR-код пока не создан или отключён.';
         action('Создать QR-код', async () => { render(await api(endpoint, 'create')); status.textContent = 'Код готов для печати.'; });
       }

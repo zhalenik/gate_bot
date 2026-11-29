@@ -1,4 +1,11 @@
 [data-office]{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.installed-viewport:has(body[data-office]){height:100%;overflow:hidden}
+.installed-viewport body[data-office]{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;min-height:0;margin:0;padding:0}
+.installed-viewport body[data-office]>:is(main,.admin-container){min-height:0;min-width:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;width:100%;box-sizing:border-box;margin-block:0}
+.installed-viewport body[data-office]>.office-header,.installed-viewport body[data-office]>.office-nav{width:100%;box-sizing:border-box;flex:none;margin:0 auto}
+.installed-viewport body[data-office]>.office-nav{position:relative;inset:auto}
+.installed-viewport{touch-action:pan-x pan-y}
+.installed-viewport body[data-office] :is(input,textarea,select):not([type=checkbox]):not([type=radio]){font-size:max(16px,1em)}
 .office-header,.office-nav{display:flex;align-items:center;justify-content:space-between;max-width:1160px;margin:auto}
 .office-header{padding:14px 20px;gap:14px}.office-brand{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--ink);min-width:0}
 .office-brand img{width:112px;height:32px;object-fit:contain}.office-brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

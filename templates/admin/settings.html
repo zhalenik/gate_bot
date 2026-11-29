@@ -89,6 +89,10 @@
                 </section>
                 <section role="tabpanel" id="branch-panel-gates" aria-labelledby="branch-tab-gates" data-branch-panel="gates" class="panel branch-settings-gates" hidden>
                 <div class="branch-gates-heading"><h2>Кнопки ворот и контакты</h2><button type="button" id="branchRegistrationQr" class="btn-action" hidden>QR-код регистрации в филиале</button></div>
+                <div id="branchBlePanel" hidden>
+                  <label class="checkbox-label"><input id="branchBleEnabled" type="checkbox"> Использовать BLE-метки в филиале</label>
+                  <p id="bleNotice" role="status" aria-live="polite"></p>
+                </div>
                 <div class="users-table-container">
                     <table class="users-table">
                         <thead><tr><th>Действие</th><th>Название кнопки</th><th>Телефон</th><th></th></tr></thead>
@@ -138,6 +142,7 @@
     </script>
 <script src="/static/js/icon-frame.js"></script><script src="/static/js/admin.js"></script>
 <script src="/static/js/gate-qr-admin.js"></script>
+<script src="/static/js/ble-admin.js"></script>
 <script src="/static/js/branch-hours.js"></script>
 <script src="/static/js/appearance-editor.js"></script>
 {% if is_super %}<script src="/static/js/branch-lifecycle.js"></script>{% endif %}

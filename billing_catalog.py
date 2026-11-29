@@ -100,6 +100,7 @@ class BillingCatalog:
         if 'duration_unit' in item:
             item.setdefault('visible', item.get('kind') != 'trial')
             item.setdefault('personalization', False)
+            item.setdefault('ble_enabled', False)
         return item
 
     def get(self, kind, item_id, *, include_archived=False, include_hidden=True, db=None):
@@ -123,7 +124,7 @@ class BillingCatalog:
 
     def save(self, kind, payload, *, actor):
         if kind not in {'plan', 'package'} or not isinstance(payload, dict): raise ValueError('Некорректный каталог')
-        allowed = {'id','name','price_kopecks','logo','active','visible','personalization','revision','kind','duration_value','duration_unit','quota','sms_quota'} if kind == 'plan' else {'id','name','price_kopecks','logo','active','revision','resource','quantity'}
+        allowed = {'id','name','price_kopecks','logo','active','visible','personalization','ble_enabled','revision','kind','duration_value','duration_unit','quota','sms_quota'} if kind == 'plan' else {'id','name','price_kopecks','logo','active','revision','resource','quantity'}
         if set(payload) - allowed: raise ValueError('Неизвестные поля каталога')
         with self.store.connect() as db:
             item_id = payload.get('id') or uuid.uuid4().hex
@@ -144,6 +145,8 @@ class BillingCatalog:
                 item['visible'] = item.get('visible', item_id != 'trial')
                 if type(item.setdefault('personalization', False)) is not bool:
                     raise ValueError('Укажите, доступна ли персонализация')
+                if type(item.setdefault('ble_enabled', False)) is not bool:
+                    raise ValueError('Укажите, доступны ли BLE-метки')
                 if item.get('duration_unit') not in ('days', 'months'): raise ValueError('Срок задаётся в днях или календарных месяцах')
                 item['duration_value'] = integer(item.get('duration_value'), 'Срок', minimum=1, maximum=1200 if item['duration_unit']=='months' else 36500)
                 item['quota'] = integer(item.get('quota'), 'Квота звонков', nullable=True)

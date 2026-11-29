@@ -9,7 +9,6 @@ from PIL import Image
 from branding_images import FRAME_DEFAULTS, canonical_brand, frame_settings, icon_png
 from palette_catalog import load_catalog, current_colors
 from palette_settings import PaletteSettings, color_value
-from billing_utils import epoch
 
 
 FONTS = {'system':'system-ui, sans-serif', 'humanist':'Trebuchet MS, sans-serif',
@@ -141,16 +140,7 @@ class BranchAppearance:
         if db is None:
             with self.store.connect() as tx:
                 return self.enabled(branch_id, tx)
-        now = epoch(None)
-        term = self.billing._term(db,str(branch_id),now)
-        if not term or term['ends'] is None or term['ends']<=now:
-            return False
-        # A depleted call quota still carries the tariff's appearance entitlement.
-        row = db.execute('SELECT c.payload FROM billing_catalog c JOIN billing_accounts a ON a.branch_id=? '
-                         'WHERE c.kind="plan" AND c.id=? AND a.suspended=0 AND NOT EXISTS '
-                         '(SELECT 1 FROM billing_cancelled_terms WHERE term_id=?)',
-                         (str(branch_id),term['plan_id'],term['id'])).fetchone()
-        return bool(row and json.loads(row[0]).get('personalization') is True)
+        return self.billing.plan_feature(db,branch_id,'personalization')
 
     def authorize(self, db, username, branch_id):
         if branch_id == GLOBAL:

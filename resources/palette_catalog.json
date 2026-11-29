@@ -1,5 +1,5 @@
 {
-  "catalog_version": "fc1c6081537dad23f57b987d64676de0f9ffc471977be0e313ff2c5dc9005933",
+  "catalog_version": "632131b2f13997025f3dd605b9b936141458e0fb3c61689039dc625951766380",
   "entries": [
     {
       "id": "theme-sidebar-0e4ee20f4ddc",
@@ -375,14 +375,14 @@
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 20,
+          "line": 23,
           "selector": ".client-feedback-footer",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 23,
+          "line": 26,
           "selector": ".feedback-stars label",
           "property": "color",
           "context": ""
@@ -473,28 +473,28 @@
         },
         {
           "file": "static/css/office.css",
-          "line": 8,
+          "line": 15,
           "selector": ".office-nav > a,.office-menu > summary",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 10,
+          "line": 17,
           "selector": ".office-ledger time,.office-ledger small",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 19,
+          "line": 26,
           "selector": ".office-install-hint p",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 20,
+          "line": 27,
           "selector": ".office-dismiss",
           "property": "color",
           "context": ""
@@ -1034,14 +1034,14 @@
         },
         {
           "file": "static/css/office.css",
-          "line": 8,
+          "line": 15,
           "selector": ".office-nav > a[aria-current],.office-menu-current",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 11,
+          "line": 18,
           "selector": ".office-page .segmented-control [aria-current]",
           "property": "background",
           "context": ""
@@ -1729,7 +1729,7 @@
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 29,
+          "line": 32,
           "selector": "#clientOfflineNotice",
           "property": "color",
           "context": ""
@@ -1792,28 +1792,28 @@
         },
         {
           "file": "static/css/office.css",
-          "line": 3,
+          "line": 10,
           "selector": ".office-brand",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 6,
+          "line": 13,
           "selector": ".office-menu-items a,.office-menu-items button",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 8,
+          "line": 15,
           "selector": ".office-nav > a[aria-current],.office-menu-current",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 11,
+          "line": 18,
           "selector": ".office-page .segmented-control a",
           "property": "color",
           "context": ""
@@ -2143,7 +2143,7 @@
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 24,
+          "line": 27,
           "selector": ".feedback-stars label:has(:checked),.feedback-stars label:has(~label :checked)",
           "property": "color",
           "context": ""
@@ -2157,7 +2157,7 @@
         },
         {
           "file": "static/css/office.css",
-          "line": 9,
+          "line": 16,
           "selector": ".office-balances progress",
           "property": "accent-color",
           "context": ""
@@ -2909,7 +2909,7 @@
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 29,
+          "line": 32,
           "selector": "#clientOfflineNotice",
           "property": "background",
           "context": ""
@@ -2972,21 +2972,21 @@
         },
         {
           "file": "static/css/office.css",
-          "line": 5,
+          "line": 12,
           "selector": ".office-menu-items",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 7,
+          "line": 14,
           "selector": ".office-nav",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 18,
+          "line": 25,
           "selector": ".office-install-hint",
           "property": "background",
           "context": ""
@@ -3568,35 +3568,35 @@
         },
         {
           "file": "static/css/office.css",
-          "line": 5,
+          "line": 12,
           "selector": ".office-menu-items",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 7,
+          "line": 14,
           "selector": ".office-nav",
           "property": "border-top",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 10,
+          "line": 17,
           "selector": ".office-ledger li",
           "property": "border-bottom",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 11,
+          "line": 18,
           "selector": ".office-install",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/office.css",
-          "line": 18,
+          "line": 25,
           "selector": ".office-install-hint",
           "property": "border",
           "context": ""
@@ -4592,7 +4592,7 @@
       "locations": [
         {
           "file": "static/css/client-pwa.css",
-          "line": 29,
+          "line": 32,
           "selector": "#clientOfflineNotice",
           "property": "color",
           "context": ""
@@ -4614,7 +4614,7 @@
       "locations": [
         {
           "file": "static/css/client-pwa.css",
-          "line": 29,
+          "line": 32,
           "selector": "#clientOfflineNotice",
           "property": "background",
           "context": ""
@@ -4680,7 +4680,7 @@
       "locations": [
         {
           "file": "static/css/office.css",
-          "line": 5,
+          "line": 12,
           "selector": ".office-menu-items",
           "property": "box-shadow",
           "context": ""
@@ -4702,7 +4702,7 @@
       "locations": [
         {
           "file": "static/css/office.css",
-          "line": 20,
+          "line": 27,
           "selector": ".office-dismiss",
           "property": "background",
           "context": ""
@@ -4724,7 +4724,7 @@
       "locations": [
         {
           "file": "static/css/office.css",
-          "line": 11,
+          "line": 18,
           "selector": ".office-install::backdrop",
           "property": "background",
           "context": ""
@@ -4746,7 +4746,7 @@
       "locations": [
         {
           "file": "static/css/office.css",
-          "line": 8,
+          "line": 15,
           "selector": ".office-nav > a[aria-current],.office-menu-current",
           "property": "background",
           "context": ""
@@ -4768,7 +4768,7 @@
       "locations": [
         {
           "file": "static/css/office.css",
-          "line": 11,
+          "line": 18,
           "selector": ".office-page .segmented-control [aria-current]",
           "property": "background",
           "context": ""

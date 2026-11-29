@@ -72,7 +72,7 @@ def current(db, kinds):
 
 
 def choices(db, flow, value):
-    kinds = CLIENT_DOCS if flow == 'branch_qr' else ADMIN_DOCS
+    kinds = CLIENT_DOCS if flow in {'branch_qr','native'} else ADMIN_DOCS
     expected = {item['kind']: item['version'] for item in current(db, kinds)}
     if not isinstance(value, dict) or set(value) != set(expected) or any(type(v) is not int for v in value.values()):
         raise ValueError('Ознакомьтесь с документами и отметьте согласие перед получением кода')
@@ -85,7 +85,7 @@ def reserve(db, flow, value, challenge, branch, stamp):
     versions = choices(db, flow, value)
     db.execute('DELETE FROM registration_consent WHERE accepted IS NULL AND presented < ?', (stamp - 86400,))
     db.executemany('INSERT INTO registration_consent(challenge,document_id,flow,branch_id,presented) VALUES(?,?,?,?,?)',
-                   [(challenge, version, flow, str(branch), stamp) for version in versions.values()])
+                   [(challenge, version, flow, '' if branch is None else str(branch), stamp) for version in versions.values()])
 
 
 def confirm(db, flow, value, otp, participant, stamp):

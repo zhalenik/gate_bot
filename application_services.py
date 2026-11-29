@@ -19,6 +19,8 @@ class ApplicationServices:
         self.billing = BillingService(self.store)
         self.analytics = AnalyticsService(self.store)
         self.identity = IdentityService(self.store)
+        from ble_catalog import BleCatalog
+        self.ble = BleCatalog(self.identity, self.billing, branches)
         from branch_appearance import BranchAppearance
         self.appearance = BranchAppearance(self.identity,self.billing)
         from pwa_service import PwaService
@@ -51,7 +53,7 @@ class ApplicationServices:
             from gate_qr_service import GateQRService
             self.gate_qr = GateQRService(self.identity, self.links, self.branches, access)
         return {'service': self.identity, 'auth': auth, 'links': self.links, 'branches': self.branches,
-                'billing': self.billing, 'analytics': self.analytics, 'appearance':self.appearance,
+                'billing': self.billing, 'analytics': self.analytics, 'appearance':self.appearance,'ble':self.ble,
                 'gate_qr': self.gate_qr, 'branch_join': self.branch_join, 'support': self.support,
                 'pwa': self.pwa, 'desk': self.desk, 'access': access,
                 'notifications': self.notifications, 'check_yclients': check_yclients,
@@ -60,6 +62,7 @@ class ApplicationServices:
                     YClientsConnector().authorize(login, password, code, challenge)}
 
     def attach(self, access):
+        access.ble = self.ble
         access.billing, access.identity, access.event_sink = self.billing, self.identity, self.notifications.event
         access.support = self.support
         access.desk = self.desk

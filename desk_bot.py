@@ -13,12 +13,14 @@ def client_key(token):
     return hashlib.sha256(token.encode()).hexdigest()[:16]
 
 
-def client_actions(workflow, platform, user_id):
+def client_actions(workflow, platform, user_id, branch_id=None):
     desk = getattr(workflow.access,'desk',None)
     if not desk:
         return []
     actions=[]
     for token, data in workflow.access._identity_records(platform,user_id):
+        if branch_id is not None and str(data['branch_id'])!=str(branch_id):
+            continue
         branch=workflow.access.branches.get_branch(data['branch_id'])
         if not branch:
             continue

@@ -58,7 +58,13 @@ class AccessService:
     def bind_verified_phone(self, platform, user_id, phone):
         """Only adapters that verified a platform-signed own contact may call this."""
         try:
-            count = self.links.bind_identity(platform, user_id, phone=phone)
+            from storage.sql_documents import is_sql_active
+            if self.identity is not None and is_sql_active(Path(self.links.links_file).parent):
+                count = self.identity.people.bind_contact(platform, user_id, phone)
+                if not count:
+                    return {'status':'success','message':'Номер подтверждён. Когда филиал выдаст пропуск, он появится здесь.','count':0}
+            else:
+                count = self.links.bind_identity(platform, user_id, phone=phone)
         except ValueError:
             return self._error('Не удалось привязать аккаунт. Обратитесь к администратору.')
         if not count:
@@ -104,7 +110,7 @@ class AccessService:
         logger.event('GATE_DENIED', branch_id=branch_id, actor=platform + ':' + str(user_id), details={'reason': 'no_branch_access'})
         return self._error()
 
-    def open_for_token(self, token, button_id, request_id=None, *, expected_phone=None, expected_gate_id=None):
+    def open_for_token(self, token, button_id, request_id=None, *, expected_phone=None, expected_gate_id=None, qr_proof=None):
         if not isinstance(token, str) or len(token) > 128:
             return self._error()
         known=self.links.load_links().get(token)
@@ -118,11 +124,15 @@ class AccessService:
             logger.event('GATE_DENIED', actor='web', details={'reason': 'invalid_access'})
             return self._error()
         return self._open(token, str(data['branch_id']), button_id, 'web:' + logger.reference(token), request_id=request_id,
-                          expected_phone=expected_phone, expected_gate_id=expected_gate_id)
+                          expected_phone=expected_phone, expected_gate_id=expected_gate_id, qr_proof=qr_proof)
 
     @staticmethod
     def person_key(data):
         return data.get('person_id') or logger.reference('person:' + (normalize_phone(data.get('phone')) or str(data.get('id_ycl') or data.get('created'))))
+
+    def open_for_beacon(self, token, route, phone, request_id):
+        return self._open(token, route['branch_id'], route['gate_id'], 'ble', request_id=request_id,
+                          expected_phone=phone, expected_gate_id=route['stable_id'])
 
     @staticmethod
     def pass_type(data):
@@ -180,6 +190,14 @@ class AccessService:
                     auth = db.execute('SELECT * FROM access_request_auth WHERE request_id=?', (record['id'],)).fetchone()
                     data = links.get(auth['token']) if auth else None
                     allowed = bool(data and str(data.get('branch_id')) == str(branch.branch_id) and access_is_active(data))
+                    if allowed and record['id'].startswith('qr:'):
+                        from qr_gate_commands import QrCommandProof
+                        proof = QrCommandProof.load(db, record['id'])
+                        now = self.identity.clock() if self.identity else time.time()
+                        allowed = bool(proof and proof.allows(db, auth['token'], data, button, now))
+                    if allowed and record['id'].startswith('ble_'):
+                        from native_gate import authorized
+                        allowed = authorized(db, self, record['id'], data, button)
                     if allowed and record['id'].startswith('shared_'):
                         desk = getattr(self,'desk',None)
                         allowed = bool(desk and desk.authorizes_request(db,record['id'],auth['token'],data,button))
@@ -198,7 +216,7 @@ class AccessService:
             self.billing.finalize(command_id, status, code)
 
     def _open(self, token, branch_id, button_id, actor, expected_identity=None, request_id=None,
-              expected_phone=None, expected_gate_id=None):
+              expected_phone=None, expected_gate_id=None, qr_proof=None):
         with self._admission_lock:
             # Global lock order: branch configuration, then access records, then runtime state.
             with self.branches.store.lock:
@@ -237,6 +255,14 @@ class AccessService:
                         request_id = request_id or uuid.uuid4().hex
                         # The SQL document transaction and billing share one connection.
                         with self.billing.store.connect() as db:
+                            if request_id.startswith('qr:'):
+                                now = self.identity.clock() if self.identity else time.time()
+                                if not qr_proof or not qr_proof.allows(db, token, data, button, now):
+                                    return self._error('Подтверждение QR больше недействительно.')
+                            if request_id.startswith('ble_'):
+                                from native_gate import authorized
+                                if actor != 'ble' or not authorized(db,self,request_id,data,button,admission=True):
+                                    return self._error('Доступ по метке больше недоступен.')
                             if request_id.startswith('shared_'):
                                 desk = getattr(self,'desk',None)
                                 if not desk or not desk.authorizes_request(db,request_id,token,data,button):
@@ -258,6 +284,8 @@ class AccessService:
                                 db.execute('INSERT OR IGNORE INTO access_command_routes VALUES(?,?,?)', (admission['command_id'], branch_id, button.id))
                                 platform, user_id = expected_identity or (None, None)
                                 db.execute('INSERT INTO access_request_auth VALUES(?,?,?,?)', (request_id, token, platform, user_id))
+                                if qr_proof:
+                                    qr_proof.save(db, request_id)
                         if not admission['admitted']:
                             if admission['reason'] == 'cooldown':
                                 return dict(self._error('Команда уже принята. Подождите перед повтором.', 429), retry_after=admission['retry_after'])
@@ -268,6 +296,8 @@ class AccessService:
                                     'message': 'Запрос уже принят'}
                         claim = None
                     else:
+                        if qr_proof and self.opener is None:
+                            return self._error('Сервис временно недоступен. Повторите позже.', 503)
                         claim, remaining = self.state.acquire_cooldown(key, self.cooldown_seconds)
                         if claim is None:
                             return dict(self._error('Команда уже принята. Подождите перед повтором.', 429), retry_after=remaining)

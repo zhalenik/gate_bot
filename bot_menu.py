@@ -58,6 +58,11 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
     rows.extend([action] for action in extras[:20])
     people=getattr(getattr(bot.service,'identity',None),'people',None)
     known_phone=people.bot_phone(platform,user_id) if people else None
+    person_bots=getattr(getattr(bot.service,'identity',None),'person_bots',None)
+    if person_bots and known_phone and people.is_registered(known_phone):
+        rows.append([{'label':'Личный кабинет','callback':'person:web'}])
+    elif person_bots and known_phone:
+        rows.append([{'label':'Завершить регистрацию','callback':'person:register'}])
     need_contact=not sections and not known_phone
     if people and not known_phone and (sections or extras):
         rows.append([{'label':'Подтвердить номер для всех филиалов','callback':'contact:own'}])
@@ -68,7 +73,10 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
     elif need_contact:
         text='Поделитесь своим номером, чтобы получать пропуска филиалов в этом боте.'
     else:
-        text='Сейчас активных пропусков нет. Новый пропуск появится здесь, когда филиал предоставит доступ.'
+        text='На данный момент у вас нет действующих пропусков ни в один филиал партнёров GateBot. Вы получите пропуск и уведомление в день визита автоматически.'
+        if known_phone and sections:
+            names=sorted({s['branch_name'] for s in sections}, key=str.casefold)
+            text+='\nВаш номер найден в списке клиентов: '+', '.join(names)+'.'
     if pages>1:
         text+=f' Страница {page+1} из {pages}.'
     return text,rows,need_contact and not extras

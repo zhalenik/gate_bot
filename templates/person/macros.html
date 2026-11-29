@@ -1,0 +1,13 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro bot_button(platform, label) %}
+<form method="post" action="/person/bot/{{ platform }}/start">{{ csrf() }}
+  <button type="submit" class="btn-action">{{ label }}</button>
+</form>
+{% endmacro %}
+{% macro logout() %}
+<form method="post" action="{{ url_for('person.logout') }}">{{ csrf() }}<button class="btn-action">Выйти</button></form>
+{% endmacro %}
+{% macro channels(values) %}
+{% set labels={'telegram':'Telegram','max':'MAX','email':'Email','push':'Push','sms':'SMS','messengers':'Мессенджеры'} %}
+{% for key,label in labels.items() if values.get(key) %}{{ label }}{% if not loop.last %} · {% endif %}{% else %}—{% endfor %}
+{% endmacro %}

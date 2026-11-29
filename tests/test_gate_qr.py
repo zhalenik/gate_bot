@@ -332,9 +332,37 @@ def test_shared_gate_requires_verified_choice_and_rechecks_revocation(qr_web):
     assert qr.svc.state(qr.raw,device)['state']=='phone_required'
 
 
-def test_shared_gate_unknown_number_can_choose_a_branch_after_proof_only(qr):
+def test_shared_code_endpoint_requires_membership_before_sending(qr_web):
+    qr, client = qr_web.qr, qr_web.client
     shared_gate(qr)
-    challenge=qr.svc.request_code(qr.raw,'+15550177777','visitor')
+    page = '/gate/' + qr.raw
+    assert client.get(page).status_code == 200
+    headers = {'X-CSRF-Token':'offline-form-token'}
+    phone = '+15550177777'
+    def request_code(number=phone):
+        response = client.post(page + '/code', json={'phone':number}, headers=headers)
+        assert response.status_code == 200
+        return response.json
+
+    assert request_code()['state'] == 'not_found'
+    qr.base.branches.add_branch({'branch_id':13,'name':'Unrelated','buttons':[]})
+    qr.base.links.create_link({'branch_id':13,'user_name':'Elsewhere','phone':phone})
+    assert request_code()['state'] == 'not_found'
+    qr.base.links.create_link({'branch_id':12,'user_name':'South only','phone':phone})
+    # An ordinary admin opting out excludes only their branch from the shared QR.
+    qr.svc.admin_view('north','11',qr.gate.stable_id,'revoke')
+    assert request_code(PHONE)['state']=='not_found'
+    with qr.base.product.connect() as db:
+        assert not db.execute('SELECT 1 FROM gate_qr_challenges').fetchone()
+        assert not db.execute('SELECT 1 FROM identity_otp').fetchone()
+    assert not qr.base.sent
+    assert request_code()['state']=='code_required' and len(qr.base.sent)==1
+
+
+def test_shared_gate_known_number_without_pass_can_choose_after_proof(qr):
+    shared_gate(qr)
+    qr.base.links.toggle_user_access('example-client',False)
+    challenge=qr.svc.request_code(qr.raw,PHONE,'visitor')
     assert challenge['state']=='code_required' and 'branches' not in challenge
     code=re.search(r'\b\d{6}\b',qr.base.sent[-1][2]).group()
     device=qr.svc.verify_code(qr.raw,'visitor',challenge['challenge_id'],code,remember=False)
@@ -344,6 +372,17 @@ def test_shared_gate_unknown_number_can_choose_a_branch_after_proof_only(qr):
         with pytest.raises(PermissionError):qr.svc.open(qr.raw,device,'request-visitor-0001',branch)
     qr.base.clock[0]+=SESSION_DEVICE_SECONDS+1
     assert qr.svc.state(qr.raw,device)['state']=='phone_required' and not qr.calls
+
+
+def test_shared_code_cannot_confirm_after_last_local_card_was_removed(qr):
+    shared_gate(qr)
+    challenge=qr.svc.request_code(qr.raw,PHONE,'browser')['challenge_id']
+    code=re.search(r'\b\d{6}\b',qr.base.sent[-1][2]).group()
+    qr.base.links.delete_link('example-client')
+    with pytest.raises(ValueError):
+        qr.svc.verify_code(qr.raw,'browser',challenge,code)
+    with qr.base.product.connect() as db:
+        assert not db.execute('SELECT 1 FROM physical_qr_sessions').fetchone()
 
 
 def test_shared_verification_uses_only_system_sms_and_no_tenant_quota(qr,monkeypatch):

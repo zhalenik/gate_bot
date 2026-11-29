@@ -132,7 +132,8 @@ def create_blueprint(provider):
         for token in tokens:
             token['permissions'] = [SCOPES[scope] for scope in token['scopes'].split(',') if scope in SCOPES]
             token['last_used'] = iso(token['last_used'])
-        return render_template('admin/service-api.html', admin_page=True, is_super=True, tokens=tokens, scopes=SCOPES)
+        return render_template('admin/service-api.html', admin_page=True, is_super=True, tokens=tokens,
+                               personal_tokens=identity.people.token_list(), scopes=SCOPES)
 
     @bp.get('/admin/service-api/guide')
     def guide():

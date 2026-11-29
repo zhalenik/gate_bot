@@ -1,0 +1,32 @@
+{% extends 'person/layout.html' %}
+{% block title %}Личный профиль · GateBot{% endblock %}
+{% block panel %}
+<a href="{{ url_for('person.home') }}">‹ Мои пропуска</a>
+<div><p class="person-caption">{{ person.phone }}</p><h1 id="personTitle">Личный профиль</h1></div>
+{% set values=form if form is defined else person %}
+<form class="person-form" method="post">{{ csrf() }}
+  <label>Имя<input name="first_name" autocomplete="given-name" maxlength="100" value="{{ values.first_name }}"></label>
+  <label>Фамилия<input name="last_name" autocomplete="family-name" maxlength="100" value="{{ values.last_name }}"></label>
+  <label>Электронная почта<input name="email" type="email" autocomplete="email" maxlength="254" value="{{ values.email }}"></label>
+  <button class="btn-primary">Сохранить профиль</button>
+</form>
+<div class="person-section"><h2>Каналы связи</h2>
+  {% if person.email %}<div class="person-row"><span>Email <small>{{ person.email }}</small></span>
+  {% if person.email_verified %}<span class="badge success">Подтверждён</span>{% else %}
+    <form method="post" action="{{ url_for('person.send_email') }}">{{ csrf() }}<button class="btn-action">Подтвердить email</button></form>
+  {% endif %}</div>{% endif %}
+  {% for key,label in [('telegram','Telegram'),('max','MAX')] %}<div class="person-row"><strong>{{ label }}</strong>
+    {% if person.contacts.get(key) %}<span class="badge success">Подключён</span>{% else %}{{ bot_button(key,'Подключить '+label) }}{% endif %}</div>
+  {% endfor %}
+</div>
+<details class="person-section" {% if issued_token %}open{% endif %}><summary>Токен для мобильного приложения</summary>
+  {% if issued_token %}<p>Скопируйте токен сейчас.</p><input class="person-key" aria-label="Личный токен" readonly value="{{ issued_token }}" autocomplete="off" spellcheck="false">{% endif %}
+  <p>{{ ('Активен · '+(person.token_hint or '')) if person.token_active else 'Токен ещё не выпущен.' }}</p>
+  <form method="post" action="{{ url_for('person.issue_token') }}">{{ csrf() }}
+    {% if person.token_active %}<label><input type="checkbox" required> Заменить действующий токен новым</label>{% endif %}
+    <button class="btn-action">{{ 'Перевыпустить' if person.token_active else 'Выпустить токен' }}</button>
+  </form>
+  {% if person.token_active %}<form method="post" action="{{ url_for('person.revoke_token') }}">{{ csrf() }}<button class="btn-action">Отозвать токен</button></form>{% endif %}
+</details>
+{{ logout() }}
+{% endblock %}

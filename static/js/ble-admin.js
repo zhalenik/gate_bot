@@ -46,17 +46,17 @@
         table.replaceChildren();
         for(const entry of beacons){
           const row=node('tr');
-          row.append(node('td',entry.name),node('td',entry.id),node('td',entry.phone||'—'));
+          row.append(node('td',entry.bind_code),node('td',entry.id),node('td',entry.phone||(entry.branch_id?'Метка сброса · филиал '+entry.branch_id:'—')));
           const actions=node('td');
-          actions.append(button('Переименовать',()=>{
-            const name=prompt('Имя метки',entry.name);
-            if(name?.trim())refresh({action:'rename',id:entry.id,name});
+          actions.append(button('Изменить код',()=>{
+            const code=prompt('Код привязки (оставьте пустым для автоматического выбора)',entry.bind_code);
+            if(code!==null)refresh({action:'change_code',id:entry.id,bind_code:code.trim()});
           }));
-          if(entry.phone)actions.append(button('Отвязать ворота',()=>{
-            if(confirm('Отвязать метку «'+entry.name+'» от ворот во всех филиалах?'))refresh({action:'release',id:entry.id});
+          if(entry.phone||entry.branch_id)actions.append(button('Освободить метку',()=>{
+            if(confirm('Снять все привязки метки '+entry.bind_code+'?'))refresh({action:'release',id:entry.id});
           }));
           actions.append(button('Удалить',()=>{
-            if(confirm('Удалить метку «'+entry.name+'» из каталога и всех филиалов?'))refresh({action:'delete',id:entry.id});
+            if(confirm('Удалить метку '+entry.bind_code+' из каталога и всех филиалов?'))refresh({action:'delete',id:entry.id});
           }));
           row.append(actions);table.append(row);
         }
@@ -69,8 +69,45 @@
     }
     create.addEventListener('submit',event=>{
       event.preventDefault();
-      refresh({action:'create',id:create.elements.id.value,name:create.elements.name.value});
+      refresh({action:'create',id:create.elements.id.value,bind_code:create.elements.bind_code.value.trim()});
     });
+    const form=document.getElementById('bleLocationForm'),locations=document.getElementById('bleLocations');
+    const cancel=document.getElementById('bleLocationCancel'),locationNotice=document.getElementById('bleLocationNotice');
+    let savingLocation=false;
+    function editLocation(entry){
+      for(const key of ['id','name','param1','param2','param3'])form.elements[key].value=entry?.[key]||'';
+      form.elements.name.readOnly=entry?.id==='office';
+      cancel.hidden=!entry;
+      document.getElementById('bleLocationHeading').textContent=entry?'Изменить расположение':'Добавить расположение';
+    }
+    async function refreshLocations(action){
+      if(savingLocation)return;
+      savingLocation=true;
+      try{
+        const result=await request('/admin/api/ble-locations',action);
+        locations.replaceChildren();
+        for(const entry of result.locations){
+          const row=node('tr'),actions=node('td');
+          for(const key of ['name','param1','param2','param3'])row.append(node('td',entry[key]||'—'));
+          actions.append(button('Изменить',()=>{editLocation(entry);form.elements[entry.id==='office'?'param1':'name'].focus();}));
+          if(entry.id!=='office')actions.append(button('Удалить',()=>{
+            if(confirm('Удалить расположение «'+entry.name+'»?'))refreshLocations({action:'delete',id:entry.id});
+          }));
+          row.append(actions);locations.append(row);
+        }
+        if(action)editLocation(null);
+        locationNotice.textContent=action?'Расположения сохранены.':'';
+      }catch(error){locationNotice.textContent=error.message;}finally{savingLocation=false;}
+    }
+    cancel.onclick=()=>editLocation(null);
+    form.onsubmit=event=>{
+      event.preventDefault();
+      const data=Object.fromEntries(new FormData(form));
+      data.action=data.id?'edit':'create';
+      if(!data.id)delete data.id;
+      refreshLocations(data);
+    };
+    refreshLocations();
     refresh();
     return;
   }
@@ -80,34 +117,61 @@
   function removeControls(){
     for(const control of document.querySelectorAll('[data-ble-control]'))control.remove();
   }
+  function renderPlacements(host,gate,openGate){
+    const reset=!gate, scope=reset?{}:{stable_id:gate.stable_id,gate_id:gate.gate_id};
+    const tags=reset?state.reset_beacons:gate.beacons;
+    const action=(type,values)=>refresh({action:reset?type+'_reset':type,...scope,...values});
+    const details=node('details');
+    details.dataset.bleControl='';
+    details.open=(reset?'reset':gate.stable_id)===openGate;
+    details.append(node('summary',(reset?'Метки сброса':'BLE-метки')+' · '+tags.length));
+    function editor(tag){
+      const fields=node('div','','form-group'), name=node('input'), code=node('input'), position=node('select');
+      code.placeholder='Код привязки';code.maxLength=12;code.autocomplete='off';
+      code.setAttribute('aria-label','Код привязки');
+      name.placeholder='Имя метки';name.maxLength=100;name.value=tag?.name||'';
+      name.setAttribute('aria-label','Имя метки');
+      position.setAttribute('aria-label','Расположение метки');
+      for(const place of state.locations.filter(p=>reset?p.id==='office':p.id!=='office')){
+        const option=node('option',place.name);option.value=place.id;position.append(option);
+      }
+      if(tag)position.value=tag.location_id;
+      position.disabled=reset;
+      function submit(){
+        if(!tag&&!code.value.trim()){code.focus();return;}
+        if(!name.value.trim()){name.focus();return;}
+        action(tag?'edit':'bind',{bind_code:tag?.bind_code||code.value.trim(),name:name.value.trim(),
+          ...(reset?{}:{location_id:position.value})});
+      }
+      if(!tag)fields.append(code);
+      fields.append(name,position,button(tag?'Сохранить':'Привязать',submit));
+      fields.onkeydown=event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();submit();}};
+      return fields;
+    }
+    for(const tag of tags){
+      const item=node('div','','action-buttons'),label=node('label','','checkbox-label'),checkbox=node('input');
+      checkbox.type='checkbox';checkbox.checked=tag.enabled;
+      checkbox.onchange=()=>action('toggle',{bind_code:tag.bind_code,enabled:checkbox.checked});
+      const location=state.locations.find(p=>p.id===tag.location_id);
+      label.append(checkbox,document.createTextNode(tag.name+' · '+(location?.name||'')+' · '+tag.bind_code));
+      const edit=node('details');edit.append(node('summary','Изменить'),editor(tag));
+      item.append(label,edit,button('Отвязать',()=>{
+        if(confirm('Отвязать метку «'+tag.name+'» в этом филиале?'))action('detach',{bind_code:tag.bind_code});
+      }));
+      details.append(item);
+    }
+    details.append(editor(null));host.append(details);
+  }
   function render(openGate){
     removeControls();
     toggle.checked=state.enabled;
+    if(state.entitled)renderPlacements(panel,null,openGate);
     const rows=new Map(Array.from(document.querySelectorAll('#settingsButtons tr'),row=>[row.dataset.stableId,row]));
     for(const gate of state.gates){
       const row=rows.get(gate.stable_id);
       if(!row||row.querySelector('[data-field=type]').value!=='gate')continue;
       if(row.dataset.bleChanged)continue;
-      const details=node('details');
-      details.dataset.bleControl='';details.open=gate.stable_id===openGate;
-      details.append(node('summary','BLE-метки · '+gate.beacons.length));
-      for(const tag of gate.beacons){
-        const item=node('div','','action-buttons'),label=node('label','','checkbox-label'),checkbox=node('input');
-        checkbox.type='checkbox';checkbox.checked=tag.enabled;
-        checkbox.onchange=()=>refresh({action:'toggle',id:tag.id,stable_id:gate.stable_id,gate_id:gate.gate_id,enabled:checkbox.checked});
-        label.append(checkbox,document.createTextNode(tag.name+' · '+tag.id));
-        item.append(label,button('Отвязать',()=>{
-          if(confirm('Отвязать метку «'+tag.name+'» в этом филиале?'))refresh({action:'detach',id:tag.id,stable_id:gate.stable_id,gate_id:gate.gate_id});
-        }));
-        details.append(item);
-      }
-      const controls=node('div','','action-buttons'),input=node('input');
-      input.type='text';input.placeholder='Beacon ID';input.maxLength=80;input.autocomplete='off';
-      input.setAttribute('aria-label','Beacon ID для ворот «'+gate.label+'»');
-      const bind=()=>{if(input.value.trim())refresh({action:'bind',id:input.value.trim(),stable_id:gate.stable_id,gate_id:gate.gate_id});else input.focus();};
-      input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();bind();}};
-      controls.append(input,button('Привязать',bind));details.append(controls);
-      row.lastElementChild.append(details);
+      renderPlacements(row.lastElementChild,gate,openGate);
     }
   }
   document.getElementById('settingsButtons').addEventListener('input',event=>{
@@ -124,11 +188,11 @@
     try{
       const result=await request('/admin/api/branches/'+encodeURIComponent(branch)+'/ble',action);
       if(sequence!==current)return;
-      state=result;render(action?.stable_id);
+      state=result;render(action?.stable_id||(action?.action.endsWith('_reset')?'reset':null));
       tell(action?'Настройки меток сохранены.':'');
     }catch(error){
       if(sequence!==current)return;
-      if(state)render(action?.stable_id);
+      if(state)render(action?.stable_id||(action?.action.endsWith('_reset')?'reset':null));
       tell(error.message,true);
     }finally{if(sequence===current){toggle.disabled=false;busy=false;}}
   }

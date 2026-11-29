@@ -1,5 +1,5 @@
 {
-  "catalog_version": "632131b2f13997025f3dd605b9b936141458e0fb3c61689039dc625951766380",
+  "catalog_version": "832dd2663a8b2cb79e83cfc4ee9dc806cf3bded9952a2499d38f1c518a829160",
   "entries": [
     {
       "id": "theme-sidebar-0e4ee20f4ddc",
@@ -622,6 +622,13 @@
           "file": "static/css/palette.css",
           "line": 10,
           "selector": ".palette-empty p",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 7,
+          "selector": ".person-caption,.person-row small",
           "property": "color",
           "context": ""
         },
@@ -1840,6 +1847,13 @@
           "context": ""
         },
         {
+          "file": "static/css/person.css",
+          "line": 11,
+          "selector": ".person-form>label input,.person-key",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/support.css",
           "line": 1,
           "selector": ".support-launcher",
@@ -2187,6 +2201,13 @@
           "file": "static/css/palette.css",
           "line": 10,
           "selector": ".palette-usage summary::after",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 6,
+          "selector": ".person-panel a:not([class])",
           "property": "color",
           "context": ""
         },
@@ -2602,6 +2623,13 @@
           "file": "static/css/palette.css",
           "line": 10,
           "selector": ".palette-color-error",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 18,
+          "selector": ".person-error",
           "property": "color",
           "context": ""
         },
@@ -3030,6 +3058,20 @@
           "file": "static/css/palette.css",
           "line": 10,
           "selector": ".palette-color-controls input[type=color]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 2,
+          "selector": ".person-panel",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 11,
+          "selector": ".person-form>label input,.person-key",
           "property": "background",
           "context": ""
         },
@@ -3707,6 +3749,27 @@
           "context": ""
         },
         {
+          "file": "static/css/person.css",
+          "line": 2,
+          "selector": ".person-panel",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 11,
+          "selector": ".person-form>label input,.person-key",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 12,
+          "selector": ".person-section",
+          "property": "border-top",
+          "context": ""
+        },
+        {
           "file": "static/css/support.css",
           "line": 2,
           "selector": ".support-dialog",
@@ -3984,6 +4047,13 @@
           "file": "static/css/billing.css",
           "line": 1,
           "selector": ".billing-purchase-summary",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/person.css",
+          "line": 16,
+          "selector": ".person-branch",
           "property": "background",
           "context": ""
         },

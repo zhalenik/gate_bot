@@ -23,7 +23,7 @@ def create_blueprint(provider):
     @bp.get('/documents')
     def documents():
         with provider()['service'].product.connect() as db:
-            return jsonify(documents=legal.current(db,legal.CLIENT_DOCS))
+            return jsonify(documents=legal.current(db,legal.PERSON_DOCS))
 
     @bp.post('/code')
     def code():

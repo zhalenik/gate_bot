@@ -45,7 +45,7 @@ def create_blueprint(provider):
     @bp.post('/admin/invitations/new')
     def invitation_create():
         username,admin=actor();data=body()
-        result=svc().invite(username,branch(data),phone=data.get('phone'),email=data.get('email',''),client_token=data.get('client_token'),channel=data.get('channel','sms'))
+        result=svc().invite(username,branch(data),phone=data.get('phone'),email=data.get('email',''),client_token=data.get('client_token'),channel=data.get('channel','sms'),grant_client_pass=data.get('grant_client_pass',True))
         return jsonify(status='success',**result)
 
     @bp.get('/admin/api/identity/invitations')

@@ -1,0 +1,8 @@
+{% extends 'person/layout.html' %}
+{% block title %}Подтверждение email · GateBot{% endblock %}
+{% block panel %}
+<h1 id="personTitle">Подтверждение email</h1>
+{% if confirmed is none %}<form method="post">{{ csrf() }}<button class="btn-primary">Подтвердить этот адрес</button></form>
+{% else %}<p>{{ 'Адрес подтверждён.' if confirmed else 'Ссылка уже использована или истекла. Запросите новую в личном профиле.' }}</p>
+<a href="{{ url_for('person.profile') }}">Личный профиль</a>{% endif %}
+{% endblock %}

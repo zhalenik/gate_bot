@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% set client_page = true %}
+{% block title %}Мои пропуска · GateBot{% endblock %}
+{% block head %}
+<script src="{{ 'https://st.max.ru/js/max-web-app.js' if platform == 'max' else 'https://telegram.org/js/telegram-web-app.js?65' }}"></script>
+<link rel="stylesheet" href="/static/css/access.css"><link rel="stylesheet" href="/static/css/gate-qr.css">
+{% endblock %}
+{% block body_class %}access-page{% endblock %}
+{% block content %}
+<main class="access-main" data-mini="{{ platform }}">
+  <section class="pass-card qr-pass">
+    <h1 id="mini-title">Мои пропуска</h1>
+    <p id="mini-description" class="access-description">Проверяем вход через {{ label }}…</p>
+    <div class="qr-form" id="mini-actions"></div>
+    <p id="mini-status" role="status" class="status-message"></p>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="/static/js/mini-app.js"></script>{% endblock %}

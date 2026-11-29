@@ -97,13 +97,14 @@ class AccessService:
                                   'access_hours':access_hours_state(self.branches,branch_id)}
         return list(grouped.values())
 
-    def open_for_identity(self, platform, user_id, branch_id, button_id):
+    def open_for_identity(self, platform, user_id, branch_id, button_id, *, request_id=None):
         records = self._identity_records(platform, user_id)
         if any(str(data.get('branch_id'))==str(branch_id) for _,data in records) and not access_hours_state(self.branches,branch_id)['open']:
             return dict(self._error(CLOSED_MESSAGE),code='outside_working_hours')
         for token, data in records:
             if str(data.get('branch_id')) == str(branch_id) and access_is_active(data):
-                return self._open(token, str(branch_id), button_id, platform + ':' + str(user_id), expected_identity=(platform, str(user_id)))
+                return self._open(token, str(branch_id), button_id, platform + ':' + str(user_id),
+                                  expected_identity=(platform, str(user_id)), request_id=request_id)
         known = next(((token, data) for token, data in records if str(data.get('branch_id')) == str(branch_id)), None)
         if known:
             self._record_denied(known[1], known[0], button_id, platform, 'pass_inactive')

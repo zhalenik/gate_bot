@@ -81,8 +81,9 @@ class OtpRateLimit(ValueError):
 
 
 class IdentityService:
-    def __init__(self, product=None, sender=None, clock=None):
+    def __init__(self, product=None, sender=None, clock=None, *, billing=None):
         self.product = product or ProductStore()
+        self.billing = billing
         self.sender = sender
         self.event_sink = None
         self.welcome_sink = None
@@ -120,12 +121,16 @@ class IdentityService:
                     self._seed_admin_preferences(db, account['person_id'], legacy=True)
                 db.execute('INSERT INTO identity_migrations(name,applied) VALUES(?,?)', ('admin_notification_defaults_v2', self.clock()))
             registration_columns={row['name'] for row in db.execute('PRAGMA table_info(branch_registrations)')}
+            if 'grant_client_pass' not in {row['name'] for row in db.execute('PRAGMA table_info(identity_invitations)')}:
+                db.execute('ALTER TABLE identity_invitations ADD COLUMN grant_client_pass INTEGER NOT NULL DEFAULT 1')
             if 'yclients_enabled' not in registration_columns:
                 db.execute('ALTER TABLE branch_registrations ADD COLUMN yclients_enabled INTEGER NOT NULL DEFAULT 1')
             if 'connection_mode' not in registration_columns:
                 db.execute('ALTER TABLE branch_registrations ADD COLUMN connection_mode TEXT NOT NULL DEFAULT "direct"')
         from phone_people import PhonePeople
         self.people = PhonePeople(self)
+        from person_bot_auth import PersonBotAuth
+        self.person_bots = PersonBotAuth(self)
 
     @contextmanager
     def transaction(self, db=None):
@@ -242,8 +247,9 @@ class IdentityService:
                     raise ValueError('Администратор ссылается на отсутствующую личность')
                 inserted=db.execute('INSERT OR IGNORE INTO web_accounts(username,person_id) VALUES(?,?)',(username,person_id)).rowcount
                 if inserted:
-                    self._membership(db,person_id,admin.get('branch_id'),bool(admin.get('is_super')),legacy=admin.get('provisioned_by')!='console')
-                elif not admin.get('disabled') and not admin.get('is_super'):
+                    self._membership(db,person_id,admin.get('branch_id'),bool(admin.get('is_super')),legacy=admin.get('provisioned_by')!='console',
+                                     grant_client_pass=admin.get('grant_client_pass',admin.get('provisioned_by')!='console'))
+                elif not admin.get('disabled') and not admin.get('is_super') and admin.get('grant_client_pass',admin.get('provisioned_by')!='console'):
                     branch_id=str(admin.get('branch_id'))
                     membership=db.execute('SELECT 1 FROM branch_memberships WHERE person_id=? AND branch_id=? AND status="active"',(person_id,branch_id)).fetchone()
                     if membership and branch_id in read_document(db,'branches.json'):
@@ -290,14 +296,15 @@ class IdentityService:
         db.execute('INSERT OR IGNORE INTO notification_preferences(person_id,audience,branch_id,payload) VALUES(?,"admin","",?)',
                    (person_id, json.dumps(prefs)))
 
-    def _membership(self, db, person_id, branch_id, is_super=False, *, legacy=False):
+    def _membership(self, db, person_id, branch_id, is_super=False, *, legacy=False,grant_client_pass=True):
         self._seed_admin_preferences(db, person_id, legacy=legacy)
         if is_super:
             db.execute('INSERT OR REPLACE INTO system_roles(person_id,role) VALUES(?,"superadmin")',(person_id,))
         elif branch_id:
             if not legacy:self._require_single_branch(db,person_id,branch_id)
             db.execute('INSERT INTO branch_memberships(person_id,branch_id,status,created) VALUES(?, ?,"active",?) ON CONFLICT(person_id,branch_id) DO UPDATE SET status="active"',(person_id,str(branch_id),self.clock()))
-            self._admin_grant(db,person_id,str(branch_id))
+            if grant_client_pass:
+                self._admin_grant(db,person_id,str(branch_id))
 
     def _require_single_branch(self,db,person_id,branch_id):
         accounts=read_document(db,'admins.json')
@@ -370,10 +377,13 @@ class IdentityService:
                     write_document(db,'links.json',links)
                 db.execute('UPDATE persons SET phone=?,phone_verified=1 WHERE id=?',(phone,person_id))
             admin['person_id']=person_id;admin['phone']=phone
+            if client_token:
+                admin['grant_client_pass']=True
             admin['session_version']=int(admin.get('session_version',0))+1
             write_document(db,'admins.json',admins)
             db.execute('INSERT OR REPLACE INTO web_accounts(username,person_id) VALUES(?,?)',(username,person_id))
-            self._membership(db,person_id,admin.get('branch_id'),bool(admin.get('is_super')))
+            self._membership(db,person_id,admin.get('branch_id'),bool(admin.get('is_super')),
+                             grant_client_pass=admin.get('grant_client_pass',admin.get('provisioned_by')!='console'))
         return person_id
 
     def _send(self, channel, target, text, context):
@@ -385,8 +395,10 @@ class IdentityService:
         except Exception:
             return {'status':'unknown','code':'transport_result_unknown'}
 
-    def invite(self, username, branch_id, *, phone=None,email='',client_token=None,channel='sms'):
+    def invite(self, username, branch_id, *, phone=None,email='',client_token=None,channel='sms',grant_client_pass=True):
         if channel not in CHANNELS:raise ValueError('Некорректный канал')
+        if not isinstance(grant_client_pass,bool):
+            raise ValueError('Укажите, требуется ли администратору постоянный пропуск')
         raw=secrets.token_urlsafe(32);identifier=uuid.uuid4().hex;now=self.clock()
         with self.product.connect() as db:
             self._scope(db,username,branch_id)
@@ -406,7 +418,7 @@ class IdentityService:
             target=email if channel=='email' else (str((client or {}).get('tg_id' if channel=='telegram' else 'max_id') or '') if channel in {'telegram','max'} else phone)
             if not target:raise ValueError('Этот канал у получателя не подключён')
             db.execute('UPDATE identity_invitations SET state="revoked" WHERE branch_id=? AND (phone=? OR (?<>"" AND email=?)) AND state="pending"',(str(branch_id),phone,email,email))
-            db.execute('INSERT INTO identity_invitations(id,token_hash,branch_id,phone,email,client_token,inviter,expires,state,created) VALUES(?,?,?,?,?,?,?,?,"pending",?)',(identifier,self._hash(raw),str(branch_id),phone,email,client_token,username,now+3600,now))
+            db.execute('INSERT INTO identity_invitations(id,token_hash,branch_id,phone,email,client_token,inviter,expires,state,created,grant_client_pass) VALUES(?,?,?,?,?,?,?,?,"pending",?,?)',(identifier,self._hash(raw),str(branch_id),phone,email,client_token,username,now+3600,now,grant_client_pass))
         link=config.BASE_URL+'/invite/'+raw
         text='Вас приглашают стать администратором филиала GateBot. Ссылка действует один час: '+link
         delivery=self._send(channel,target,text,{'event':'admin_invitation','idempotency_key':identifier,'branch_id':str(branch_id),'purpose':'invitation'})
@@ -441,7 +453,10 @@ class IdentityService:
             subject,phone,branch_id=resolve(db)
             channel = qr_settings(self, db, branch_id)['channel'] if flow == 'branch_qr' else 'sms'
             phone=valid_phone(phone)
-            legal.reserve(db,legal_flow or flow,documents,challenge,branch_id,now)
+            # Global web login collects consent only after the telephone proof,
+            # so public requests cannot distinguish a new number from a returning user.
+            if flow!='person_login':
+                legal.reserve(db,legal_flow or flow,documents,challenge,branch_id,now)
             recipient=sms_recipient(phone) if flow in ('branch_registration','invitation') else phone
             ip_hash=self._hash(ip)
             recent=db.execute('SELECT created FROM identity_otp WHERE phone=? ORDER BY created DESC LIMIT 1',(phone,)).fetchone()
@@ -539,7 +554,7 @@ class IdentityService:
                     if db.execute('SELECT 1 FROM web_accounts WHERE person_id=?',(person_id,)).fetchone():raise ValueError('Для телефона уже есть аккаунт. Используйте вход или восстановление пароля')
                     self._require_single_branch(db,person_id,invitation['branch_id'])
                     db.execute('UPDATE persons SET phone_verified=1,name=?,email=?,email_verified=0 WHERE id=?',(name,username,person_id))
-                    admins[username]={'name':name,'phone':otp['phone'],'person_id':person_id,'password_hash':AdminAuth.hash_password(password),'branch_id':int(invitation['branch_id']),'is_super':False,'disabled':False,'session_version':1}
+                    admins[username]={'name':name,'phone':otp['phone'],'person_id':person_id,'password_hash':AdminAuth.hash_password(password),'branch_id':int(invitation['branch_id']),'is_super':False,'disabled':False,'session_version':1,'grant_client_pass':bool(invitation['grant_client_pass'])}
                     write_document(db,'admins.json',admins)
                     db.execute('INSERT INTO web_accounts(username,person_id) VALUES(?,?)',(username,person_id))
                 if invitation['client_token']:
@@ -552,7 +567,7 @@ class IdentityService:
                         client['person_id']=person_id
                         write_document(db,'links.json',links)
                 legal.confirm(db,'invitation',documents,otp,person_id,self.clock())
-                self._membership(db,person_id,invitation['branch_id'])
+                self._membership(db,person_id,invitation['branch_id'],grant_client_pass=bool(invitation['grant_client_pass']))
                 db.execute('UPDATE identity_otp SET state="used" WHERE id=?',(challenge,))
                 db.execute('UPDATE identity_invitations SET state="accepted" WHERE id=?',(invitation['id'],))
                 success={'username':username,'person_id':person_id,'branch_id':invitation['branch_id']}
@@ -833,7 +848,10 @@ class IdentityService:
         email=client.get('email',person['email'])
         try:email=valid_email(email)
         except ValueError:email=''
-        verified=bool(email and (prefs.get('verified_email')==email or (person['email_verified'] and person['email']==email)))
+        global_contact=db.execute('SELECT p.verified_email FROM branch_clients c JOIN phone_people p ON p.phone=c.person_phone '
+                                  'WHERE c.legacy_token=?',(client_token,)).fetchone()
+        verified=bool(email and (prefs.get('verified_email')==email or (person['email_verified'] and person['email']==email)
+                                 or (global_contact and global_contact['verified_email']==email)))
         allowed=self._client_allowed_channels(db,branch_id)
         connected={'email':verified,'telegram':bool(client.get('tg_id')),'max':bool(client.get('max_id')),
                    'push':self._push_connected(db,person_id,branch_id,client_token)}
@@ -848,7 +866,7 @@ class IdentityService:
         from notification_policy import client_delivery_enabled
         delivery_enabled=client_delivery_enabled(db,branch_id)
         result={**prefs,'delivery_enabled':delivery_enabled,'channels':{channel:prefs['channels'][channel] for channel in allowed},
-            'person_id':person_id,'branch_id':branch_id,'name':person['name'],'phone':person['phone'],
+            'person_id':person_id,'branch_id':branch_id,'name':client.get('user_name',person['name']),'phone':person['phone'],
             'email':email,'email_verified':verified,'connected':connected,
             'effective_channels':{channel:bool(prefs['enabled'] and prefs['channels'][channel] and connected[channel]) for channel in allowed},
             'allowed_channels':list(allowed),
@@ -928,7 +946,9 @@ class IdentityService:
         person=db.execute('SELECT * FROM persons WHERE id=?',(admin['person_id'],)).fetchone()
         links=read_document(db,'links.json')
         candidates=[]
-        rows = () if admin.get('is_super') else db.execute('SELECT legacy_token,branch_id FROM branch_clients WHERE person_id=? AND branch_id=? ORDER BY created,id',(admin['person_id'],str(admin.get('branch_id'))))
+        rows = () if admin.get('is_super') else db.execute('SELECT c.legacy_token,c.branch_id,c.source_email,p.verified_email '
+            'FROM branch_clients c LEFT JOIN phone_people p ON p.phone=c.person_phone WHERE c.person_id=? AND c.branch_id=? '
+            'ORDER BY c.created,c.id',(admin['person_id'],str(admin.get('branch_id'))))
         for row in rows:
             client=links.get(row['legacy_token'])
             if not client or str(client.get('branch_id'))!=row['branch_id'] or client.get('person_id',admin['person_id'])!=admin['person_id']:
@@ -938,8 +958,10 @@ class IdentityService:
         raw_email=person['email'] if person else ''
         if candidates:
             row,client=candidates[0];token=row['legacy_token'];branch_id=row['branch_id']
-            if client.get('email') or client.get('email_override'):
-                raw_email=client.get('email','')
+            if client.get('email') and client['email']==row['verified_email']:
+                raw_email=client['email']
+            elif row['source_email'] or client.get('email_override'):
+                raw_email=row['source_email'] or ''
         try:email=valid_email(raw_email)
         except ValueError:email=''
         verified=bool(email and person and person['email_verified'] and person['email']==email)

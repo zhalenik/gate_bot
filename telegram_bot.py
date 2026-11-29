@@ -84,15 +84,22 @@ class TelegramBot:
             self.workflows = BotWorkflows(service, state)
 
     def menu(self, user_id: str, *, page: int = 0, prefix: str = "", branch_id=None) -> tuple[str, Any]:
-        from telegram import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
         from bot_menu import gate_menu
+        from storage import config
         text,rows,need_contact=gate_menu(self,'telegram',user_id,page,branch_id,_action)
+        mini = WebAppInfo(config.BASE_URL.rstrip('/') + '/mini/telegram') if self.workflows and config.BASE_URL.startswith('https://') else None
         if need_contact:
-            keyboard=ReplyKeyboardMarkup([[KeyboardButton("Поделиться номером",request_contact=True)]],
-                                         resize_keyboard=True,one_time_keyboard=True)
+            buttons = [[KeyboardButton("Поделиться номером",request_contact=True)]]
+            if mini:
+                buttons.append([KeyboardButton('Мои пропуска', web_app=mini)])
+            keyboard=ReplyKeyboardMarkup(buttons, resize_keyboard=True,one_time_keyboard=True)
         else:
-            keyboard=InlineKeyboardMarkup([[InlineKeyboardButton(action['label'],url=action.get('url'),
-                        callback_data=action.get('callback')) for action in row] for row in rows])
+            buttons=[[InlineKeyboardButton(action['label'],url=action.get('url'),
+                        callback_data=action.get('callback')) for action in row] for row in rows]
+            if mini:
+                buttons.append([InlineKeyboardButton('Мои пропуска', web_app=mini)])
+            keyboard=InlineKeyboardMarkup(buttons)
         return ((prefix+'\n\n' if prefix else '')+text)[:4000],keyboard
 
     async def _send_menu(self, message: Any, user_id: str, *, prefix: str = "", branch_id=None) -> None:
@@ -166,8 +173,15 @@ class TelegramBot:
         args = context.args or []
         prefix = ""
         if args:
-            result = await asyncio.to_thread(self.service.bind_token, "telegram", user_id, args[0])
-            prefix = result.get("message", "")
+            auth = getattr(getattr(self.service, 'identity', None), 'person_bots', None)
+            if auth and args[0].startswith('gbw_'):
+                try:
+                    prefix = await asyncio.to_thread(auth.start, 'telegram', user_id, args[0])
+                except ValueError as error:
+                    prefix = str(error)
+            else:
+                result = await asyncio.to_thread(self.service.bind_token, "telegram", user_id, args[0])
+                prefix = result.get("message", "")
         await self._send_menu(message, user_id, prefix=prefix,branch_id='')
 
     async def on_menu(self, update: Any, context: Any) -> None:
@@ -205,9 +219,15 @@ class TelegramBot:
                     ),
                 )
                 return
-            result = await asyncio.to_thread(
-                self.service.bind_verified_phone, "telegram", user_id, contact.phone_number,
-            )
+            auth = getattr(getattr(self.service, 'identity', None), 'person_bots', None)
+            try:
+                result = await asyncio.to_thread(auth.own_contact if auth else self.service.bind_verified_phone,
+                                                 'telegram', user_id, contact.phone_number)
+            except ValueError as error:
+                result = {'message': str(error)}
+            if 'actions' in result:
+                await self._workflow_view(message, user_id, result)
+                return
             from telegram import ReplyKeyboardRemove
             await message.reply_text(result.get("message") or "Номер проверен.", reply_markup=ReplyKeyboardRemove())
             await self._send_menu(message, user_id)
@@ -227,6 +247,14 @@ class TelegramBot:
             await query.answer("Откройте личный диалог с ботом и обновите меню.")
             return
         value = query.data if isinstance(query.data, str) else ""
+        if value.startswith('person:') and self.workflows:
+            view = await asyncio.to_thread(self.service.identity.person_bots.callback, 'telegram', user_id, value)
+            await query.answer()
+            if 'actions' in view:
+                await self._workflow_view(query.message, user_id, view, query)
+            else:
+                await self._send_menu(query.message, user_id, prefix=view['message'])
+            return
         if value=='contact:own':
             from telegram import KeyboardButton, ReplyKeyboardMarkup
             await query.answer()

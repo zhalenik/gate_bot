@@ -4,6 +4,7 @@ import os
 import re
 
 import pytest
+import legal_documents as legal
 
 from legal_documents import publish
 from registration_samples import agreements
@@ -62,8 +63,11 @@ def test_document_library_is_owner_only_and_archives_public_editions(web, tmp_pa
     owner = web.app.test_client()
     token = login(owner,'super')
     assert 'Договор оферты' in owner.get('/admin/documents').text
-    assert owner.get('/admin/documents').text.count('Скачать PDF') == 4
+    assert owner.get('/admin/documents').text.count('Скачать PDF') == 5
     service = web.module.product_services().identity
+    with service.product.connect() as db:
+        global_document = legal.current(db, legal.PERSON_DOCS)[0]
+    assert owner.get(global_document['url']+'?download=pdf').data.startswith(b'%PDF-')
     before = agreements(service)
     old = client.get(f"/documents/terms/{before['terms']}")
     assert old.status_code == 200 and len(old.data) > 200

@@ -10,9 +10,11 @@ TITLES = {
     'admin-privacy': 'Согласие администратора на обработку персональных данных',
     'terms': 'Правила использования GateBot',
     'client-privacy': 'Согласие клиента на обработку персональных данных',
+    'person-privacy': 'Согласие на обработку данных в личном кабинете GateBot',
 }
 ADMIN_DOCS = ('admin-privacy', 'terms')
 CLIENT_DOCS = ('client-privacy',)
+PERSON_DOCS = ('person-privacy',)
 MAX_SIZE = 5 * 1024 * 1024
 
 
@@ -72,7 +74,10 @@ def current(db, kinds):
 
 
 def choices(db, flow, value):
-    kinds = CLIENT_DOCS if flow in {'branch_qr','native'} else ADMIN_DOCS
+    if flow in {'native','person_registration'}:
+        kinds = PERSON_DOCS
+    else:
+        kinds = CLIENT_DOCS if flow == 'branch_qr' else ADMIN_DOCS
     expected = {item['kind']: item['version'] for item in current(db, kinds)}
     if not isinstance(value, dict) or set(value) != set(expected) or any(type(v) is not int for v in value.values()):
         raise ValueError('Ознакомьтесь с документами и отметьте согласие перед получением кода')

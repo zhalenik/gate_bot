@@ -15,7 +15,7 @@ def test_landing_client_header_and_branding_uploads(palette_web,browser_ui,tmp_p
     page.goto(origin+'/')
     expect(page.locator('.header-signin')).to_have_count(0)
     expect(page.get_by_role('link',name='Зарегистрировать филиал')).to_be_visible()
-    expect(page.get_by_role('link',name='Войти',exact=True)).to_be_visible()
+    expect(page.get_by_role('link',name='Войти в личный кабинет')).to_be_visible()
     assert page.locator('.brand').evaluate('e=>Math.abs(e.getBoundingClientRect().x+e.getBoundingClientRect().width/2-innerWidth/2)<2')
     assert page.locator('main svg').count()==0
     page.screenshot(path=str(tmp_path/'landing-desktop.png'),full_page=True)

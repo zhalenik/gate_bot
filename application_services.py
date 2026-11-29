@@ -18,7 +18,7 @@ class ApplicationServices:
         self.store = ProductStore(directory / 'application.sqlite3')
         self.billing = BillingService(self.store)
         self.analytics = AnalyticsService(self.store)
-        self.identity = IdentityService(self.store)
+        self.identity = IdentityService(self.store,billing=self.billing)
         from ble_catalog import BleCatalog
         self.ble = BleCatalog(self.identity, self.billing, branches)
         from branch_appearance import BranchAppearance

@@ -19,6 +19,7 @@
   description.textContent='Приглашение действует один час. Права появятся после подтверждения телефона.';
   const f=form(),invitationBranch=branch(f);field(f,'Телефон','phone','tel',false);field(f,'Email','email','email',false);const inviteChannel=select(f,'Отправить через','channel',Object.entries(labels).filter(([k])=>!['telegram','max'].includes(k)));
   const copied=element('div','invitation-copy');
+  const grantPass=check(f,'Выдать постоянный пропуск','grant_client_pass',true);
   if(boot.is_super)invitationBranch.setAttribute('aria-label','Филиал');
   root.append(copied);
   const admins=document.getElementById('adminMemberList'), invites=document.getElementById('invitationList');
@@ -108,7 +109,7 @@
   const create=submit(f,'Создать приглашение',async values=>{
    const original=selection;
    let result;
-   try{result=await post('/admin/invitations/new',values);}
+   try{result=await post('/admin/invitations/new',{...values,grant_client_pass:grantPass.checked});}
    catch(error){if(original===selection)tell(error.message,true);return;}
    if(original!==selection)return;
    tell(delivery(result));

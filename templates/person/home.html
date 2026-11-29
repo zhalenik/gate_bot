@@ -1,0 +1,17 @@
+{% extends 'person/layout.html' %}
+{% block title %}Мои пропуска · GateBot{% endblock %}
+{% block panel %}
+<div><p class="person-caption">{{ person.phone }}</p><h1 id="personTitle">Мои пропуска</h1></div>
+{% if not person.branches|selectattr('active')|list %}
+<p>На данный момент у вас нет действующих пропусков ни в один филиал партнёров GateBot. Вы получите пропуск и уведомление в день визита автоматически.</p>
+{% endif %}
+{% if person.branches %}
+<div class="person-branches">{% for branch in person.branches %}
+  <a href="{{ url_for('person.branch',branch_id=branch.branch_id) }}" class="person-branch"><strong>{{ branch.name }}</strong>
+    <span class="badge {{ 'success' if branch.active }}">{{ 'Пропуск действует' if branch.active else 'Нет пропуска' }}</span><span aria-hidden="true">›</span></a>
+{% endfor %}</div>
+{% else %}
+  <p>Настройте уведомления в личном профиле. Вы можете подключить Telegram, MAX или подтвердить email.</p>
+{% endif %}
+<div class="person-nav"><a href="{{ url_for('person.profile') }}" class="btn-primary">Настроить личный профиль</a>{{ logout() }}</div>
+{% endblock %}

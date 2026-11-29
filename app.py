@@ -94,8 +94,10 @@ def inject_context():
     from branch_appearance import public_brand
     from branch_appearance_web import css_values
     theme_branch = pwa.get('branch_id') if pwa else getattr(g,'client_appearance_branch',None)
-    client_page = request.path.split('/', 2)[1] in {'opn','gate','join','preferences','pwa','verify-email','unsubscribe','shared'}
-    theme = product_services().appearance.public(theme_branch) if client_page else None
+    area = request.path.split('/', 2)[1]
+    pass_page = area in {'opn','gate','join','preferences','pwa','verify-email','unsubscribe','shared'}
+    client_page = pass_page or area in {'person','mini'}
+    theme = product_services().appearance.public(theme_branch) if pass_page else None
     return {"BASE_URL": config.BASE_URL, "csrf_token": _csrf_token,
             'client_appearance':theme, 'client_styles':css_values(theme) if theme else {},
             'branding':public_brand(BrandingSettings(product_services().identity).public_view(),theme),
@@ -116,6 +118,8 @@ def protect_request():
         return None
     if request.endpoint == 'native_gate.open_beacon':
         return None  # Native endpoint requires a personal bearer and never trusts cookies.
+    if request.endpoint == 'mini_apps.api':
+        return None  # Provider-signed launch or short Mini App bearer; cookies are never credentials here.
     if request.endpoint in {'native_auth.code','native_auth.token','native_auth.revoke'}:
         # Native login proves possession of the SMS code. Logout requires its bearer.
         return None
@@ -147,6 +151,9 @@ def security_headers(response):
         response.headers['Content-Security-Policy'] = FRAME_ANCESTORS
     elif request.endpoint=='legal.edition':
         response.headers['Content-Security-Policy'] = "frame-ancestors 'self' https://yclients.ru https://*.yclients.ru"
+    elif request.endpoint == 'mini_apps.page':
+        host = 'https://web.max.ru' if request.view_args.get('platform') == 'max' else 'https://web.telegram.org'
+        response.headers['Content-Security-Policy'] = 'frame-ancestors ' + host
     elif request.endpoint == 'branch_appearance.preview':
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['Content-Security-Policy'] = "frame-ancestors 'self'; form-action 'none'"
@@ -1515,6 +1522,8 @@ def unexpected_error(error):
 from identity_web import create_blueprint as identity_blueprint
 from native_auth import create_blueprint as native_auth_blueprint
 app.register_blueprint(native_auth_blueprint(product_provider))
+from person_web import create_blueprint as person_blueprint
+app.register_blueprint(person_blueprint(product_provider))
 from product_web import create_blueprint as billing_blueprint
 from smtp_web import create_blueprint as smtp_blueprint
 from system_settings_web import create_blueprint as system_settings_blueprint
@@ -1539,6 +1548,10 @@ from service_api import create_blueprint as service_api_blueprint
 app.register_blueprint(service_api_blueprint(product_provider))
 from native_gate import blueprint as native_gate_blueprint
 app.register_blueprint(native_gate_blueprint(product_provider))
+from person_bot_web import blueprint as person_bot_blueprint
+from mini_apps import blueprint as mini_apps_blueprint
+app.register_blueprint(person_bot_blueprint(product_provider))
+app.register_blueprint(mini_apps_blueprint(product_provider))
 from bot_webhooks import bp as bot_webhooks_blueprint
 app.register_blueprint(bot_webhooks_blueprint)
 from branch_appearance_web import create_blueprint as appearance_blueprint

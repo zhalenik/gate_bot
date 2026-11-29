@@ -117,11 +117,14 @@ class ProductNotifications:
         stamp = [payload.get('access_revision',0),payload.get('access_expires')]
         self._client_channels(token, payload, prefs, event, text, stamp, only_channel=only_channel)
 
-    def _beacon_bots(self, db, phone, branch_id):
-        """Only verified global bots can deliver an unattributed or guest response."""
+    def _beacon_contacts(self, db, phone, branch_id):
+        """Use personal verified contacts and honour the applicable branch preferences."""
         if not client_delivery_enabled(db,branch_id):
             return {}
         contacts=self.identity.people.contacts(phone)
+        email=db.execute('SELECT verified_email FROM phone_people WHERE phone=? AND email=verified_email',(phone,)).fetchone()
+        if email and email['verified_email']:
+            contacts['email']=email['verified_email']
         if not contacts:
             return {}
         cards=[(token,card) for token,card in self.identity.people.cards(phone).items()
@@ -133,7 +136,7 @@ class ProductNotifications:
             if not card.get('mailing_enabled') or not client_delivery_enabled(db,card['branch_id']):
                 continue
             prefs=self.identity.prefs_for_token(token)
-            for channel,field in (('telegram','tg_id'),('max','max_id')):
+            for channel,field in (('telegram','tg_id'),('max','max_id'),('email','email')):
                 if channel in contacts and str(card.get(field))==contacts[channel] and prefs['effective_channels'].get(channel):
                     allowed[channel]=contacts[channel]
         return allowed
@@ -145,7 +148,7 @@ class ProductNotifications:
                 return
             if not current or current.get('is_temporary'):
                 branch_id=str(current['branch_id']) if current else None
-                for channel,target in self._beacon_bots(db,phone,branch_id).items():
+                for channel,target in self._beacon_contacts(db,phone,branch_id).items():
                     self._enqueue(json.dumps([request_id,channel,target]),'client','ble_result',None,
                                   channel,target,{'text':text,'phone':phone,'beacon_branch':branch_id},db)
                 return
@@ -248,7 +251,7 @@ class ProductNotifications:
         beacon = row['audience']=='client' and row['event']=='ble_result'
         if beacon and row['branch_id'] is None:
             with self.store.connect() as db:
-                return self._beacon_bots(db,payload['phone'],payload.get('beacon_branch')).get(row['channel'])==payload['target']
+                return self._beacon_contacts(db,payload['phone'],payload.get('beacon_branch')).get(row['channel'])==payload['target']
         if row['audience'] in {'client','desk_reply'}:
             with self.store.connect() as db:
                 if not client_delivery_enabled(db,row['branch_id']):

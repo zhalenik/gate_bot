@@ -5,12 +5,27 @@
   <section class="panel"><form id="bleInventoryForm" class="admin-form">
     <h2>Добавить метку</h2>
     <label>Beacon ID<input name="id" required maxlength="80" autocomplete="off"></label>
-    <label>Имя метки<input name="name" required maxlength="100"></label>
+    <label>Код привязки<input name="bind_code" pattern="[a-zA-Z0-9]{4,12}" maxlength="12" placeholder="Создать автоматически" autocomplete="off"></label>
     <button class="btn-primary" type="submit" disabled>Добавить метку</button>
   </form></section>
   <section class="panel"><h2>Каталог</h2>
     <p id="bleNotice" role="status" aria-live="polite"></p>
-    <div class="users-table-container"><table class="users-table"><thead><tr><th>Имя</th><th>Beacon ID</th><th>Номер ворот</th><th>Действия</th></tr></thead><tbody id="bleInventory"></tbody></table></div>
+    <div class="users-table-container"><table class="users-table"><thead><tr><th>Код привязки</th><th>Beacon ID</th><th>Привязка</th><th>Действия</th></tr></thead><tbody id="bleInventory"></tbody></table></div>
+  </section>
+  <section class="panel"><h2>Расположения меток</h2>
+    <div class="users-table-container"><table class="users-table"><thead><tr><th>Расположение</th><th>Param1</th><th>Param2</th><th>Param3</th><th>Действия</th></tr></thead><tbody id="bleLocations"></tbody></table></div>
+    <form id="bleLocationForm" class="admin-form">
+      <h3 id="bleLocationHeading">Добавить расположение</h3>
+      <input type="hidden" name="id">
+      <label>Название расположения<input name="name" maxlength="100" required></label>
+      <div class="form-row">
+        {% for parameter in ['param1','param2','param3'] %}
+        <label>{{ parameter }}<input name="{{ parameter }}" maxlength="200"></label>
+        {% endfor %}
+      </div>
+      <div class="action-buttons"><button type="submit" class="btn-action">Сохранить расположение</button><button id="bleLocationCancel" type="button" class="btn-action" hidden>Отмена</button></div>
+      <p id="bleLocationNotice" role="status" aria-live="polite"></p>
+    </form>
   </section>
 </main>
 {% endblock %}

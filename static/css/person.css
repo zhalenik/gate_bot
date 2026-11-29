@@ -1,0 +1,18 @@
+.person-main {width:min(100% - 28px, 560px);margin:clamp(18px,5vw,64px) auto 54px}
+.person-panel {display:grid;gap:22px;padding:clamp(22px,5vw,42px);border:1px solid var(--line);border-radius:26px;background:var(--surface)}
+.person-panel h1 {font-size:clamp(26px,5vw,36px);letter-spacing:-.035em}
+.person-panel h2 {font-size:19px}
+.person-panel p {line-height:1.55;overflow-wrap:anywhere}
+.person-panel a:not([class]) {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.person-caption,.person-row small {display:block;color:var(--muted);font-size:14px}
+.person-actions,.person-form,.person-section,.person-branches {display:grid;gap:12px}
+.person-actions .btn-primary,.person-actions .btn-action,.person-form .btn-primary {display:flex;justify-content:center;align-items:center;width:100%;min-height:48px}
+.person-form>label {display:grid;gap:6px;font-weight:600}
+.person-form>label input,.person-key {width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--surface);font-size:16px}
+.person-section {border-top:1px solid var(--line);padding-top:20px}
+.person-section[open]>*+* {margin-top:12px}
+.person-section summary {cursor:pointer}
+.person-branch,.person-row,.person-nav {display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.person-branch {padding:14px;border-radius:14px;background:var(--soft-lavender);overflow-wrap:anywhere}
+.person-branch strong {flex:1}
+.person-error {color:var(--red)}

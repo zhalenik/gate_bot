@@ -47,9 +47,10 @@ def native(hours_web,monkeypatch):
                    (hashlib.sha256(credential.encode()).hexdigest(),phone))
     services.billing.activate_trial(12)
     set_feature(services,True)
-    services.ble.update_inventory('super','create',BEACON,'Offline beacon')
+    services.ble.update_inventory('super','create',BEACON,'TESTGATE')
     gate = site.branches.get_branch(12).buttons[0]
-    services.ble.update_branch('tenant-a',12,{'action':'bind','id':BEACON,'stable_id':gate.stable_id,'gate_id':gate.id})
+    services.ble.update_branch('tenant-a',12,{'action':'bind','bind_code':'TESTGATE','name':'Offline beacon',
+                                             'location_id':'gate','stable_id':gate.stable_id,'gate_id':gate.id})
     services.ble.update_branch('tenant-a',12,{'action':'configure','enabled':True})
     client = site.app.test_client()
     def send(key='test-request', data=None):

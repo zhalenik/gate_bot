@@ -234,6 +234,9 @@ class MaxBot:
               for row in actions]
         if need_contact:
             rows.append([{'type':'request_contact','text':'Поделиться номером'}])
+        from storage import config
+        if self.workflows and config.BASE_URL.startswith('https://') and config.MAX_BOT_USERNAME:
+            rows.append([{'type':'open_app','text':'Мои пропуска','web_app':config.MAX_BOT_USERNAME.lstrip('@')}])
         return {'text':((prefix+'\n\n' if prefix else '')+text)[:4000],'attachments':_keyboard(rows)}
 
     def _send(self, update: IncomingUpdate, text: str, *, attachments: Any = None) -> None:
@@ -341,8 +344,15 @@ class MaxBot:
                 token = update.text.strip().split(maxsplit=1)[1]
             prefix = ""
             if token:
-                result = self.service.bind_token("max", update.user_id, token)
-                prefix = result.get("message", "")
+                auth = getattr(getattr(self.service, 'identity', None), 'person_bots', None)
+                if auth and token.startswith('gbw_'):
+                    try:
+                        prefix = auth.start('max', update.user_id, token)
+                    except ValueError as error:
+                        prefix = str(error)
+                else:
+                    result = self.service.bind_token("max", update.user_id, token)
+                    prefix = result.get("message", "")
             self._send_menu(update, prefix=prefix, branch_id='')
         elif any(a.get("type") == "contact" for a in update.attachments):
             phone = verified_contact_phone(update, self._token)
@@ -351,8 +361,15 @@ class MaxBot:
                     [{"type": "request_contact", "text": "Поделиться номером"}]
                 ]))
             else:
-                result = self.service.bind_verified_phone("max", update.user_id, phone)
-                self._send_menu(update, prefix=result.get("message", ""))
+                auth = getattr(getattr(self.service, 'identity', None), 'person_bots', None)
+                try:
+                    result = (auth.own_contact if auth else self.service.bind_verified_phone)('max', update.user_id, phone)
+                except ValueError as error:
+                    result = {'message': str(error)}
+                if 'actions' in result:
+                    self._send(update, **self._workflow_menu(result))
+                else:
+                    self._send_menu(update, prefix=result.get("message", ""))
         else:
             prefix = ""
             if self.workflows:
@@ -375,6 +392,11 @@ class MaxBot:
     def _handle_callback(self, update: IncomingUpdate, *, stop_event: threading.Event | None = None) -> None:
         answer = {"chat_id": update.chat_id or update.user_id}
         value = update.callback_payload
+        if value.startswith('person:') and self.workflows:
+            view = self.service.identity.person_bots.callback('max', update.user_id, value)
+            menu = self._workflow_menu(view) if 'actions' in view else self.menu(update.user_id, prefix=view['message'])
+            self.api.answer_callback(update.callback_id, message=menu, **answer)
+            return
         if value=='contact:own':
             self.api.answer_callback(update.callback_id, **answer)
             self._send(update,'Поделитесь своим номером, чтобы получать пропуска всех филиалов.',

@@ -95,16 +95,20 @@ def test_client_preferences_guest_access_and_landing_actions(web, browser_ui, tm
     expect(page.get_by_role('link', name='Настроить уведомления')).to_have_count(0)
     web.links.toggle_user_access(web.token_b, False)
     page.goto(origin + '/opn/' + web.token_b)
-    contact = page.locator('.support-actions a').first
+    contact_menu = page.get_by_role('button',name='Обратиться к администратору')
+    contact_menu.click()
+    contact = page.get_by_role('link',name='Позвонить администратору')
     preferences = page.locator('.support-preferences a')
     expect(contact).to_have_attribute('href', 'tel:+70000000999')
+    expect(contact).to_be_visible()
+    page.get_by_role('button',name='Закрыть',exact=True).click()
     expect(preferences).to_be_visible()
-    assert contact.evaluate('node=>getComputedStyle(node).backgroundColor') == 'rgb(211, 72, 43)'
     assert preferences.evaluate('node=>getComputedStyle(node).backgroundColor') == 'rgb(239, 237, 246)'
-    assert preferences.bounding_box()['y'] >= contact.bounding_box()['y'] + contact.bounding_box()['height'] + 20
+    assert preferences.bounding_box()['y'] >= contact_menu.bounding_box()['y'] + contact_menu.bounding_box()['height'] + 20
     page.goto(origin + '/')
-    expect(page.locator('.landing-actions .btn-primary')).to_have_attribute('href', '/register-branch?mode=direct')
-    expect(page.locator('.landing-actions .btn-action')).to_have_attribute('href', '/admin/login')
+    expect(page.locator('.landing-actions .btn-primary')).to_have_attribute('href', '/person')
+    expect(page.get_by_role('link',name='Вход для бизнеса')).to_have_attribute('href', '/admin/login')
+    expect(page.get_by_role('link',name='Зарегистрировать филиал')).to_have_attribute('href', '/register-branch?mode=direct')
     page.set_viewport_size({'width': 390, 'height': 844})
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.screenshot(path=str(tmp_path / 'palette-landing-mobile.png'), full_page=True)

@@ -169,6 +169,11 @@ class LinkManager:
                 return 0
             if is_sql_active(self.store.path.parent) and any(not normalize_phone(data.get('phone')) for _,data in candidates):
                 raise ValueError('Add a valid client phone before linking a messenger')
+            db=current_connection()
+            if db is not None and db.execute("SELECT 1 FROM sqlite_master WHERE name='phone_messengers'").fetchone():
+                owner=db.execute('SELECT phone FROM phone_messengers WHERE platform=? AND user_id=?',(platform,str(user_id))).fetchone()
+                if owner and any(data.get('system_phone') or normalize_phone(data.get('phone'))!=owner['phone'] for _,data in candidates):
+                    raise ValueError('Этот бот уже связан с другим номером')
             if any(data.get(field) is not None and str(data[field]) != str(user_id) for _, data in candidates):
                 raise ValueError('Account is already linked; contact the administrator')
             for _, data in candidates:
@@ -500,7 +505,7 @@ class LinkManager:
                 for event in events:
                     # Matching a newly created manual card to its first CRM
                     # identity may seed its delivery channel during this flush.
-                    _emit_event({**event,'mailing_enabled':links[event['token']].get('mailing_enabled',False)})
+                    _emit_event({**event,**links[event['token']]})
                 emitted = True
         if not emitted:
             for event in events:

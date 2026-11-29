@@ -228,8 +228,17 @@ class GateQRService:
         candidates=[b for b,_ in self.shared.routes(db,row)] if 'phone' in row.keys() else [branch]
         return any(access_hours_state(self.branches,b.branch_id,at=self.clock())['open'] for b in candidates)
 
+    def _shared_memberships(self, db, group, phone):
+        participating = {str(owner.branch_id) for owner, _ in self.shared.routes(db, group)}
+        matches = {}
+        for token, card in self.links.get_users_by_phone(phone):
+            key = str(card.get('branch_id'))
+            if key in participating:
+                matches.setdefault(key, []).append(token)
+        return matches
+
     def request_code(self, raw, phone, browser, ip=''):
-        now, challenge, code = self.clock(), uuid.uuid4().hex, f'{secrets.randbelow(1000000):06d}'
+        now = self.clock()
         with self.product.connect() as db:
             row, branch, _ = self._public_gate(db, raw)
             if not self._otp_allowed(db,row,branch):
@@ -237,7 +246,10 @@ class GateQRService:
             phone=valid_phone(phone)
             self._probe(db, ip)
             token=''
-            if 'phone' not in row.keys():
+            if 'phone' in row.keys():
+                if not self._shared_memberships(db, row, phone):
+                    return {'state':'not_found', 'message':'Номер не найден среди клиентов филиалов этих ворот. Свяжитесь с администратором.'}
+            else:
                 records = [(token, data) for token, data in self.links.get_users_by_phone(phone)
                            if str(data.get('branch_id')) == str(branch.branch_id)]
                 if not records:
@@ -254,6 +266,7 @@ class GateQRService:
             count = db.execute('SELECT count(*) FROM identity_otp WHERE created>? AND (phone=? OR ip_hash=?)', (now - 3600, phone, ip_hash)).fetchone()[0]
             if count >= 10:
                 raise OtpRateLimit(3600, 'Лимит кодов исчерпан. Повторите через час.')
+            challenge, code = uuid.uuid4().hex, f'{secrets.randbelow(1000000):06d}'
             branch_id='' if 'phone' in row.keys() else str(branch.branch_id)
             channel = qr_settings(self.identity, db, branch_id)['channel'] if branch_id else 'sms'
             subject = self._otp_subject(raw,phone,branch_id)
@@ -310,32 +323,54 @@ class GateQRService:
             row = db.execute('SELECT q.*,o.id,o.phone,o.subject FROM gate_qr_challenges q JOIN identity_otp o ON o.id=q.challenge_id WHERE q.challenge_id=? AND q.qr_hash=? AND q.browser_hash=?',
                              (challenge, self.identity._hash(raw), self.identity._hash(browser))).fetchone()
             otp = self.identity._check_otp(db, row['subject'], challenge, code) if row and self._challenge_scope(db,raw,gate_row,branch,row) else None
-            if otp and 'phone' in gate_row.keys() and not row['client_token']:
-                device=secrets.token_urlsafe(32)
-                expires=self.clock()+(DEVICE_SECONDS if remember else SESSION_DEVICE_SECONDS)
-                db.execute('DELETE FROM physical_qr_sessions WHERE expires<=?',(self.clock(),))
-                db.execute('DELETE FROM gate_qr_devices WHERE expires<=?',(self.clock(),))
-                db.execute('INSERT INTO physical_qr_sessions VALUES(?,?,?,?)',(self._shared_session_hash(device),gate_row['phone'],otp['phone'],expires))
-                matches={}
-                for token,data in self.links.get_users_by_phone(otp['phone']):
-                    matches.setdefault(str(data.get('branch_id')),[]).append(token)
-                for owner,_ in self.shared.routes(db,gate_row):
-                    key=str(owner.branch_id)
-                    if len(matches.get(key,[]))==1:
-                        db.execute('INSERT INTO gate_qr_devices VALUES(?,?,?,?,?,0,?)',
-                                   (self.identity._hash(self._member_device(device,key)),key,matches[key][0],otp['phone'],expires,self.clock()))
-                db.execute('UPDATE identity_otp SET state="used" WHERE id=?',(challenge,))
-            elif otp and 'phone' not in gate_row.keys():
-                data = self.links.load_links().get(row['client_token'])
-                if data and normalize_phone(data.get('phone')) == otp['phone'] and self._active(data, branch.branch_id):
-                    device = secrets.token_urlsafe(32)
-                    db.execute('INSERT INTO gate_qr_devices VALUES(?,?,?,?,?,0,?)',
-                               (self.identity._hash(device), str(branch.branch_id), row['client_token'], otp['phone'], self.clock() + (DEVICE_SECONDS if remember else SESSION_DEVICE_SECONDS), self.clock()))
-                    db.execute('UPDATE identity_otp SET state="used" WHERE id=?', (challenge,))
+            if otp:
+                device = self._issue_device(db, gate_row, branch, otp['phone'], DEVICE_SECONDS if remember else SESSION_DEVICE_SECONDS,
+                                            expected_member=row['client_token'])
+                db.execute('UPDATE identity_otp SET state=? WHERE id=?', ('used' if device else 'superseded',challenge))
         # Raising outside the transaction preserves the attempt budget.
         if device is None:
             raise ValueError('Код неверен или истёк, либо пропуск изменился. Запросите новый код.')
         return device
+
+    def _issue_device(self, db, gate_row, branch, phone, ttl, *, expected_member=None):
+        shared = 'phone' in gate_row.keys()
+        if shared:
+            members = self._shared_memberships(db, gate_row, phone)
+            if not members:
+                return None
+        else:
+            records = [(key, card) for key, card in self.links.get_users_by_phone(phone)
+                       if str(card.get('branch_id')) == str(branch.branch_id)]
+            if len(records) != 1 or not self._active(records[0][1], branch.branch_id):
+                return None
+            key = records[0][0]
+            if expected_member is not None and key != expected_member:
+                return None
+            members = {str(branch.branch_id): [key]}
+        device = secrets.token_urlsafe(32)
+        now = self.clock()
+        expires = now + ttl
+        db.execute('DELETE FROM gate_qr_devices WHERE expires<=?', (now,))
+        if shared:
+            db.execute('DELETE FROM physical_qr_sessions WHERE expires<=?', (now,))
+            db.execute('INSERT INTO physical_qr_sessions VALUES(?,?,?,?)',
+                       (self._shared_session_hash(device), gate_row['phone'], phone, expires))
+        for branch_id, tokens in members.items():
+            if len(tokens) == 1:
+                member_device = self._member_device(device, branch_id) if shared else device
+                db.execute('INSERT INTO gate_qr_devices VALUES(?,?,?,?,?,0,?)',
+                           (self.identity._hash(member_device), branch_id, tokens[0], phone, expires, now))
+        return device
+
+    def mini_device(self, raw, verified_phone):
+        with self.product.connect() as db:
+            row, branch, _ = self._public_gate(db, raw)
+            if not self._otp_allowed(db, row, branch):
+                raise PermissionError(CLOSED_MESSAGE)
+            device = self._issue_device(db, row, branch, valid_phone(verified_phone), 600)
+            if not device:
+                raise PermissionError('Для этих ворот пропуск по вашему номеру недоступен.')
+            return device
 
     def forget_device(self, raw, device, cookies=None):
         with self.product.connect() as db:

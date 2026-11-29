@@ -70,22 +70,19 @@ def sync_client_index(db, links, previous=None):
             db.execute('INSERT OR IGNORE INTO client_branch_events VALUES(?,?,?,?,?,?)',
                 (token,str(client['branch_id']),person_id,created,'legacy' if token in previous else 'local', directory_role(client)))
     for person_id,phone in changed_phones.items():
-        db.execute('UPDATE persons SET phone=?,phone_verified=0 WHERE id=?',(phone,person_id))
+        db.execute('UPDATE persons SET phone=?,phone_verified=0,email_verified=0 WHERE id=?',(phone,person_id))
         db.execute('DELETE FROM bot_bindings WHERE person_id=?',(person_id,))
         db.execute('UPDATE identity_tickets SET used=1 WHERE person_id=? AND purpose IN ("admin_binding","email")',(person_id,))
+        # Consent, verified email and saved channel choices belong to the old
+        # owner of the number. They cannot authorise delivery to the new owner.
+        db.execute('DELETE FROM notification_preferences WHERE person_id=? AND audience="client"',(person_id,))
         for client in links.values():
             if client.get('person_id') == person_id:
                 if normalize_phone(client.get('phone')) != (phone or ''):
                     client['id_ycl'] = None
                 client.update(phone=phone or '',tg_id=None,max_id=None)
-    if db.execute('SELECT 1 FROM sqlite_master WHERE name="phone_people"').fetchone():
-        from phone_people import card_phone, inherit_channels
-        for token,client in links.items():
-            phone=card_phone(client)
-            if phone and phone!=card_phone(previous.get(token,{})):
-                db.execute('INSERT OR IGNORE INTO phone_people(phone) VALUES(?)',(phone,))
-                contacts=dict(db.execute('SELECT platform,user_id FROM phone_messengers WHERE phone=?',(phone,)))
-                inherit_channels(db,client,contacts)
+    from person_profiles import sync_profiles
+    sync_profiles(db,links,previous)
     # Device proof belongs to the exact branch/client/phone identity. Revoke in
     # the same transaction as every writer (manual edit, CRM sync or removal),
     # even if the phone is later changed back before that browser visits again.
@@ -115,6 +112,8 @@ def sync_client_index(db, links, previous=None):
 def sync_admin_roles(db, admins):
     if not db.execute('SELECT 1 FROM sqlite_master WHERE type="table" AND name="branch_memberships"').fetchone():
         return
+    from person_profiles import sync_admin_people
+    sync_admin_people(db,admins)
     from storage.sql_documents import read_document, write_document
     links=read_document(db,'links.json')
     active={}

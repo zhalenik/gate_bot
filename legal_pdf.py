@@ -17,7 +17,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate
 
 
 DIRECTORY = Path(__file__).parent / 'resources' / 'legal'
-DOCUMENTS = ('admin-privacy', 'client-privacy', 'terms', 'offer')
+DOCUMENTS = ('admin-privacy', 'client-privacy', 'person-privacy', 'terms', 'offer')
 INK = HexColor('#0C0F14')
 MUTED = HexColor('#515362')
 for weight in ('Regular', 'Bold'):
@@ -80,7 +80,7 @@ def bundled_pdf(kind):
 if __name__ == '__main__':
     import argparse
     from zipfile import ZipFile, ZIP_DEFLATED
-    parser = argparse.ArgumentParser(description='Сформировать четыре PDF из текстов комплекта GateBot')
+    parser = argparse.ArgumentParser(description='Сформировать PDF из текстов комплекта GateBot')
     parser.add_argument('directory', type=Path)
     destination = parser.parse_args().directory
     destination.mkdir(parents=True, exist_ok=True)

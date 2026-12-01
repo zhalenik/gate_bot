@@ -206,13 +206,13 @@ class LinkManager:
     def revoke_link(self, token):
         return self.toggle_user_access(token, False)
 
-    def toggle_user_access(self, token, enable=None):
+    def toggle_user_access(self, token, enable=None, *, block=True):
         if enable is not None and not isinstance(enable, bool):
             raise ValueError('enable must be boolean')
         def change(data):
             enabled = not access_is_active(data) if enable is None else enable
             data['gate_access'] = enabled
-            data['admin_blocked'] = not enabled
+            data['admin_blocked'] = not enabled and block
             data['access_source'] = 'manual'
         return self._change(token, change, notify=True)
 

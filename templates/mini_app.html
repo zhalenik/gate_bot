@@ -8,6 +8,10 @@
 {% block body_class %}access-page{% endblock %}
 {% block content %}
 <main class="access-main" data-mini="{{ platform }}">
+  <form hidden id="mini-portal" method="post" action="{{ url_for('mini_apps.portal', platform=platform) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="mini_session"><input type="hidden" name="branch">
+  </form>
   <section class="pass-card qr-pass">
     <h1 id="mini-title">Мои пропуска</h1>
     <p id="mini-description" class="access-description">Проверяем вход через {{ label }}…</p>

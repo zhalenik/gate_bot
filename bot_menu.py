@@ -11,6 +11,10 @@ def navigation(payload):
     return (match[2] or '',int(match[3])) if match else None
 
 
+def remaining_cooldown(sections):
+    return max((int(s.get('retry_after') or 0) for s in sections), default=0)
+
+
 def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
     sections=bot.service.menu_for_identity(platform,user_id)
     active={str(s['branch_id']):s for s in sections if s.get('active')}
@@ -23,6 +27,7 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
     selected=active.get(branch_id) if len(active)>1 else next(iter(active.values()),None)
     nav='b:'+str(selected['branch_id'])+':' if selected and len(active)>1 else 'm:'
     actions=[]
+    remaining=remaining_cooldown(sections)
     if choosing:
         for key,section in sorted(active.items(),key=lambda pair:(pair[1]['branch_name'].casefold(),pair[0])):
             actions.append({'label':section['branch_name'][:128],'callback':'b:'+key+':0'})
@@ -36,9 +41,10 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
                     continue
                 label=(button['label'] if section==selected else section['branch_name']+' · '+button['label'])[:128]
                 payload=gate_action('g' if kind=='gate' else 'a',section['branch_id'],button['id'])
-                if kind=='gate' and section.get('retry_after'):
-                    label=f"Подождите {section['retry_after']} с"
-                    payload=nav+'0'
+                if kind=='gate':
+                    if remaining:
+                        continue
+                    label='🚧 '+label
                 actions.append({'label':label,'callback':payload})
     pages=max(1,(len(actions)+19)//20)
     page=min(max(0,page),pages-1)
@@ -52,7 +58,6 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
         rows.append(pagination)
     if selected and len(active)>1:
         rows.append([{'label':'Все филиалы','callback':'m:0'}])
-    rows.append([{'label':'Обновить доступ','callback':nav+str(page)}])
     extras=bot.workflows.actions(platform,user_id,branch_id=selected['branch_id'] if len(active)>1 and selected else None,
                                 branch_chooser=choosing) if bot.workflows else []
     rows.extend([action] for action in extras[:20])
@@ -69,14 +74,16 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
     if choosing:
         text='Выберите филиал.'
     elif selected:
-        text=selected['branch_name']+' · Выберите ворота.'
+        text=selected['branch_name']+ (' · Выберите ворота.' if not remaining else '')
     elif need_contact:
-        text='Поделитесь своим номером, чтобы получать пропуска филиалов в этом боте.'
+        text='Поделитесь своим номером, чтобы GateBot мог найти ваш профиль.'
     else:
         text='На данный момент у вас нет действующих пропусков ни в один филиал партнёров GateBot. Вы получите пропуск и уведомление в день визита автоматически.'
         if known_phone and sections:
             names=sorted({s['branch_name'] for s in sections}, key=str.casefold)
             text+='\nВаш номер найден в списке клиентов: '+', '.join(names)+'.'
+    if remaining:
+        text+=f'\n⏱ Подождите {remaining} с'
     if pages>1:
         text+=f' Страница {page+1} из {pages}.'
     return text,rows,need_contact and not extras
@@ -91,7 +98,7 @@ def next_refresh(service, platform, user_id):
     due = stamp + 60
     for section in service.menu_for_identity(platform, user_id):
         if section.get('retry_after'):
-            due = min(due, stamp + section['retry_after'] + .2)
+            due = min(due, stamp + 1)
         if section.get('active') and section.get('access_expires'):
             due = min(due, max(stamp + .5, parse_datetime(section['access_expires']).timestamp() + .1))
     return due

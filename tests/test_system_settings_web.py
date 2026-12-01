@@ -84,7 +84,10 @@ def test_restart_after_save_and_private_yaml(system_web, monkeypatch):
     monkeypatch.setattr(runtime_control,'_restart',callback)
     reply=post(client,csrf,'/admin/api/system-settings',{'revision':'0','values':{
         'TELEGRAM_PROXY_URL':'http://name:pass@proxy.invalid:8080','REQUESTS_CA_BUNDLE':'/state/ca.pem'}})
-    assert reply.status_code==200 and 'name:pass' not in reply.get_data(as_text=True)
+    assert reply.status_code==200
+    fields={f['key']:f for f in client.get('/admin/api/system-settings').json['settings']['fields']}
+    assert fields['TELEGRAM_PROXY_URL']['value']=='http://name:pass@proxy.invalid:8080'
+    assert not fields['TELEGRAM_PROXY_URL']['secret']
     assert post(client,csrf,route+'restart',{'revision':'0'}).status_code==409
     result=post(client,csrf,route+'restart',{'revision':store.read()['revision']})
     assert result.status_code==202

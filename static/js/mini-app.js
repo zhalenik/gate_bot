@@ -8,7 +8,7 @@
   const actions = document.querySelector('#mini-actions');
   const status = document.querySelector('#mini-status');
   let token = '', selected = '', previousState = '', cachedContact = null;
-  let scanned = null, webLink = null, working = false;
+  let scanned = null, working = false;
 
   async function api(action, body = {}) {
     const headers = {'Content-Type': 'application/json'};
@@ -53,17 +53,16 @@
     };
     actions.append(element);
   }
-  async function showWeb(branch) {
-    const result = await api('web', {branch});
-    webLink = result.url;
-    actions.replaceChildren();
-    title.textContent = 'Личный кабинет';
-    description.textContent = 'Перейдите в браузер, чтобы открыть кабинет. Ссылка действует пять минут.';
-    link('Открыть в браузере', webLink, true);
-    button('К пропускам', reset);
+  function showWeb(branch) {
+    const form = document.getElementById('mini-portal');
+    form.elements.mini_session.value = token;
+    form.elements.branch.value = branch || '';
+    form.target = window.top === window.self ? '_self' : '_blank';
+    form.rel = 'noopener';
+    form.requestSubmit();
   }
   async function reset() {
-    selected = ''; scanned = null; webLink = null; previousState = '';
+    selected = ''; scanned = null; previousState = '';
     await refresh();
   }
   async function contact(state) {
@@ -158,7 +157,6 @@
     });
   }
   async function refresh() {
-    if (webLink) return;
     if (scanned) return qrState();
     const state = await api('state');
     const fingerprint = JSON.stringify([state, selected]);
@@ -206,7 +204,7 @@
     await refresh();
     let polling = false;
     setInterval(async () => {
-      if (document.hidden || working || polling || webLink) return;
+      if (document.hidden || working || polling) return;
       polling = true;
       try { await refresh(); } catch (error) { report(error); }
       finally { polling = false; }

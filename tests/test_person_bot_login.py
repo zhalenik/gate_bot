@@ -52,39 +52,51 @@ def test_consent_only_for_verified_contact_current_actor_and_document(identities
         assert db.execute('SELECT count(*) FROM registration_consent WHERE phone=? AND flow="person_registration"',(phone,)).fetchone()[0] == 1
 
 
-def test_browser_pair_is_bound_to_original_browser_account_and_code(hours_web,monkeypatch):
+def test_browser_pair_needs_own_contact_consent_and_actor_approval(hours_web):
     app = hours_web.app
     auth = hours_web.module.product_services().identity.person_bots
-    phone = '+15550100661'
-    first, stranger = app.test_client(), app.test_client()
-    xsrf = csrf(first, '/person/login')
+    phone = hours_web.links.get_link(hours_web.token_a)['phone']
+    first, phone_browser, stranger = (app.test_client() for _ in range(3))
+    xsrf = csrf(first, '/person/from/' + hours_web.token_a)
+    assert 'Регистрация' in first.get('/person/from/' + hours_web.token_a).text
     assert first.post('/person/bot/max/start').status_code == 403
-    assert first.post('/person/bot/max/start',data={'csrf_token':xsrf}).status_code == 303
+    assert first.post('/person/bot/max/start', data={'csrf_token':xsrf}).status_code == 303
     with first.session_transaction() as s:
         pair = s['person_bot_pair']
-    assert phone not in pair['url'] and auth.start('max','72',pair['ticket'])
-    assert auth.registered_phone('max','72') is None
+    assert first.get('/person/bot/qr.png').mimetype == 'image/png'
+    assert stranger.get('/person/bot/qr.png').status_code == 404
+    assert phone not in pair['url'] and auth.start('max','72',pair['ticket'])['request_contact']
+    with pytest.raises(ValueError):
+        auth.start('max','73',pair['ticket'])
+    with pytest.raises(ValueError):
+        auth.own_contact('max','72','+15550100951')
     ask = auth.own_contact('max','72',phone)
-    reply = auth.callback('max','72',ask['actions'][-1]['callback'])
-    code = re.search('[0-9]{6}', reply['message']).group()
-    assert stranger.post('/person/bot/wait',data={'csrf_token':csrf(stranger,'/person/login'),'code':code}).status_code == 400
-    assert first.post('/person/bot/wait',data={'csrf_token':xsrf,'code':code}).location.endswith('/person')
-    assert first.get('/person').status_code == 200
-    assert first.post('/person/bot/wait',data={'csrf_token':xsrf,'code':code}).status_code==400
-    xsrf = csrf(first, '/person')
+    view = auth.callback('max','72',ask['actions'][-1]['callback'])
+    ticket = view['actions'][0]['url'].split('#')[1]
+    poll = lambda: first.post('/person/bot/wait', data={'csrf_token':xsrf})
+    assert poll().status_code == 202
+    params = {'csrf_token':csrf(phone_browser,'/person/bot/enter'), 'ticket':ticket}
+    assert not phone_browser.post('/person/bot/enter',data={**params,'inspect':'1'}).json['automatic']
+    assert poll().status_code == 202
+    assert 'Вход подтверждён' in phone_browser.post('/person/bot/enter',data={**params,'approve_only':'1'}).text
+    assert phone_browser.get('/person').status_code == 302
+    assert poll().json['url'] == '/person'
+    assert first.get('/person').status_code == 200 and stranger.get('/person').status_code == 302
+    assert phone_browser.post('/person/bot/enter',data=params).status_code == 400
+    assert 'Вход в личный кабинет' in stranger.get('/person/from/' + hours_web.token_a).text
+
+    # Linking another messenger still requires that messenger owner to share the same phone.
+    xsrf = csrf(first, '/person/profile')
     assert first.post('/person/bot/telegram/start',data={'csrf_token':xsrf}).status_code == 303
     with first.session_transaction() as s:
         pair = s['person_bot_pair']
-    code = re.search('[0-9]{6}',auth.start('telegram','77',pair['ticket'])).group()
-    assert auth.registered_phone('telegram','77') is None
-    assert first.post('/person/bot/wait',data={'csrf_token':xsrf,'code':code}).location.endswith('/person/profile')
+    assert auth.start('telegram','77',pair['ticket'])['request_contact']
+    with pytest.raises(ValueError):
+        auth.own_contact('telegram','77','+15550100771')
+    entry = auth.own_contact('telegram','77',phone)['actions'][0]['url'].split('#')[1]
+    assert first.post('/person/bot/enter',data={'csrf_token':xsrf,'ticket':entry,'inspect':'1'}).json['automatic']
+    assert first.post('/person/bot/enter',data={'csrf_token':xsrf,'ticket':entry}).status_code == 303
     assert auth.registered_phone('telegram','77') == phone
-    handoff = auth.handoff('telegram','77').split('#')[1]
-    xsrf = csrf(stranger,'/person/bot/enter')
-    for _ in range(2):
-        assert stranger.post('/person/bot/enter',data={'csrf_token':xsrf,'inspect':'1','ticket':handoff}).json['hint'].endswith('0661')
-    assert stranger.post('/person/bot/enter',data={'csrf_token':xsrf,'ticket':handoff}).status_code == 303
-    assert stranger.post('/person/bot/enter',data={'csrf_token':xsrf,'ticket':handoff}).status_code == 400
 
 
 @pytest.mark.parametrize('platform',['max','telegram'])
@@ -123,8 +135,42 @@ def test_mini_launch_proofs_are_fresh_actor_scoped_and_single_use(hours_web,monk
         assert call('confirm-contact',challenge=pending['id'],documents=documents).json['registered']
     assert call('state').json['registered'] and '/person/bot/enter#' in call('web').json['url']
     assert call('open',branch='12',gate='example',request_id='test-command-synthetic').status_code == 403
+    portal = {'mini_session':headers['Authorization'].split()[1]}
+    assert client.post(path+'/portal',data=portal).status_code == 403
+    assert client.post(path+'/portal',data=portal,headers={'Origin':'https://other.invalid'}).status_code == 403
+    normal = hours_web.app.test_client()
+    result = normal.post(path+'/portal',data=portal,headers={'Sec-Fetch-Site':'same-origin'})
+    assert result.status_code == 303 and result.location.endswith('/person')
+    assert normal.get('/person').status_code == 200
+    assert normal.post(path+'/portal',data={**portal,'branch':'12'},headers={'Sec-Fetch-Site':'same-origin'}).status_code == 403
     assert not hours_web.calls
     assert call('scan',qr='not-a-gate').status_code==400
+
+
+@pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in Chromium')
+def test_desktop_bot_login_updates_original_tab_after_phone_scan(hours_web, browser_ui):
+    page, origin, expect, _ = browser_ui
+    auth = hours_web.module.product_services().identity.person_bots
+    phone = hours_web.links.get_link(hours_web.token_a)['phone']
+    submit_contact(auth, 'telegram', '88', phone)
+    page.context.route('https://t.me/**', lambda route: route.fulfill(status=200, body='Synthetic messenger'))
+    page.goto(origin+'/person/from/'+hours_web.token_a)
+    with page.context.expect_page() as popup:
+        page.get_by_role('button', name='Войти через Telegram').click()
+    expect(page).to_have_url(origin+'/person/bot/wait')
+    url = page.get_by_role('link', name='Открыть Telegram').get_attribute('href')
+    expect(popup.value).to_have_url(url)
+    expect(page.get_by_role('img', name='QR-код для входа через Telegram на телефоне')).to_be_visible()
+    auth_link = auth.start('telegram', '88', url.split('start=')[1])['actions'][0]['url']
+    handset = page.context.browser.new_context()
+    try:
+        scan = handset.new_page()
+        scan.goto(origin+'/person/bot/enter#'+auth_link.split('#')[1])
+        expect(scan.get_by_role('heading', name='Вход подтверждён')).to_be_visible()
+        expect(page).to_have_url(origin+'/person')
+        expect(page.get_by_role('heading', name='Мои салоны')).to_be_visible()
+    finally:
+        handset.close()
 
 
 @pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in Chromium')
@@ -156,3 +202,10 @@ def test_embedded_menu_and_scanner_in_browser(hours_web, browser_ui, monkeypatch
     page.get_by_role('button',name='Въезд',exact=True).click()
     expect(page.locator('#mini-status')).to_contain_text('Command accepted')
     assert len(site.calls)==1
+    page.get_by_role('button', name='К пропускам').click()
+    page.get_by_role('button', name='Страница филиала').click()
+    expect(page).to_have_url(origin+'/opn/'+site.token_a)
+    page.goto(origin+'/mini/'+platform)
+    page.get_by_role('button', name='Личный кабинет').click()
+    expect(page).to_have_url(origin+'/person')
+    expect(page.get_by_role('heading', name='Мои салоны')).to_be_visible()

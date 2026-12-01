@@ -23,7 +23,11 @@
       <td>{{ token.rate_limit }}</td><td>{{ token.requests }}</td><td>{% if token.last_used %}<time datetime="{{ token.last_used }}">{{ token.last_used }}</time>{% else %}—{% endif %}</td>
       <td><button type="button" data-revoke="{{ token.id }}" class="btn-danger">Отозвать</button></td></tr>{% endfor %}</tbody>
   </table></div></section>
-  <section class="panel"><h2>Личные токены приложения</h2><div class="users-table-container"><table class="users-table">
+  <section class="panel"><h2>Личные токены приложения</h2>
+    <form class="admin-form" id="personalTokenForm"><label>Телефон зарегистрированного пользователя<input type="tel" name="phone" required autocomplete="off"></label>
+      <button class="btn-action" type="submit">Выпустить личный токен</button></form>
+    <p role="status" id="personalTokenStatus"></p><input id="personalTokenValue" readonly hidden aria-label="Личный токен для копирования" autocomplete="off">
+    <div class="users-table-container"><table class="users-table">
     <thead><tr><th>Телефон владельца</th><th>Токен</th><th>Дата выдачи</th></tr></thead><tbody>
     {% for item in personal_tokens %}<tr><th scope="row"><a href="{{ url_for('person.card',person_id=item.id) }}">{{ item.phone }}</a></th>
       <td>{{ item.token_hint or 'Активен' }}</td><td>{{ item.token_issued_at|person_date }}</td></tr>

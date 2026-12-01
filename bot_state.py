@@ -52,6 +52,11 @@ class BotStateStore:
                 );
                 CREATE INDEX IF NOT EXISTS webhook_waiting ON webhook_inbox(namespace,id) WHERE payload IS NOT NULL;
                 CREATE INDEX IF NOT EXISTS webhook_receipts ON webhook_inbox(received) WHERE payload IS NULL;
+                CREATE TABLE IF NOT EXISTS chat_messages (
+                    namespace TEXT NOT NULL, chat TEXT NOT NULL, message_id INTEGER NOT NULL,
+                    sent REAL NOT NULL, PRIMARY KEY(namespace,chat,message_id)
+                );
+                CREATE INDEX IF NOT EXISTS chat_message_age ON chat_messages(sent);
             """)
             # Keep delivery state from earlier local builds. The immediate
             # transaction serializes startup migrations between the two bots.
@@ -73,6 +78,26 @@ class BotStateStore:
                 yield db
         finally:
             db.close()
+
+    def track_chat_message(self, namespace, chat, message_id, sent):
+        if type(message_id) is not int or message_id <= 0:
+            return
+        cutoff = time.time() - 48 * 3600
+        with self._connect() as db:
+            db.execute('DELETE FROM chat_messages WHERE sent<=?', (cutoff,))
+            if sent > cutoff:
+                db.execute('INSERT OR IGNORE INTO chat_messages VALUES(?,?,?,?)',
+                           (namespace, str(chat), message_id, sent))
+
+    def recent_chat_messages(self, namespace, chat):
+        with self._connect() as db:
+            return [r[0] for r in db.execute('SELECT message_id FROM chat_messages WHERE namespace=? AND chat=? AND sent>? ORDER BY message_id DESC',
+                                              (namespace, str(chat), time.time() - 48 * 3600))]
+
+    def forget_chat_messages(self, namespace, chat, ids):
+        with self._connect() as db:
+            db.executemany('DELETE FROM chat_messages WHERE namespace=? AND chat=? AND message_id=?',
+                           [(namespace, str(chat), mid) for mid in ids])
 
     def claim(self, namespace: str, event_key: str, *, previous_key: str = '') -> bool:
         """Claim before effects; a crash never automatically repeats them.
@@ -131,9 +156,14 @@ class BotStateStore:
             ).fetchone()
         return json.loads(row[0]) if row is not None else default
 
-    def set_checkpoint(self, namespace: str, key: str, value: Any) -> None:
+    def set_checkpoint(self, namespace: str, key: str, value: Any, *, expected=None) -> None:
         encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
         with self._connect() as db:
+            if expected is not None:
+                # A background edit must not replace the menu a newer command just published.
+                db.execute('UPDATE bot_checkpoints SET value=? WHERE namespace=? AND checkpoint_key=? AND value=?',
+                           (encoded, namespace, key, json.dumps(expected, ensure_ascii=False, allow_nan=False)))
+                return
             db.execute(
                 "INSERT INTO bot_checkpoints(namespace,checkpoint_key,value) VALUES (?,?,?) "
                 "ON CONFLICT(namespace,checkpoint_key) DO UPDATE SET value=excluded.value",

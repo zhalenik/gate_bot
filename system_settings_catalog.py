@@ -53,7 +53,7 @@ FIELDS = [
     item('VERIFICATION_CODE_TEMPLATE','Сообщение с кодом подтверждения','delivery',CODE_TEMPLATE,'template',placeholder='code',help='Параметр {code} подставляет код.'),
     item('BOT_ENABLED','Запускать Telegram Bot','telegram',False,'bool'),
     item('BOT_TOKEN','Токен Telegram Bot','telegram','','secret',secret=True),
-    item('TELEGRAM_PROXY_URL','Прокси Telegram Bot','telegram','','proxy',secret=True,help='HTTP(S) или SOCKS5 прокси VPN-контейнера. Используется для polling, ответов и уведомлений Telegram.'),
+    item('TELEGRAM_PROXY_URL','Прокси Telegram Bot','telegram','','proxy',help='HTTP(S) или SOCKS5 прокси VPN-контейнера. Используется для подключения к Telegram.'),
     item('BOT_USERNAME','Имя Telegram Bot','telegram'),
     item('BOT_MODE','Режим Telegram Bot','telegram','polling','select',options=['polling','webhook']),
     item('TELEGRAM_WEBHOOK_URL','Webhook URL Telegram','telegram','','url',optional=True,

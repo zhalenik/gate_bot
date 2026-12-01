@@ -5,7 +5,7 @@ import json
 import re
 from urllib.parse import parse_qsl
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 import legal_documents as legal
 from person_bot_auth import DISPLAY, PLATFORMS, bot_url, digest
@@ -73,13 +73,50 @@ def blueprint(provider):
     @bp.errorhandler(ValueError)
     @bp.errorhandler(PermissionError)
     def invalid(error):
-        return jsonify(message=str(error)), 403 if isinstance(error, PermissionError) else 400
+        code = 403 if isinstance(error, PermissionError) else 400
+        if request.endpoint == 'mini_apps.portal':
+            return render_template('person_bot.html', client_page=True, mode='error', error=str(error)), code
+        return jsonify(message=str(error)), code
 
     @bp.get('/mini/<platform>')
     def page(platform):
         if platform not in PLATFORMS:
             abort(404)
         return render_template('mini_app.html', client_page=True, platform=platform, label=DISPLAY[platform])
+
+    @bp.post('/mini/<platform>/portal')
+    def portal(platform):
+        from person_web import current_phone, login_person
+        if platform not in PLATFORMS:
+            abort(404)
+        request.max_content_length = 2048
+        # A foreign page must not be able to submit its own bearer into someone
+        # else's browser. Embedded clients may have third-party cookies disabled.
+        origin = request.headers.get('Origin')
+        site = request.headers.get('Sec-Fetch-Site')
+        csrf = session.get('csrf_token')
+        same_origin = origin in {request.host_url.rstrip('/'), config.BASE_URL.rstrip('/')}
+        valid_csrf = csrf and hmac.compare_digest(csrf.encode(), request.form.get('csrf_token', '').encode())
+        if (site and site != 'same-origin' or origin and origin != 'null' and not same_origin or
+                not (same_origin or site == 'same-origin' or valid_csrf)):
+            abort(403)
+        auth = provider()['service'].person_bots
+        credential = request.form.get('mini_session', '')
+        if not re.fullmatch('[A-Za-z0-9_-]{43}', credential):
+            abort(403)
+        uid = auth.mini_user(credential, platform)
+        phone = auth.registered_phone(platform, uid)
+        if not phone or current_phone() not in (None, phone):
+            raise PermissionError('В этом браузере уже открыт другой профиль либо истёк вход в боте.')
+        destination = url_for('person.home')
+        branch = request.form.get('branch')
+        if branch:
+            card = next((b for b in auth.identity.people.profile(phone)['branches'] if str(b['branch_id']) == branch), None)
+            if not card:
+                abort(403)
+            destination = url_for('open_barrier', token=card['token'])
+        login_person(phone)
+        return redirect(destination, code=303)
 
     @bp.post('/mini/<platform>/api/<action>')
     def api(platform, action):

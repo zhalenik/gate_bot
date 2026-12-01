@@ -159,7 +159,7 @@ class PhonePeople(PersonDirectory):
                 return {'registration_ticket':raw,'documents':editions}
         raise ValueError('Код неверен или срок его действия истёк')
 
-    def _register(self,db,phone,documents,channel):
+    def _register(self,db,phone,documents,channel,discover=True):
         import legal_documents as legal
         now=self.identity.clock()
         ensure_person(db,phone,now)
@@ -171,8 +171,11 @@ class PhonePeople(PersonDirectory):
                            'phone,participant,verification_channel) VALUES(?,?,"person_registration","",?,?,?,?,?)',
                            [(proof,version,now,now,phone,row['id'],channel) for version in versions.values()])
             db.execute('UPDATE phone_people SET registered_at=? WHERE phone=?',(now,phone))
+            if discover:
+                from person_crm_discovery import schedule
+                schedule(db,phone)
 
-    def finish_registration(self,ticket,documents):
+    def finish_registration(self,ticket,documents,*,discover=True):
         if not isinstance(ticket,str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}',ticket):
             raise ValueError('Повторите подтверждение телефона')
         with self.store.connect() as db:
@@ -182,15 +185,15 @@ class PhonePeople(PersonDirectory):
                 raise ValueError('Время регистрации истекло. Подтвердите телефон ещё раз')
             if json.loads(row['editions'])!=documents:
                 raise ValueError('Подтвердите выбранную редакцию согласия на обработку данных')
-            self._register(db,row['phone'],documents,'sms')
+            self._register(db,row['phone'],documents,'sms',discover)
             db.execute('DELETE FROM person_registration_tickets WHERE hash=?',(digest,))
             return row['phone']
 
-    def register_contact(self,platform,user_id,phone,documents=None):
+    def register_contact(self,platform,user_id,phone,documents=None,*,discover=True):
         from identity_service import valid_phone
         phone=valid_phone(phone)
         with self.store.connect() as db:
-            self._register(db,phone,documents,platform)
+            self._register(db,phone,documents,platform,discover)
             self.bind_contact(platform,user_id,phone)
         return phone
 
@@ -224,6 +227,9 @@ class PhonePeople(PersonDirectory):
                 legal.confirm(db,'native',documents,otp,subject,self.identity.clock())
                 db.execute('UPDATE identity_otp SET state="used" WHERE id=?',(challenge,))
                 ensure_person(db,phone,self.identity.clock())
+                if not self.is_registered(phone):
+                    from person_crm_discovery import schedule
+                    schedule(db,phone)
                 db.execute('UPDATE phone_people SET registered_at=coalesce(registered_at,?) WHERE phone=?',(self.identity.clock(),phone))
                 return self.issue_personal_token(phone)
         # Commit the failed verification attempt before reporting a bad code.

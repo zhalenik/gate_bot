@@ -1,11 +1,59 @@
 """Branch notification policy shared by creation, delivery and preference screens."""
 import json
+import time
 
 from storage import config
-from storage.sql_documents import read_document
+from storage.sql_documents import read_document, write_document
 
 
 DISABLED_MESSAGE = 'Уведомления отключены администратором'
+CLIENT_EVENTS = {
+    'access_granted': 'Пропуск стал доступен',
+    'manual_pass': 'Ссылка при ручной выдаче пропуска',
+    'desk_reply': 'Ответ администратора в чате',
+    'ble_result': 'Результат открытия по BLE-метке',
+}
+QUEUE_POLICY = 'client_notice_policy'
+DEFAULT_QUEUE_MINUTES = 120
+
+
+def queue_policy(db):
+    return {'minutes': DEFAULT_QUEUE_MINUTES, 'cleared_through': 0,
+            'events': list(CLIENT_EVENTS), **read_document(db, QUEUE_POLICY)}
+
+
+def client_event_enabled(db, event, branch_id):
+    if event not in CLIENT_EVENTS:
+        return True
+    if event not in queue_policy(db)['events']:
+        return False
+    branch = read_document(db, 'branches.json').get(str(branch_id), {}) if branch_id is not None else {}
+    return event in branch.get('client_notice_events', CLIENT_EVENTS)
+
+
+def waiting_state(policy, created, now):
+    if created <= policy['cleared_through']:
+        return 'cancelled'
+    if created + 60 * policy['minutes'] <= now:
+        return 'expired'
+    return None
+
+
+def expire_waiting(db, *, clear=False):
+    now = time.time()
+    policy = queue_policy(db)
+    if clear:
+        policy['cleared_through'] = now
+        write_document(db, QUEUE_POLICY, policy)
+    state = 'cancelled' if clear else 'expired'
+    cutoff = now if clear else now - 60 * policy['minutes']
+    # Keep terminal receipts so reconnecting a bot or replaying an access
+    # transition cannot enqueue the same notification a second time.
+    db.execute("""UPDATE message_outbox SET state=?,updated=?
+                  WHERE audience IN ('client','desk_reply') AND state IN ('pending','queued') AND created<=?""",
+               (state, now, cutoff))
+    db.execute("""UPDATE message_effects SET state=? WHERE state='queued' AND EXISTS (
+                  SELECT 1 FROM client_direct_notices n WHERE n.id=message_effects.id AND n.created<=?)""", (state, cutoff))
 
 
 def delivery_audience(context):

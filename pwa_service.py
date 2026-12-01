@@ -15,7 +15,7 @@ from pass_notifications import timely_grant
 from storage import config
 from storage.sql_documents import read_document
 from webpush_delivery import send_webpush, validate_endpoint
-from notification_policy import client_delivery_enabled
+from notification_policy import client_delivery_enabled, client_event_enabled
 
 
 def client_push_text(event):
@@ -144,7 +144,7 @@ class PwaService:
         return [row['id'] for row in db.execute('SELECT id FROM pwa_subscriptions WHERE client_token=? AND branch_id=? AND person_id=? ORDER BY created,id', (token,str(branch),person))]
 
     def allowed(self, db, subscription_id, token, branch, *, revision=None, event=None):
-        if not client_delivery_enabled(db,branch):
+        if not client_delivery_enabled(db,branch) or not client_event_enabled(db,event,branch):
             return False
         row = db.execute('SELECT * FROM pwa_subscriptions WHERE id=? AND client_token=? AND branch_id=?', (subscription_id,token,str(branch))).fetchone()
         if not row:

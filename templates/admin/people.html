@@ -1,21 +1,24 @@
 {% extends 'base.html' %}
-{% block title %}Люди · GateBot{% endblock %}
+{% block title %}Пользователи · GateBot{% endblock %}
 {% block content %}
 <main class="admin-container"><section class="admin-content">
-  <div class="page-heading"><h1>Люди</h1></div>
-  <form method="get" class="panel"><label class="form-group">Поиск по телефону, имени или email
+  <div class="page-heading"><h1>Пользователи</h1></div>
+  <form method="get" class="panel"><input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="direction" value="{{ direction }}"><label class="form-group">Поиск по телефону, имени или email
     <input type="search" name="q" value="{{ query }}" maxlength="200"></label><button class="btn-action">Найти</button></form>
   <div class="panel users-table-container"><table class="users-table">
-    <thead><tr><th>Телефон</th><th>Имя и фамилия</th><th>Email</th><th>Филиалы</th><th>Боты</th><th>Регистрация</th></tr></thead>
+    <thead><tr>{% for field,label in [('phone','Телефон'),('name','Имя и фамилия'),('email','Email'),('branches','Филиалы'),('roles','Роли'),('bots','Боты'),('created_at','Добавлен в базу'),('registered_at','Регистрация')] %}
+      <th scope="col"{% if sort==field %} aria-sort="{{ 'ascending' if direction=='asc' else 'descending' }}"{% endif %}><a href="{{ url_for('person.directory',q=query,sort=field,direction='desc' if sort==field and direction=='asc' else 'asc') }}">{{ label }}{% if sort==field %} {{ '↑' if direction=='asc' else '↓' }}{% endif %}</a></th>
+    {% endfor %}</tr></thead>
     <tbody>{% for item in rows %}<tr>
       <th scope="row"><a href="{{ url_for('person.card',person_id=item.id) }}">{{ item.phone }}</a></th>
       <td>{{ [item.first_name,item.last_name]|select|join(' ') or '—' }}</td><td>{{ item.email or '—' }}</td>
-      <td>{{ item.branches|map(attribute='name')|join(', ') or '—' }}</td>
+      <td>{{ item.branch_names|join(', ') or '—' }}</td>
+      <td>{{ item.roles|join(', ') or '—' }}</td>
       <td>{% for key,label in [('telegram','Telegram'),('max','MAX')] if item.contacts.get(key) %}{{ label }}{% if not loop.last %} · {% endif %}{% else %}—{% endfor %}</td>
-      <td>{{ item.registered_at|person_date if item.registered_at else 'Только в базе' }}</td>
-    </tr>{% else %}<tr><td colspan="6">Людей с такими данными пока нет.</td></tr>{% endfor %}</tbody>
+      <td>{{ item.created_at|person_date }}</td><td>{{ item.registered_at|person_date if item.registered_at else 'Только в базе' }}</td>
+    </tr>{% else %}<tr><td colspan="8">Пользователи с такими данными не найдены.</td></tr>{% endfor %}</tbody>
   </table></div>
-  <nav aria-label="Страницы">{% if page>1 %}<a class="btn-action" href="{{ url_for('person.directory',q=query,page=page-1) }}">Назад</a>{% endif %}
-  {% if next_page %}<a class="btn-action" href="{{ url_for('person.directory',q=query,page=page+1) }}">Далее</a>{% endif %}</nav>
+  <nav aria-label="Страницы">{% if page>1 %}<a class="btn-action" href="{{ url_for('person.directory',q=query,page=page-1,sort=sort,direction=direction) }}">Назад</a>{% endif %}
+  {% if next_page %}<a class="btn-action" href="{{ url_for('person.directory',q=query,page=page+1,sort=sort,direction=direction) }}">Далее</a>{% endif %}</nav>
 </section></main>
 {% endblock %}

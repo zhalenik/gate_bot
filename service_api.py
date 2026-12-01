@@ -140,6 +140,18 @@ def create_blueprint(provider):
         owner()
         return render_template('admin/service-api-guide.html', admin_page=True, is_super=True, scopes=SCOPES)
 
+    @bp.post('/admin/api/personal-tokens')
+    def issue_personal():
+        from identity_service import valid_phone
+        people = owner().people
+        body = request.get_json(silent=True)
+        try:
+            phone = valid_phone(body.get('phone') if isinstance(body,dict) else None)
+            token = people.issue_personal_token(phone)
+        except ValueError as error:
+            return jsonify(message=str(error)),400
+        return jsonify(token=token),201
+
     @bp.post('/admin/api/service-tokens')
     def issue():
         identity = owner()

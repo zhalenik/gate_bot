@@ -8,6 +8,43 @@ from registration_samples import agreements
 from test_identity_product import identities, PASSWORD
 
 
+def test_assigning_directory_roles_reuses_card_invitation_and_checks_actor(identities):
+    s=identities
+    people=s.service.people
+    who=people.profile(s.links.get_link('example-client')['phone'])
+    with pytest.raises(PermissionError):
+        people.assign_branch_role('north',who['id'],'11','employee')
+    for _ in range(2):
+        people.assign_branch_role('owner',who['id'],'11','employee')
+    assert s.links.get_link('example-client')['client_role']=='employee'
+    assert [c['token'] for c in people.profile_by_id(who['id'])['cards']]==['example-client']
+    first=people.assign_branch_role('owner',who['id'],'11','admin')
+    repeated=people.assign_branch_role('owner',who['id'],'11','admin')
+    assert repeated['existing'] and repeated['invitation_id']==first['invitation_id'] and len(s.sent)==1
+    with s.product.connect() as db:
+        invite=db.execute('SELECT client_token,state FROM identity_invitations WHERE id=?',(first['invitation_id'],)).fetchone()
+        assert tuple(invite)==('example-client','pending')
+    s.links.toggle_user_access('example-client',False)
+    with pytest.raises(ValueError,match='блокировку'):
+        people.assign_branch_role('owner',who['id'],'11','guest')
+
+
+def test_directory_sorts_across_pages_and_shows_actual_client_channels(identities):
+    s=identities
+    people=s.service.people
+    for tail,name in [('61','Zulu'),('62','Alpha'),('63','Middle')]:
+        token=s.links.create_link({'branch_id':12,'phone':'+155501004'+tail,'user_name':'Sort '+name})
+        if name=='Alpha':
+            s.links.bind_identity('telegram','79211',token=token)
+            s.service.save_prefs_for_token(token,{'enabled':True,'channels':{'telegram':True}})
+            p=people.profile('+155501004'+tail)
+            assert p['cards'][0]['channels']['telegram']
+            assert not p['cards'][0]['channels']['max']
+    assert [people.directory('sort',1,start,sort='name',direction='asc')[0]['last_name']
+            for start in range(3)]==['Alpha','Middle','Zulu']
+    assert people.directory('sort',1,0,sort='name',direction='desc')[0]['last_name']=='Zulu'
+
+
 def documents(identity):
     with identity.product.connect() as db:
         return {d['kind']:d['version'] for d in legal.current(db,legal.PERSON_DOCS)}

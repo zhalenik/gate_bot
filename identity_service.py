@@ -395,29 +395,51 @@ class IdentityService:
         except Exception:
             return {'status':'unknown','code':'transport_result_unknown'}
 
-    def invite(self, username, branch_id, *, phone=None,email='',client_token=None,channel='sms',grant_client_pass=True):
+    def invite(self, username, branch_id, *, phone=None,email='',client_token=None,channel='sms',grant_client_pass=True,
+               from_directory=False):
         if channel not in CHANNELS:raise ValueError('Некорректный канал')
         if not isinstance(grant_client_pass,bool):
             raise ValueError('Укажите, требуется ли администратору постоянный пропуск')
         raw=secrets.token_urlsafe(32);identifier=uuid.uuid4().hex;now=self.clock()
         with self.product.connect() as db:
-            self._scope(db,username,branch_id)
+            actor=self._scope(db,username,branch_id)
+            if from_directory and not actor.get('is_super'):
+                raise PermissionError('Недостаточно прав')
             if channel=='chatpush' and read_document(db,'branches.json')[str(branch_id)].get('yclients_enabled',True) is False:
                 raise PermissionError('Сервис рассылки недоступен самостоятельному филиалу')
             client=read_document(db,'links.json').get(client_token) if client_token else None
             if client_token and (not client or str(client.get('branch_id'))!=str(branch_id)):raise PermissionError('Клиент не найден в филиале')
             if client and client.get('is_temporary'):
                 raise ValueError('Гостевой пропуск нельзя использовать для назначения администратора')
+            if from_directory and client and valid_phone(client.get('phone'))!=valid_phone(phone):
+                raise ValueError('Телефон клиента изменился. Откройте карточку пользователя заново.')
             if client:phone=client.get('phone');email=client.get('email') or email
             phone=valid_phone(phone) if phone else None;email=valid_email(email)
             if phone:
                 for account in read_document(db,'admins.json').values():
                     if normalize_phone(account.get('phone'))==phone and not account.get('is_super') and str(account.get('branch_id'))!=str(branch_id):
                         raise ValueError('Администратор уже закреплён за другим филиалом')
+                    if from_directory and not account.get('disabled') and normalize_phone(account.get('phone'))==phone:
+                        raise ValueError('У пользователя уже есть административный доступ')
             if not phone and not email:raise ValueError('Укажите телефон или email')
             target=email if channel=='email' else (str((client or {}).get('tg_id' if channel=='telegram' else 'max_id') or '') if channel in {'telegram','max'} else phone)
             if not target:raise ValueError('Этот канал у получателя не подключён')
-            db.execute('UPDATE identity_invitations SET state="revoked" WHERE branch_id=? AND (phone=? OR (?<>"" AND email=?)) AND state="pending"',(str(branch_id),phone,email,email))
+            if from_directory:
+                # Double submissions from the role form must retain the link
+                # already issued to this number. Check under the same write lock.
+                prior=db.execute("""SELECT id,inviter,delivery,expires FROM identity_invitations
+                                    WHERE branch_id=? AND phone=? AND state='pending' AND expires>?
+                                    ORDER BY created DESC LIMIT 1""",(str(branch_id),phone,now)).fetchone()
+                if prior:
+                    try:
+                        self._scope(db,prior['inviter'],branch_id)
+                    except (PermissionError,ValueError):
+                        prior=None
+                if prior:
+                    return {'invitation_id':prior['id'],'existing':True,'expires_at':prior['expires'],
+                            'delivery':json.loads(prior['delivery'] or '{}')}
+            matching_email='' if from_directory else email
+            db.execute('UPDATE identity_invitations SET state="revoked" WHERE branch_id=? AND (phone=? OR (?<>"" AND email=?)) AND state="pending"',(str(branch_id),phone,matching_email,matching_email))
             db.execute('INSERT INTO identity_invitations(id,token_hash,branch_id,phone,email,client_token,inviter,expires,state,created,grant_client_pass) VALUES(?,?,?,?,?,?,?,?,"pending",?,?)',(identifier,self._hash(raw),str(branch_id),phone,email,client_token,username,now+3600,now,grant_client_pass))
         link=config.BASE_URL+'/invite/'+raw
         text='Вас приглашают стать администратором филиала GateBot. Ссылка действует один час: '+link
@@ -775,13 +797,35 @@ class IdentityService:
             if any(r['person_id']!=row['person_id'] or r['user_id']!=str(user_id) for r in conflicts):raise ValueError('Бот уже привязан. Обратитесь в поддержку GateBot')
             db.execute('INSERT INTO bot_bindings(platform,user_id,person_id,assurance) VALUES(?,?,?,"admin_verified") ON CONFLICT(platform,user_id) DO UPDATE SET assurance="admin_verified",revision=revision+1',(platform,str(user_id),row['person_id']))
             db.execute('UPDATE identity_tickets SET used=1 WHERE token_hash=?',(self._hash(ticket),))
-            if admin['is_super']:
-                return {'status':'success','message':'Бот подключён к системной учётной записи'}
-            field='tg_id' if platform=='telegram' else 'max_id';links=read_document(db,'links.json')
-            for client in db.execute('SELECT legacy_token FROM branch_clients WHERE person_id=?',(row['person_id'],)):
-                if client['legacy_token'] in links:links[client['legacy_token']][field]=str(user_id)
-            write_document(db,'links.json',links)
+            self.restore_admin_client_binding(platform, user_id)
         return {'status':'success','message':'Бот подключён к аккаунту администратора'}
+
+    def restore_admin_client_binding(self, platform, user_id):
+        """Recover the administrator's own existing cards, including cards added after binding."""
+        from phone_people import BOT_FIELDS, card_phone
+        if platform not in BOT_FIELDS:
+            return
+        with self.product.connect() as db:
+            admin = self.bot_admin(platform, user_id)
+            if not admin:
+                return
+            owner = db.execute('SELECT phone FROM persons WHERE id=? AND phone_verified=1',
+                               (admin['person_id'],)).fetchone()
+            if not owner or not owner['phone']:
+                return
+            phone = owner['phone']
+            conflict = db.execute('SELECT 1 FROM phone_messengers WHERE platform=? AND '
+                                  '((phone=? AND user_id<>?) OR (user_id=? AND phone<>?))',
+                                  (platform, phone, str(user_id), str(user_id), phone)).fetchone()
+            if conflict:
+                return
+            field = BOT_FIELDS[platform]
+            links = read_document(db, 'links.json')
+            missing = [c for c in links.values() if card_phone(c)==phone and not c.get(field)]
+            if missing:
+                for card in missing:
+                    card[field] = str(user_id)
+                write_document(db, 'links.json', links)
 
     def bot_admin(self,platform,user_id):
         with self.product.connect() as db:

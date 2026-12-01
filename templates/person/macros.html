@@ -1,6 +1,6 @@
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 {% macro bot_button(platform, label) %}
-<form method="post" action="/person/bot/{{ platform }}/start">{{ csrf() }}
+<form data-bot-start method="post" action="/person/bot/{{ platform }}/start">{{ csrf() }}
   <button type="submit" class="btn-action">{{ label }}</button>
 </form>
 {% endmacro %}

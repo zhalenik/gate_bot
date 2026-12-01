@@ -33,6 +33,10 @@ class BotWorkflows:
     def _set(self, platform, user_id, value):
         self.state.set_checkpoint('dialogs:' + platform, str(user_id), value)
 
+    def restart_menu(self, platform, user_id):
+        self._set(platform, user_id, {})
+        self.access.identity.restore_admin_client_binding(platform, user_id)
+
     def actions(self, platform, user_id, *, branch_id=None, branch_chooser=False):
         actions = [] if branch_chooser else desk_bot.client_actions(self, platform, user_id, branch_id)
         admin=self.access.identity.bot_admin(platform,user_id) if self.access.identity else None
@@ -46,13 +50,6 @@ class BotWorkflows:
                 actions.append({'label':'Обращения в поддержку','callback':'x:support:0'})
         if self._get(platform, user_id):
             actions.append({'label': 'Отменить ввод', 'callback': 'x:cancel'})
-        for token, data in self.access._identity_records(platform, user_id):
-            if branch_chooser or data.get('is_temporary') or branch_id is not None and str(data['branch_id'])!=str(branch_id):
-                continue
-            branch = self.access.branches.get_branch(data['branch_id'])
-            if branch:
-                actions.append({'label': 'Уведомления · ' + branch.name,
-                                'url': config.BASE_URL + '/preferences/' + token})
         return actions
 
     def action(self, platform, user_id, value):

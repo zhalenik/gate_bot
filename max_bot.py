@@ -236,17 +236,17 @@ class MaxBot:
             rows.append([{'type':'request_contact','text':'Поделиться номером'}])
         from storage import config
         if self.workflows and config.BASE_URL.startswith('https://') and config.MAX_BOT_USERNAME:
-            rows.append([{'type':'open_app','text':'Мои пропуска','web_app':config.MAX_BOT_USERNAME.lstrip('@')}])
-        return {'text':((prefix+'\n\n' if prefix else '')+text)[:4000],'attachments':_keyboard(rows)}
+            rows.append([{'type':'open_app','text':'Мини приложение GateBot','web_app':config.MAX_BOT_USERNAME.lstrip('@')}])
+        return {'text':((prefix+'\n\n' if prefix else '')+text)[:4000],'attachments':_keyboard(rows) if rows else []}
 
     def _send(self, update: IncomingUpdate, text: str, *, attachments: Any = None) -> None:
         target = {"chat_id": update.chat_id} if update.chat_id is not None else {"user_id": int(update.user_id)}
         self.api.send_message(text=text[:4000], attachments=attachments, **target)
 
-    def _send_menu(self, update: IncomingUpdate, *, prefix: str = "", branch_id=None) -> None:
+    def _send_menu(self, update: IncomingUpdate, *, prefix: str = "", branch_id=None, fresh=False) -> None:
         menu = self.menu(update.user_id, prefix=prefix, branch_id=branch_id)
         previous = self.state.get_checkpoint(self.namespace, 'menu:' + update.user_id, {})
-        if previous.get('message_id') and hasattr(self.api, 'edit_message'):
+        if not fresh and previous.get('message_id') and hasattr(self.api, 'edit_message'):
             try:
                 self.api.edit_message(previous['message_id'], **menu)
                 self._remember_menu(update.user_id, previous['message_id'], menu)
@@ -259,12 +259,18 @@ class MaxBot:
         mid = response.get('message', {}).get('body', {}).get('mid') if isinstance(response, dict) else None
         if isinstance(mid, str) and mid:
             self._remember_menu(update.user_id, mid, menu)
+            old = previous.get('message_id')
+            if fresh and old and old != mid and hasattr(self.api, 'delete_message'):
+                try:
+                    self.api.delete_message(old)
+                except MaxApiError as error:
+                    _audit('BOT_CHAT_CLEANUP_ERROR', level='WARNING', api_code=error.code)
 
-    def _remember_menu(self, user_id, message_id, menu):
+    def _remember_menu(self, user_id, message_id, menu, *, expected=None):
         from bot_menu import fingerprint, next_refresh
         self.state.set_checkpoint(self.namespace, 'menu:' + user_id, {
             'message_id': message_id, 'fingerprint': fingerprint(menu['text'], menu.get('attachments')),
-            'refresh_at': next_refresh(self.service, 'max', user_id)})
+            'refresh_at': next_refresh(self.service, 'max', user_id)}, expected=expected)
 
     @staticmethod
     def _workflow_menu(view):
@@ -284,10 +290,10 @@ class MaxBot:
             try:
                 if fingerprint(menu['text'], menu.get('attachments')) != previous.get('fingerprint'):
                     self.api.edit_message(previous['message_id'], **menu)
-                self._remember_menu(user_id, previous['message_id'], menu)
+                self._remember_menu(user_id, previous['message_id'], menu, expected=previous)
             except MaxApiError as error:
-                if error.status_code == 404:
-                    self.state.set_checkpoint(self.namespace, key, {})
+                if error.status_code in {400,403,404}:
+                    self.state.set_checkpoint(self.namespace, key, {}, expected=previous)
                 else:
                     raise
             count += 1
@@ -339,6 +345,8 @@ class MaxBot:
             self._handle_callback(update, stop_event=stop_event)
             return
         if update.kind == "bot_started" or update.text.strip().split(" ", 1)[0].lower() == "/start":
+            if self.workflows:
+                self.workflows.restart_menu('max', update.user_id)
             token = update.start_payload
             if not token and update.text.strip().startswith("/start "):
                 token = update.text.strip().split(maxsplit=1)[1]
@@ -347,13 +355,19 @@ class MaxBot:
                 auth = getattr(getattr(self.service, 'identity', None), 'person_bots', None)
                 if auth and token.startswith('gbw_'):
                     try:
-                        prefix = auth.start('max', update.user_id, token)
+                        view = auth.start('max', update.user_id, token)
+                        if view.get('request_contact'):
+                            self._send(update, view['text'], attachments=_keyboard([
+                                [{'type': 'request_contact', 'text': 'Поделиться номером'}]]))
+                        else:
+                            self._send(update, **self._workflow_menu(view))
+                        return
                     except ValueError as error:
                         prefix = str(error)
                 else:
                     result = self.service.bind_token("max", update.user_id, token)
                     prefix = result.get("message", "")
-            self._send_menu(update, prefix=prefix, branch_id='')
+            self._send_menu(update, prefix=prefix, branch_id='', fresh=True)
         elif any(a.get("type") == "contact" for a in update.attachments):
             phone = verified_contact_phone(update, self._token)
             if phone is None:
@@ -370,6 +384,10 @@ class MaxBot:
                     self._send(update, **self._workflow_menu(result))
                 else:
                     self._send_menu(update, prefix=result.get("message", ""))
+        elif update.text.strip().lower() in {'/menu', '/help', 'меню', 'помощь', 'обновить доступ'}:
+            if self.workflows:
+                self.workflows.restart_menu('max', update.user_id)
+            self._send_menu(update, branch_id='', fresh=True)
         else:
             prefix = ""
             if self.workflows:
@@ -419,6 +437,8 @@ class MaxBot:
             menu = self.menu(update.user_id,branch_id=destination[0],page=destination[1])
             if update.has_message:
                 self.api.answer_callback(update.callback_id, message=menu, **answer)
+                if update.message_id:
+                    self._remember_menu(update.user_id, update.message_id, menu)
             else:
                 self.api.answer_callback(update.callback_id, notification="Меню обновлено", **answer)
                 self._send(update, **menu)
@@ -443,6 +463,11 @@ class MaxBot:
         age = self._clock() - (update.timestamp_ms / 1000) if update.timestamp_ms is not None else None
         if age is None or age > CALLBACK_MAX_AGE_SECONDS or age < -30:
             self.api.answer_callback(update.callback_id, notification="Команда устарела. Нажмите кнопку ещё раз.", **answer)
+            return
+        from bot_menu import remaining_cooldown
+        remaining = remaining_cooldown(self.service.menu_for_identity('max', update.user_id))
+        if remaining:
+            self.api.answer_callback(update.callback_id, notification=f'Подождите {remaining} с', **answer)
             return
         self.api.answer_callback(update.callback_id, notification='Проверяю доступ…', **answer)
         if stop_event is not None and stop_event.is_set():

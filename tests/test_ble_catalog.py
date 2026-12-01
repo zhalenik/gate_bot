@@ -184,4 +184,11 @@ def test_branch_beacon_editor_in_browser(hours_web,browser_ui):
     editor.get_by_label('Расположение метки').select_option('parking')
     editor.get_by_role('button',name='Привязать',exact=True).click()
     expect(editor).to_contain_text('Западный въезд · На парковке')
+    enabled.uncheck()
+    expect(page.locator('[data-ble-control]')).to_have_count(0)
+    page.reload()
+    expect(enabled).not_to_be_checked()
+    expect(page.locator('[data-ble-control]')).to_have_count(0)
+    enabled.check()
+    expect(editor).to_contain_text('Западный въезд · На парковке')
     assert len(products.ble.resolve(TAG))==1 and not web.calls and not errors

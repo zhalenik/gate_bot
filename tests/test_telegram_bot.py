@@ -105,6 +105,34 @@ def test_menu_keeps_branch_ids_and_has_no_gate_phone(bot):
     assert "+79990000000" not in encoded
 
 
+def test_cooldown_hides_gates_and_restores_them_at_expiry(bot):
+    for remaining in (20, 7, 1):
+        bot.service.sections[0]['retry_after']=remaining
+        text, keyboard = bot.menu("77")
+        assert f'Подождите {remaining} с' in text
+        assert 'g:10:gate1' not in str(keyboard.to_dict())
+        assert 'Обновить доступ' not in str(keyboard.to_dict())
+    bot.service.sections[0]['retry_after']=0
+    text, keyboard = bot.menu("77")
+    assert 'Подождите' not in text and 'g:10:gate1' in str(keyboard.to_dict())
+
+
+def test_clear_chat_includes_recent_messages_only_in_current_private_dialog(bot):
+    import time
+    now=time.time()
+    bot.state.track_chat_message(bot.namespace,'77',10,now)
+    bot.state.track_chat_message(bot.namespace,'77',11,now-49*3600)
+    bot.state.track_chat_message(bot.namespace,'88',12,now)
+    bot.bot=SimpleNamespace(delete_messages=AsyncMock())
+    update=incoming(text='Очистить чат')
+    update.effective_message.message_id=13
+    asyncio.run(bot.on_message(update,None))
+    bot.bot.delete_messages.assert_awaited_once_with(chat_id=77,message_ids=[13,10])
+    assert not bot.state.recent_chat_messages(bot.namespace,'77')
+    assert bot.state.recent_chat_messages(bot.namespace,'88')==[12]
+    update.effective_message.reply_text.assert_awaited_once()
+
+
 def test_gate_callback_delegates_exact_scope_and_persists_claim(bot):
     update = incoming(callback="g:10:gate1")
     asyncio.run(bot.on_callback(update, None))

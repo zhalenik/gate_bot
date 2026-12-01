@@ -10,7 +10,8 @@ import uuid
 from identity_service import admin_receives_event
 from link_manager import access_is_active, normalize_phone
 from pass_notifications import timely_grant
-from notification_policy import client_delivery_enabled, delivery_audience, transport_enabled
+from notification_policy import (client_delivery_enabled, client_event_enabled, delivery_audience,
+                                 expire_waiting, queue_policy, transport_enabled, waiting_state)
 from storage import config
 from storage.sql_documents import read_document
 
@@ -54,9 +55,12 @@ class ProductNotifications:
             db.execute('CREATE TABLE IF NOT EXISTS message_outbox(id TEXT PRIMARY KEY,audience TEXT NOT NULL,event TEXT NOT NULL,branch_id TEXT,channel TEXT NOT NULL,recipient TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL,created REAL NOT NULL,updated REAL NOT NULL,result TEXT)')
             db.execute('CREATE TABLE IF NOT EXISTS notification_inbox(id TEXT PRIMARY KEY,person_id TEXT NOT NULL,branch_id TEXT,event TEXT NOT NULL,payload TEXT NOT NULL,created REAL NOT NULL,read_at REAL)')
             db.execute('CREATE TABLE IF NOT EXISTS message_effects(id TEXT PRIMARY KEY,state TEXT NOT NULL,result TEXT,created REAL NOT NULL)')
+            db.execute("CREATE INDEX IF NOT EXISTS queued_effects ON message_effects(id) WHERE state='queued'")
             db.execute('CREATE TABLE IF NOT EXISTS client_direct_notices(id TEXT PRIMARY KEY,branch_id TEXT NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,created REAL NOT NULL)')
             db.execute('CREATE INDEX IF NOT EXISTS client_notice_branch_time ON client_direct_notices(branch_id,created)')
             db.execute('CREATE INDEX IF NOT EXISTS outbox_branch_time ON message_outbox(branch_id,created)')
+            db.execute('CREATE INDEX IF NOT EXISTS outbox_waiting ON message_outbox(state,created) WHERE state IN ("pending","queued")')
+            db.execute("CREATE INDEX IF NOT EXISTS outbox_dispatch ON message_outbox(updated,created,id) WHERE state='pending'")
             db.execute('CREATE TABLE IF NOT EXISTS notification_bridge(id TEXT PRIMARY KEY,created REAL NOT NULL)')
 
     def _encrypt(self, payload):
@@ -65,15 +69,17 @@ class ProductNotifications:
     def _decrypt(self, value):
         return json.loads(self.identity._fernet().decrypt(value.encode()))
 
-    def _enqueue(self, key, audience, event, branch, channel, target, payload, db):
+    def _enqueue(self, key, audience, event, branch, channel, target, payload, db, *, created=None):
         key = hashlib.sha256(key.encode()).hexdigest()
+        if audience in {'client', 'desk_reply'} and not client_event_enabled(db, event, branch or payload.get('beacon_branch')):
+            return key
         if channel == 'push' and event != 'ble_result':
             from pwa_service import client_push_text
             payload = {**payload,'text':client_push_text(event)}
         db.execute('INSERT OR IGNORE INTO message_outbox VALUES(?,?,?,?,?,?,?,"pending",?,?,NULL)',
                    (key, audience, event, str(branch) if branch is not None else None, channel,
                     hashlib.sha256(str(target).encode()).hexdigest(),
-                    self._encrypt({**payload, 'target': str(target)}), time.time(), time.time()))
+                    self._encrypt({**payload, 'target': str(target)}), time.time() if created is None else created, time.time()))
         return key
 
     def welcome(self, person_id, branch_id, username):
@@ -101,7 +107,7 @@ class ProductNotifications:
             'message': 'Пропуск активирован' if payload.get('event') == 'granted' else 'Срок или права пропуска изменены'})
         self.enqueue(payload)
 
-    def enqueue(self, payload, *, only_channel=None):
+    def enqueue(self, payload, *, only_channel=None, created=None):
         if not payload.get('mailing_enabled') or not timely_grant(payload.get('event'), payload):
             return
         token = payload.get('token')
@@ -115,11 +121,11 @@ class ProductNotifications:
         from message_templates import pass_link
         text = pass_link(config.BASE_URL + '/opn/' + token)
         stamp = [payload.get('access_revision',0),payload.get('access_expires')]
-        self._client_channels(token, payload, prefs, event, text, stamp, only_channel=only_channel)
+        self._client_channels(token, payload, prefs, event, text, stamp, only_channel=only_channel, created=created)
 
-    def _beacon_contacts(self, db, phone, branch_id):
+    def _beacon_contacts(self, db, phone, branch_id, *, allow_paused=False):
         """Use personal verified contacts and honour the applicable branch preferences."""
-        if not client_delivery_enabled(db,branch_id):
+        if not allow_paused and not client_delivery_enabled(db,branch_id):
             return {}
         contacts=self.identity.people.contacts(phone)
         email=db.execute('SELECT verified_email FROM phone_people WHERE phone=? AND email=verified_email',(phone,)).fetchone()
@@ -133,7 +139,7 @@ class ProductNotifications:
             return contacts
         allowed={}
         for token,card in cards:
-            if not card.get('mailing_enabled') or not client_delivery_enabled(db,card['branch_id']):
+            if not card.get('mailing_enabled') or (not allow_paused and not client_delivery_enabled(db,card['branch_id'])):
                 continue
             prefs=self.identity.prefs_for_token(token)
             for channel,field in (('telegram','tg_id'),('max','max_id'),('email','email')):
@@ -148,7 +154,7 @@ class ProductNotifications:
                 return
             if not current or current.get('is_temporary'):
                 branch_id=str(current['branch_id']) if current else None
-                for channel,target in self._beacon_contacts(db,phone,branch_id).items():
+                for channel,target in self._beacon_contacts(db,phone,branch_id,allow_paused=True).items():
                     self._enqueue(json.dumps([request_id,channel,target]),'client','ble_result',None,
                                   channel,target,{'text':text,'phone':phone,'beacon_branch':branch_id},db)
                 return
@@ -158,10 +164,10 @@ class ProductNotifications:
                 prefs = self.identity.prefs_for_token(token)
             except (ValueError,PermissionError):
                 return
-            if prefs['enabled'] and client_delivery_enabled(db,current['branch_id']):
+            if prefs['enabled']:
                 self._client_channels(token,current,prefs,'ble_result',text,[request_id])
 
-    def _client_channels(self,token,payload,prefs,event,text,stamp,*,only_channel=None):
+    def _client_channels(self,token,payload,prefs,event,text,stamp,*,only_channel=None,created=None):
         revision = payload.get('access_revision',0) if event=='access_granted' else None
         metadata = {'text':text,'token':token,'revision':revision,'person_id':prefs['person_id']}
         if event=='ble_result':
@@ -178,7 +184,7 @@ class ProductNotifications:
                         for target in self.pwa.targets(db,token,payload.get('branch_id'),prefs['person_id']):
                             key=json.dumps([token,event,*stamp,'push',target])
                             self._enqueue(key,'client',event,payload.get('branch_id'),'push',target,
-                                {**metadata,'preference_channel':'push'},db)
+                                {**metadata,'preference_channel':'push'},db,created=created)
                     continue
                 target = targets.get(channel)
                 physical_channel = channel
@@ -196,7 +202,7 @@ class ProductNotifications:
                     continue
                 key = json.dumps([token,event,*stamp,physical_channel,target])
                 self._enqueue(key, 'client', event, payload.get('branch_id'), physical_channel, target,
-                              {**metadata,'preference_channel':channel},db)
+                              {**metadata,'preference_channel':channel},db,created=created)
 
     def event(self, event, branch_id, payload=None):
         if event not in TITLES:
@@ -249,13 +255,15 @@ class ProductNotifications:
 
     def _allowed(self, row, payload):
         beacon = row['audience']=='client' and row['event']=='ble_result'
-        if beacon and row['branch_id'] is None:
-            with self.store.connect() as db:
-                return self._beacon_contacts(db,payload['phone'],payload.get('beacon_branch')).get(row['channel'])==payload['target']
         if row['audience'] in {'client','desk_reply'}:
             with self.store.connect() as db:
-                if not client_delivery_enabled(db,row['branch_id']):
+                branch = row['branch_id'] if row['branch_id'] is not None else payload.get('beacon_branch')
+                if (waiting_state(queue_policy(db), row['created'], time.time())
+                        or not client_event_enabled(db, row['event'], branch)
+                        or not client_delivery_enabled(db, branch)):
                     return False
+                if beacon and not payload.get('token'):
+                    return self._beacon_contacts(db,payload['phone'],branch).get(row['channel'])==payload['target']
         if row['audience'] == 'office':
             with self.store.connect() as db:
                 return bool(self.pwa and self.pwa.office.recipient(db,payload['target'],row['branch_id'],row['event']))
@@ -352,8 +360,16 @@ class ProductNotifications:
                         (context.get('idempotency_key'),)).fetchone())
                     if not pending_otp:
                         return {'status':'skipped','code':'branch_deleted','confirmed':False}
-            if audience == 'client' and not client_delivery_enabled(db,branch_id):
-                return {'status':'failed','code':'outbound_disabled','confirmed':False}
+            if audience == 'client':
+                if not client_delivery_enabled(db,branch_id):
+                    return {'status':'failed','code':'outbound_disabled','confirmed':False}
+                if not client_event_enabled(db,context.get('event'),branch_id):
+                    return {'status':'skipped','code':'event_disabled','confirmed':False,
+                            'message':'Этот вид уведомлений отключён в правилах отправки.'}
+                if context.get('queued_at') is not None:
+                    state=waiting_state(queue_policy(db),context['queued_at'],time.time())
+                    if state:
+                        return {'status':state,'confirmed':False}
             previous = db.execute('SELECT * FROM message_effects WHERE id=?', (effect_id,)).fetchone()
             if previous:
                 if previous['state'] == 'unknown':
@@ -364,10 +380,13 @@ class ProductNotifications:
                 if branch.get('sms_notifications_enabled') is not True:
                     return {'status':'failed','code':'sms_notifications_disabled',
                             'message':'SMS-уведомления выключены в настройках филиала','confirmed':False}
-            db.execute('INSERT INTO message_effects VALUES(?,"sending",NULL,?)', (effect_id, time.time()))
+            created = time.time()
+            db.execute('INSERT INTO message_effects VALUES(?,"sending",NULL,?)', (effect_id, created))
+            if audience == 'client':
+                context={**context,'queued_at':context.get('queued_at',created)}
             if audience == 'client' and branch_id is not None and not context.get('audience'):
                 content = self._encrypt({'text':text,'target':str(target),'token':context.get('client_token')})
-                db.execute('INSERT INTO client_direct_notices VALUES(?,?,?,?,?)',(effect_id,str(branch_id),channel,content,time.time()))
+                db.execute('INSERT INTO client_direct_notices VALUES(?,?,?,?,?)',(effect_id,str(branch_id),channel,content,created))
         result = {'status': 'failed', 'code': 'channel_unavailable'}
         sms_record = None
         sms_journal = None
@@ -464,11 +483,30 @@ class ProductNotifications:
             self.billing.sms.finish_sms(effect_id, 'unknown' if outcome=='success' else outcome,
                                         segments=result.get('segments'))
         with self.store.connect() as db:
-            db.execute('UPDATE message_effects SET state=?,result=? WHERE id=?',
-                       (result.get('delivery') or result.get('status', 'unknown'), json.dumps(result), effect_id))
+            state = result.get('delivery') or result.get('status', 'unknown')
+            db.execute("""UPDATE message_effects SET state=CASE WHEN state='submitting_sms' AND ?='queued'
+                          THEN state ELSE ? END,result=? WHERE id=? AND state NOT IN ('expired','cancelled')""",
+                       (state, state, json.dumps(result), effect_id))
         return result
 
     def _authorize_queued_sms(self, effect_id, context):
+        if delivery_audience(context) != 'client':
+            return self._sms_allowed(effect_id, context)
+        # Serialize the last permission check with clearing the waiting queue.
+        # The modem calls it immediately before submitting the first segment.
+        with self.store.connect() as db:
+            if context.get('queued_at') is not None and waiting_state(queue_policy(db),context['queued_at'],time.time()):
+                return False
+            if (not client_event_enabled(db,context.get('event'),context.get('branch_id'))
+                    or not self._sms_allowed(effect_id,context)):
+                return False
+            db.execute("UPDATE message_effects SET state='submitting_sms' WHERE id=? AND state IN ('sending','queued')",(effect_id,))
+            if context.get('audience') in ('client','desk_reply'):
+                db.execute("UPDATE message_outbox SET state='submitting_sms' WHERE id=? AND state IN ('sending','queued')",
+                           (context['idempotency_key'],))
+            return True
+
+    def _sms_allowed(self, effect_id, context):
         audience = delivery_audience(context)
         if not transport_enabled(audience):
             return False
@@ -509,6 +547,8 @@ class ProductNotifications:
         return True
 
     def process_once(self):
+        with self.store.connect() as db:
+            expire_waiting(db)
         if config.outbound_enabled('client') or config.outbound_enabled('admin'):
             for _ in range(10):
                 if self.stop_event.is_set():
@@ -518,9 +558,21 @@ class ProductNotifications:
                     condition = ' AND channel NOT IN (' + ','.join('?' for _ in waiting) + ')' if waiting else ''
                     if not config.outbound_enabled('admin'):
                         condition += " AND audience IN ('client','desk_reply')"
+                    paused = []
                     if not config.outbound_enabled('client'):
                         condition += " AND audience NOT IN ('client','desk_reply')"
-                    row = db.execute('SELECT * FROM message_outbox WHERE state="pending"' + condition + ' ORDER BY created LIMIT 1', waiting).fetchone()
+                    else:
+                        paused = [key for key, branch in read_document(db,'branches.json').items()
+                                  if not branch.get('client_notifications_enabled',True)]
+                        if paused:
+                            condition += """ AND (audience NOT IN ('client','desk_reply') OR branch_id IS NULL
+                                             OR branch_id NOT IN (SELECT value FROM json_each(?)))"""
+                            waiting.append(json.dumps(paused))
+                    # Guest BLE responses are private to the user. Their optional
+                    # branch appears only inside the encrypted payload, never the tenant journal.
+                    candidates = db.execute('SELECT * FROM message_outbox WHERE state="pending"' + condition + ' ORDER BY updated,created,id', waiting)
+                    row = next((r for r in candidates if not (paused and r['branch_id'] is None and
+                                r['event']=='ble_result' and self._decrypt(r['payload']).get('beacon_branch') in paused)), None)
                     if not row:
                         break
                     row = dict(row)
@@ -536,14 +588,16 @@ class ProductNotifications:
                     break
                 result = self.sender(row['channel'], payload['target'], payload['text'], {
                     'event': row['event'], 'audience':row['audience'], 'branch_id': row['branch_id'], 'idempotency_key': row['id'],
+                    'queued_at':row['created'],
                     'welcome': payload.get('welcome'), 'client_token': payload.get('token'),
                     'access_revision':payload.get('revision'),
                     'thread_id':payload.get('thread_id'), 'desk_message_id':payload.get('desk_message_id'),
                     'preference_channel': ('messengers' if row['audience'] == 'client' and row['channel'] in {'chatpush','yclients'} else payload.get('preference_channel'))})
                 state = result.get('delivery') or result.get('status', 'unknown')
                 with self.store.connect() as db:
-                    db.execute('UPDATE message_outbox SET state=?,updated=?,result=? WHERE id=?',
-                               (state, time.time(), json.dumps(result), row['id']))
+                    db.execute("""UPDATE message_outbox SET state=CASE WHEN state='submitting_sms' AND ?='queued'
+                                  THEN state ELSE ? END,updated=?,result=? WHERE id=? AND state NOT IN ('expired','cancelled')""",
+                               (state, state, time.time(), json.dumps(result), row['id']))
                 if state in {'failed', 'unknown', 'error'} and row['event'] != 'delivery_failed':
                     self.event('delivery_failed', row['branch_id'], {
                         'event_id': row['id'], 'message': 'Канал: ' + row['channel'] + '. Проверьте подключение и адрес получателя.'})
@@ -596,13 +650,13 @@ class ProductNotifications:
         if not completed:
             return
         with self.store.connect() as db:
-            for row in db.execute('SELECT * FROM message_effects WHERE state="queued"').fetchall():
+            for row in db.execute("SELECT * FROM message_effects WHERE state IN ('queued','submitting_sms')").fetchall():
                 result = json.loads(row['result'] or '{}')
                 command = completed.get(result.get('command_id'))
                 if command:
                     result.update(status=command['status'], delivery=command['status'], code=command.get('code'))
                     db.execute('UPDATE message_effects SET state=?,result=? WHERE id=?', (command['status'], json.dumps(result), row['id']))
-            for row in db.execute('SELECT id,result FROM message_outbox WHERE state="queued"').fetchall():
+            for row in db.execute("SELECT id,result FROM message_outbox WHERE state IN ('queued','submitting_sms')").fetchall():
                 result = json.loads(row['result'] or '{}')
                 command = completed.get(result.get('command_id'))
                 if command:
@@ -669,7 +723,7 @@ class ProductNotifications:
             for row in rows:
                 # The new insert commits first. A crash before this marker repeats
                 # that insert harmlessly; sent/unknown records are never replayed.
-                self.enqueue(json.loads(row['payload']), only_channel=row['channel'])
+                self.enqueue(json.loads(row['payload']), only_channel=row['channel'],created=row['created'])
                 db.execute('UPDATE outbox SET state="migrated",updated=? WHERE id=? AND state="pending"',
                            (time.time(), row['id']))
                 db.commit()
@@ -680,8 +734,9 @@ class ProductNotifications:
         self.billing.sms.recover(records)
         with self.store.connect() as db:
             result = json.dumps({'status': 'unknown', 'delivery': 'unknown', 'code': 'runtime_interrupted'})
-            db.execute('UPDATE message_outbox SET state="unknown",result=? WHERE state IN ("sending","queued")', (result,))
-            db.execute('UPDATE message_effects SET state="unknown",result=? WHERE state IN ("sending","queued")', (result,))
+            db.execute('UPDATE message_outbox SET state="unknown",result=? WHERE state IN ("sending","queued","submitting_sms")', (result,))
+            db.execute('UPDATE message_effects SET state="unknown",result=? WHERE state IN ("sending","queued","submitting_sms")', (result,))
+            expire_waiting(db)
 
     def start(self):
         if self.thread and self.thread.is_alive():

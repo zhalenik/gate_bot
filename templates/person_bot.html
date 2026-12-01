@@ -3,12 +3,11 @@
 {% block panel %}
     {% if mode == 'wait' %}
     <h1 id="personTitle">Вход через {{ label }}</h1>
-    <p>Откройте GateBot в {{ label }} и введите здесь код из сообщения.</p>
+    <p role="status" id="pair-status">Подтвердите вход в боте {{ label }}. Эта страница откроет кабинет автоматически.</p>
+    <img class="person-pair-qr" width="216" height="216" src="{{ url_for('person_bot.qr') }}" alt="QR-код для входа через {{ label }} на телефоне">
     <p><a class="btn-primary" href="{{ bot_url }}" target="_blank" rel="noopener noreferrer">Открыть {{ label }}</a></p>
-    <form method="post" class="person-form">
+    <form method="post" id="pair-wait">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Код из бота <input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"></label>
-      <button class="btn-action" type="submit">Подтвердить</button>
     </form>
     {% elif mode == 'enter' %}
     <h1 id="personTitle">Личный кабинет</h1>
@@ -16,11 +15,18 @@
     <form id="handoff" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="ticket">
-      <button class="btn-primary" type="submit" disabled>Войти в кабинет</button>
+      <button class="btn-primary" type="submit" hidden>Продолжить</button>
+    </form>
+    {% elif mode == 'approved' %}
+    <h1 id="personTitle">Вход подтверждён</h1>
+    <p>На устройстве, где вы начали вход, откроется личный кабинет.</p>
+    <form method="post" action="{{ url_for('person_bot.enter') }}">{{ csrf() }}
+      <input type="hidden" name="ticket" value="{{ continuation }}">
+      <button class="btn-action">Открыть кабинет {{ hint }} на этом устройстве</button>
     </form>
     {% else %}<h1 id="personTitle">Вход недоступен</h1>{% endif %}
     <p><a href="/person">Вернуться в GateBot</a></p>
 {% endblock %}
 {% block scripts %}
-{% if mode == 'enter' %}<script src="/static/js/person-handoff.js"></script>{% endif %}
+{% if mode in ('enter','wait') %}<script src="/static/js/person-handoff.js"></script>{% endif %}
 {% endblock %}

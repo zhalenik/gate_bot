@@ -136,7 +136,8 @@ function formField(body, label, value, type = 'text', readOnly = false) {
 const roleNames = {client:'Клиент', employee:'Сотрудник', guest:'Гость', admin:'Администратор'};
 
 function passInfo(user) {
-    if (!user.gate_access) return { category: 'Запрещен', text: 'Запрещен', className: 'btn-pass-denied' };
+    if (user.admin_blocked) return { category: 'Заблокирован', text: 'Заблокирован', className: 'btn-pass-blocked' };
+    if (!user.gate_access) return { category: 'Нет доступа', text: 'Нет доступа', className: 'btn-pass-denied' };
     if (user.admin_role_active || user.admin_role?.is_admin || user.admin_role?.is_super || !user.access_expires) return { category: 'Постоянный', text: 'Постоянный', className: 'btn-pass-permanent' };
     const days = Number(user.access_expires_days);
     if (days <= 1) return { category: 'Разовый', text: 'Разовый', className: 'btn-pass-one' };
@@ -208,7 +209,7 @@ function displayUsers(users) {
         cell('Телефон', user.phone || '—');
         cell('Email', user.email || '—');
         cell('Филиал', user.branch_name || '—').classList.add('client-branch');
-        const passCell=cell('Пропуск');passCell.append(button(pass.text, () => onPassButtonClick(user.token, !!user.gate_access), 'btn-pass ' + pass.className));
+        const passCell=cell('Пропуск');passCell.append(button(pass.text, () => onPassButtonClick(user), 'btn-pass ' + pass.className));
         const branchReason={branch_disabled:'Доступ филиала выключен',branch_missing:'Филиал не настроен'}[user.branch_access_reason];
         if(branchReason)passCell.append(element('small','client-branch-access-hint',branchReason));
         const changedCell=cell('Изменён');
@@ -419,19 +420,31 @@ function openEditUserModal(token) {
     view.actions.append(button('Отмена', view.close), save);
 }
 
-async function toggleAccess(token, enable) {
+async function toggleAccess(token, enable, block) {
     try {
-        await post('/admin/api/toggle-access', { token, enable });
+        await post('/admin/api/toggle-access', { token, enable, block });
         showAlert('Доступ обновлен', 'success');
         await loadUsers();
     } catch (error) { showAlert(error.message, 'error'); }
 }
 
-function onPassButtonClick(token, accessAllowed) {
-    if (!accessAllowed) { showAccessModal(token); return; }
+function onPassButtonClick(user) {
+    const token = user.token;
     const view = createModal('Управление пропуском');
-    view.body.append(element('p', '', 'Запретить доступ пользователю? Автоматическая синхронизация не отменит этот запрет.'));
-    view.actions.append(button('Отмена', view.close), button('Запретить', () => { view.close(); toggleAccess(token, false); }, 'btn-action btn-deny'));
+    const change = (label, enable, block, style) => button(label, () => {
+        view.close(); toggleAccess(token, enable, block);
+    }, style);
+    view.body.append(element('p', '', user.admin_blocked
+        ? 'Автоматическая выдача приостановлена до снятия блокировки.'
+        : 'При отключении пропуск можно снова получить по записи. Блокировка сохраняется до её снятия.'));
+    view.actions.append(button('Отмена', view.close), button('Выдать пропуск', () => { view.close(); showAccessModal(token); }));
+    if (user.admin_blocked)
+        view.actions.append(change('Снять блокировку', !!user.admin_role_active, false, 'btn-action'));
+    else {
+        if (user.gate_access && !user.admin_role_active)
+            view.actions.append(change('Отключить пропуск', false, false, 'btn-action'));
+        view.actions.append(change('Заблокировать', false, true, 'btn-action btn-deny'));
+    }
 }
 
 let accessModalTrigger=null;
@@ -949,7 +962,10 @@ function initialize() {
     if (document.getElementById('usersTableBody')) {
         window.setInterval(refreshPassAges,60000);
         loadBranches();
-        loadUsers();
+        loadUsers().then(() => {
+            const token = new URLSearchParams(location.hash.slice(1)).get('client');
+            if (token && usersCache.some(user => user.token === token)) openEditUserModal(token);
+        });
         ['searchInput', 'filterBranch', 'filterStatus'].forEach(id => {
             document.getElementById(id).addEventListener(id === 'searchInput' ? 'input' : 'change', filterUsers);
         });

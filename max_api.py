@@ -266,6 +266,9 @@ class MaxApiClient:
         params = {"chat_id": chat_id} if chat_id is not None else {"user_id": user_id}
         return self._request("POST", "/messages", params=params, body=body)
 
+    def delete_message(self, message_id):
+        return self._request('DELETE', '/messages', params={'message_id': message_id})
+
     def edit_message(self, message_id, *, text, attachments=None):
         if not isinstance(message_id, str) or not message_id or not isinstance(text, str) or len(text) > 4000:
             raise ValueError('Invalid MAX message edit')

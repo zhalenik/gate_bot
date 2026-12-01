@@ -3,7 +3,7 @@ import hashlib
 import secrets
 from datetime import datetime
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 
 from identity_service import OtpRateLimit, valid_phone
 from timeutil import timezone
@@ -52,7 +52,20 @@ def login_person(phone):
     session['person_session'] = raw
     session.pop('person_otp', None)
     session.pop('person_registration', None)
+    session.pop('person_registration_from_pass', None)
     session.pop('person_bot_pair', None)
+    session.pop('person_entry', None)
+
+
+def pass_phone():
+    token = session.get('person_entry')
+    if token:
+        from phone_people import card_phone
+        links = current_app.extensions['gatebot_person_provider']()['links']
+        card = links.get_link(token)
+        if not card or links.guest_pass_removed(token, card) or not card_phone(card):
+            abort(410)
+        return card_phone(card)
 
 
 def create_blueprint(provider):
@@ -67,7 +80,9 @@ def create_blueprint(provider):
         return datetime.fromtimestamp(stamp, timezone()).strftime('%d.%m.%Y, %H:%M') if stamp is not None else '—'
 
     def login_page(**context):
-        return render_template('person/login.html', client_page=True, **context)
+        phone = pass_phone()
+        return render_template('person/login.html', client_page=True, entry_phone=phone,
+                               registering=bool(phone and not _identity().people.is_registered(phone)), **context)
 
     def signed_in():
         phone = current_phone()
@@ -88,7 +103,19 @@ def create_blueprint(provider):
 
     @bp.get('/person/login')
     def login():
+        session.pop('person_entry', None)
         if current_phone():
+            return redirect(url_for('person.home'))
+        return login_page(step='choose')
+
+    @bp.get('/person/from/<token>')
+    def from_pass(token):
+        if len(token) > 128:
+            abort(404)
+        session['person_entry'] = token
+        pass_phone()
+        if current_phone():
+            session.pop('person_entry', None)
             return redirect(url_for('person.home'))
         return login_page(step='choose')
 
@@ -101,7 +128,7 @@ def create_blueprint(provider):
     @bp.post('/person/sms/code')
     def send_code():
         try:
-            phone = valid_phone(request.form.get('phone'))
+            phone = pass_phone() or valid_phone(request.form.get('phone'))
             result = _identity().people.request_login_code(phone, request.remote_addr or '')
         except OtpRateLimit as error:
             return login_page(step='phone', error=str(error), retry=error.retry_after), 429, {'Retry-After': str(error.retry_after)}
@@ -110,7 +137,8 @@ def create_blueprint(provider):
         if not result['ready']:
             return login_page(step='phone', error='SMS не отправлено. Попробуйте позже или войдите через бота.'), 503
         session.pop('person_registration', None)
-        session['person_otp'] = {'phone': phone, 'id': result['challenge_id'], 'resend_at': result['resend_at']}
+        session['person_otp'] = {'phone': phone, 'id': result['challenge_id'], 'resend_at': result['resend_at'],
+                                 'from_pass': bool(session.get('person_entry'))}
         return redirect(url_for('person.verify'), code=303)
 
     @bp.route('/person/sms/verify', methods=['GET', 'POST'])
@@ -128,6 +156,7 @@ def create_blueprint(provider):
                 return redirect(url_for('person.home'), code=303)
             session.pop('person_otp', None)
             session['person_registration'] = result['registration_ticket']
+            session['person_registration_from_pass'] = pending.get('from_pass', False)
             return redirect(url_for('person.register'), code=303)
         return login_page(step='code', pending=pending)
 
@@ -143,7 +172,7 @@ def create_blueprint(provider):
         if request.method == 'POST':
             try:
                 accepted = {doc['kind']: int(request.form[doc['kind']]) for doc in documents if doc['kind'] in request.form}
-                phone = identity.people.finish_registration(ticket, accepted)
+                phone = identity.people.finish_registration(ticket, accepted, discover=not bool(session.get('person_registration_from_pass')))
                 login_person(phone)
             except ValueError as error:
                 return login_page(step='consent', documents=documents, error=str(error)), 400
@@ -155,7 +184,20 @@ def create_blueprint(provider):
         phone = current_phone()
         if not phone:
             return redirect(url_for('person.login'))
-        return render_template('person/home.html', client_page=True, person=_identity().people.profile(phone))
+        from person_crm_discovery import progress
+        identity = _identity()
+        with identity.product.connect() as db:
+            discovery = progress(db, phone, identity.clock())
+            person = identity.people.profile(phone)
+        return render_template('person/home.html', client_page=True, person=person, discovery=discovery)
+
+    @bp.get('/person/discovery')
+    def discovery_status():
+        from person_crm_discovery import progress
+        phone = signed_in()
+        identity = _identity()
+        with identity.product.connect() as db:
+            return jsonify(progress(db, phone, identity.clock()))
 
     @bp.get('/person/branches/<int:branch_id>')
     def branch(branch_id):
@@ -204,25 +246,12 @@ def create_blueprint(provider):
         confirmed = None if request.method == 'GET' else _identity().people.confirm_email(ticket)
         return render_template('person/email.html', client_page=True, confirmed=confirmed)
 
-    @bp.post('/person/token')
-    def issue_token():
-        phone = signed_in()
-        people = _identity().people
-        raw = people.issue_personal_token(phone)
-        return render_template('person/profile.html', client_page=True, person=people.profile(phone), issued_token=raw)
-
-    @bp.post('/person/token/revoke')
-    def revoke_token():
-        _identity().people.revoke_personal_token(signed_in())
-        flash('Личный токен отозван.', 'person')
-        return redirect(url_for('person.profile'), code=303)
-
     @bp.post('/person/logout')
     def logout():
         with _identity().product.connect() as db:
             _sessions(db)
             db.execute('DELETE FROM person_web_sessions WHERE digest=?', (_session_digest(),))
-        for key in ('person_session', 'person_otp', 'person_registration', 'person_bot_pair'):
+        for key in ('person_session', 'person_otp', 'person_registration', 'person_bot_pair', 'person_entry', 'person_registration_from_pass'):
             session.pop(key, None)
         return redirect(url_for('person.login'), code=303)
 
@@ -232,14 +261,35 @@ def create_blueprint(provider):
         query = request.args.get('q', '').strip()[:200]
         page = max(1, min(request.args.get('page', 1, type=int), 1000000))
         size = 40
-        rows = _identity().people.directory(query=query, limit=size + 1, offset=(page-1)*size)
+        sort = request.args.get('sort','created_at')
+        direction = 'asc' if request.args.get('direction')=='asc' else 'desc'
+        rows = _identity().people.directory(query=query, limit=size + 1, offset=(page-1)*size,sort=sort,direction=direction)
         return render_template('admin/people.html', admin_page=True, is_super=True, rows=rows[:size],
-                               query=query, page=page, next_page=len(rows)>size)
+                               query=query, page=page, sort=sort, direction=direction, next_page=len(rows)>size)
 
     @bp.get('/admin/people/<person_id>')
     def card(person_id):
         super_only()
-        return render_template('admin/person.html', admin_page=True, is_super=True, person=person_record(person_id))
+        from storage.sql_documents import read_document
+        with _identity().product.connect() as db:
+            branches=read_document(db,'branches.json')
+        return render_template('admin/person.html', admin_page=True, is_super=True, person=person_record(person_id),branches=branches)
+
+    @bp.post('/admin/people/<person_id>/roles')
+    def assign_role(person_id):
+        super_only()
+        try:
+            role=request.form.get('role')
+            result=_identity().people.assign_branch_role(session['admin_username'],person_id,request.form.get('branch_id'),role)
+            if result and result.get('existing'):
+                flash('Действующее приглашение уже есть. Подробности в разделе «Администраторы».','person-role')
+            elif result and result.get('delivery',{}).get('status') not in ('queued','accepted','sent','success','network_accepted'):
+                flash('Приглашение создано. Проверьте доставку в разделе «Администраторы».','person-role')
+            else:
+                flash('Приглашение создано.' if role=='admin' else 'Роль сохранена.','person-role')
+        except ValueError as error:
+            flash(str(error),'person-role')
+        return redirect(url_for('person.card',person_id=person_id),code=303)
 
     @bp.post('/admin/people/<person_id>/token/revoke')
     def admin_revoke(person_id):

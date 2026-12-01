@@ -11,6 +11,7 @@ import time
 import requests
 from storage import config
 from branch_manager import BranchManager
+from link_manager import normalize_phone
 from timeutil import now, pass_expiry, parse_datetime, timezone
 import logger
 from yclients_urls import normalize_yclients_base_url
@@ -22,6 +23,21 @@ class YClientsError(RuntimeError):
 
 class YClientsReadOnlyError(YClientsError):
     pass
+
+
+def full_phone(value):
+    # YCLIENTS documents both integer and string phones. A masked value
+    # must not become a plausible number by dropping its non-digits.
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise YClientsError('CRM client phone is missing or masked')
+    value = str(value).strip()
+    if (not re.fullmatch(r'[+0-9\s().-]{7,64}', value) or
+            not re.fullmatch(r'\+?[0-9]{7,15}', re.sub(r'[\s().-]', '', value))):
+        raise YClientsError('CRM client phone is missing or masked')
+    normalized = normalize_phone(value)
+    if not re.fullmatch(r'\+[1-9][0-9]{6,14}', normalized):
+        raise YClientsError('CRM client phone is missing or masked')
+    return normalized
 
 
 _rate_lock = threading.Lock()
@@ -86,7 +102,6 @@ class YClientsClient:
 
     def staff_for_branch(self, branch_id):
         """Read this company's staff list, using the authenticated v1 endpoint."""
-        from link_manager import normalize_phone
         payload = self.request('GET', f'company/{branch_id}/staff', branch_id)
         rows = payload.get('data')
         if not isinstance(rows, list):
@@ -101,7 +116,10 @@ class YClientsClient:
             if not staff_id.isascii() or not staff_id.isdigit() or int(staff_id) <= 0:
                 raise YClientsError('Invalid staff identifier')
             user = row.get('user') if isinstance(row.get('user'), dict) else {}
-            phone = normalize_phone(row.get('phone') or user.get('phone'))
+            try:
+                phone = full_phone(row.get('phone') or user.get('phone'))
+            except YClientsError:
+                phone = ''
             result.append({'id':staff_id, 'phone':phone, 'name':str(row.get('name') or '').strip(),
                            'email':str(row.get('email') or user.get('email') or '').strip()})
         return result
@@ -168,26 +186,11 @@ class YClientsClient:
         operation with the newer POST search or return a partial page as proof.
         https://developers.yclients.com/ru/ — Clients: deprecated client list.
         """
-        from link_manager import normalize_phone
 
         if isinstance(branch_id, bool) or not re.fullmatch(r'[1-9][0-9]{0,15}', str(branch_id)):
             raise YClientsError('Invalid branch identity for client search')
         if type(page_size) is not int or not 1 <= page_size <= 200:
             raise YClientsError('Invalid client search page size')
-
-        def full_phone(value):
-            # YCLIENTS documents both integer and string phones. A masked value
-            # must not become a plausible number by dropping its non-digits.
-            if isinstance(value, bool) or not isinstance(value, (str, int)):
-                raise YClientsError('CRM client phone is missing or masked')
-            value = str(value).strip()
-            if (not re.fullmatch(r'[+0-9\s().-]{7,64}', value) or
-                    not re.fullmatch(r'\+?[0-9]{7,15}', re.sub(r'[\s().-]', '', value))):
-                raise YClientsError('CRM client phone is missing or masked')
-            normalized = normalize_phone(value)
-            if not re.fullmatch(r'\+[1-9][0-9]{6,14}', normalized):
-                raise YClientsError('CRM client phone is missing or masked')
-            return normalized
 
         if not isinstance(phone, str):
             raise YClientsError('Invalid phone for client search')

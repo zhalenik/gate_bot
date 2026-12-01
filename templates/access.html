@@ -27,7 +27,7 @@
     <p data-pass-copy="tools_description"{% if not copy.tools_description %} hidden{% endif %}>{{ copy.tools_description }}</p>
     <div class="bot-links"><a id="telegramLink" href="{{ telegram_url or '#' }}" {% if not telegram_url %}hidden{% endif %} rel="noreferrer"><span class="bot-mark">↗</span><span>Telegram<small>Открыть бота</small></span><span aria-hidden="true">›</span></a><a id="maxLink" href="{{ max_url or '#' }}" {% if not max_url %}hidden{% endif %} rel="noreferrer"><span class="bot-mark max">М</span><span>MAX<small>Открыть бота</small></span><span aria-hidden="true">›</span></a></div>
     <a id="preferencesLink" class="preferences-link" href="{{ preferences_url | default('#', true) }}" {% if not preferences_url | default(false) or is_temporary | default(false) %}hidden{% endif %}>Настроить уведомления <span aria-hidden="true">›</span></a>
-    <a class="preferences-link" href="/person">Мои филиалы <span aria-hidden="true">›</span></a>
+    <a class="preferences-link" href="{{ url_for('person.from_pass', token=token) }}">Личный кабинет <span aria-hidden="true">›</span></a>
   </section>
   <p class="access-footer" data-pass-copy="footer_text"{% if not copy.footer_text %} hidden{% endif %}>{{ copy.footer_text }}</p>
   {% include 'components/client_install_card.html' %}

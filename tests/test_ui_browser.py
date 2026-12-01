@@ -54,7 +54,12 @@ def test_client_table_actions_filters_sorting_and_shared_layout(web,browser_ui,t
     page.locator('#searchInput').fill('Client A');expect(page.locator('#usersTableBody tr')).to_have_count(1)
     page.locator('#filterBranch').select_option('123');expect(page.locator('#usersTableBody tr')).to_have_count(0)
     page.locator('#filterBranch').select_option('12');expect(page.locator('#usersTableBody tr')).to_have_count(1)
+    expect(page.locator('#usersTableBody .btn-pass')).to_have_text('Заблокирован')
     page.locator('#usersTableBody .btn-pass').click()
+    page.get_by_role('button',name='Снять блокировку',exact=True).click()
+    expect(page.locator('#usersTableBody .btn-pass')).to_have_text('Нет доступа')
+    page.locator('#usersTableBody .btn-pass').click()
+    page.get_by_role('button',name='Выдать пропуск',exact=True).click()
     page.locator('[name=accessType][value=temporary]').check();page.locator('#daysInput').fill('3')
     page.locator('#accessForm button[type=submit]').click()
     expect(page.locator('#usersTableBody .btn-pass')).to_have_text('3 дня')
@@ -105,10 +110,14 @@ def test_branch_admin_table_remains_scoped_and_controls_survive_mobile(web,brows
     page.set_viewport_size({'width':390,'height':844})
     assert page.locator('#usersTableBody tr').first.evaluate("row => getComputedStyle(row).display")=='grid'
     page.locator('#mobileClientSort').select_option('user_name')
-    page.locator('#usersTableBody .btn-pass').click();page.locator('#accessForm button[type=submit]').click()
+    page.locator('#usersTableBody .btn-pass').click()
+    page.get_by_role('button',name='Выдать пропуск',exact=True).click()
+    page.locator('#accessForm button[type=submit]').click()
     expect(page.locator('#usersTableBody .btn-pass')).to_have_text('Постоянный')
-    page.locator('#usersTableBody .btn-pass').click();page.get_by_role('button',name='Запретить',exact=True).click()
-    expect(page.locator('#usersTableBody .btn-pass')).to_have_text('Запрещен')
+    page.locator('#usersTableBody .btn-pass').click();page.get_by_role('button',name='Отключить пропуск',exact=True).click()
+    expect(page.locator('#usersTableBody .btn-pass')).to_have_text('Нет доступа')
+    page.locator('#usersTableBody .btn-pass').click();page.get_by_role('button',name='Заблокировать',exact=True).click()
+    expect(page.locator('#usersTableBody .btn-pass')).to_have_text('Заблокирован')
 
 
 def test_guest_expiry_and_mobile_cabinet_navigation(web,browser_ui,tmp_path,monkeypatch):
@@ -182,6 +191,7 @@ def test_new_product_and_identity_pages_share_layout_and_remain_usable(web,brows
     migrate_legacy(tmp_path,activate=True)
     monkeypatch.setattr(web.auth,'store',DocumentStore(tmp_path/'admins.json'))
     identity=web.module.product_services().identity
+    identity.attach_console_account('super','+15550100907')
     sign_in(page,origin)
     for name,route in [('subscription','/admin/subscription'),('statistics','/admin/statistics'),('invitations','/admin/invitations'),('notifications','/admin/notification-settings'),('integrations','/admin/integrations'),('registration','/register-branch')]:
         response=page.goto(origin+route)
@@ -211,7 +221,7 @@ def test_new_product_and_identity_pages_share_layout_and_remain_usable(web,brows
         page.set_viewport_size({'width':390,'height':844})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),name
         if name=='notifications':
-            assert page.locator('#identityContent .users-table').evaluate('table=>table.scrollWidth <= table.parentElement.clientWidth + 1')
+            assert page.locator('#identityContent .admin-event-matrix').evaluate('table=>table.scrollWidth <= table.parentElement.clientWidth + 1')
         if name=='statistics':
             for picker in page.locator('.multi-select').all():
                 picker.locator('summary').click()

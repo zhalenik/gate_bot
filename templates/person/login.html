@@ -2,18 +2,20 @@
 {% block title %}Вход для клиентов · GateBot{% endblock %}
 {% block panel %}
 {% if step=='choose' %}
-  <h1 id="personTitle">Личный кабинет</h1><p>Войдите, чтобы увидеть пропуска во все ваши филиалы.</p>
+  <h1 id="personTitle">{{ ('Регистрация' if registering else 'Вход в личный кабинет') if entry_phone else 'Вход или регистрация' }}</h1>
   <div class="person-actions">
     <a href="{{ url_for('person.sms') }}" class="btn-primary">Подтвердить номер по SMS</a>
-    {{ bot_button('telegram','Войти через Telegram') }}{{ bot_button('max','Войти через MAX') }}
+    {% set action = 'Зарегистрироваться через ' if registering else 'Войти через ' %}
+    {{ bot_button('telegram',action+'Telegram') }}{{ bot_button('max',action+'MAX') }}
   </div>
 {% elif step=='phone' %}
-  <h1 id="personTitle">Вход по SMS</h1>
+  <h1 id="personTitle">{{ 'Регистрация по SMS' if registering else 'Вход по SMS' }}</h1>
   <form class="person-form" action="{{ url_for('person.send_code') }}" method="post">{{ csrf() }}
-    <label>Номер телефона<input name="phone" type="tel" autocomplete="tel" maxlength="40" required value="{{ request.form.get('phone','') }}"></label>
+    {% if entry_phone %}<p>Отправим код на номер ••• {{ entry_phone[-4:] }}.</p>
+    {% else %}<label>Номер телефона<input name="phone" type="tel" autocomplete="tel" maxlength="40" required value="{{ request.form.get('phone','') }}"></label>{% endif %}
     <button class="btn-primary" {% if retry %}data-retry="{{ retry }}"{% endif %}>Получить код</button>
   </form>
-  <a href="{{ url_for('person.login') }}">Другой способ входа</a>
+  <a href="{{ url_for('person.from_pass',token=session.person_entry) if entry_phone else url_for('person.login') }}">Другой способ входа</a>
 {% elif step=='code' %}
   <h1 id="personTitle">Введите код</h1><p>SMS отправлено на {{ pending.phone }}.</p>
   <form class="person-form" method="post">{{ csrf() }}
@@ -22,7 +24,7 @@
   </form>
   <div class="person-nav"><form method="post" action="{{ url_for('person.send_code') }}">{{ csrf() }}
     <input type="hidden" name="phone" value="{{ pending.phone }}"><button class="btn-action" data-resend-at="{{ pending.resend_at }}">Отправить ещё раз</button>
-  </form><a href="{{ url_for('person.sms') }}">Изменить номер</a></div>
+  </form>{% if not entry_phone %}<a href="{{ url_for('person.sms') }}">Изменить номер</a>{% endif %}</div>
 {% else %}
   <h1 id="personTitle">Регистрация</h1><p>Номер подтверждён. Завершите создание личного кабинета.</p>
   <form method="post" class="person-form">{{ csrf() }}

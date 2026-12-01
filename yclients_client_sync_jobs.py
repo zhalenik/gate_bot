@@ -73,6 +73,8 @@ class YClientsClientSyncJobs:
         self._thread = None
         with self.store.connect() as db:
             setup_sync_tables(db)
+            from person_crm_discovery import setup
+            setup(db)
 
     def _scope(self, db, username, branch_id):
         self.identity._scope(db, username, branch_id)
@@ -241,6 +243,9 @@ class YClientsClientSyncJobs:
         while not self._stop.is_set():
             try:
                 self.process_once()
+                if not self._stop.is_set():
+                    from person_crm_discovery import process_next
+                    process_next(self)
             except Exception as error:
                 import logger
                 logger.event('YCLIENTS_CLIENT_SYNC_WORKER_ERROR', level='ERROR', details={'error_type': type(error).__name__})

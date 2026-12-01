@@ -45,7 +45,7 @@ class BranchLifecycleService:
             # Explicit OTP/invitation effects predate branch metadata on this
             # table; conservatively wait for any running submission, including
             # SMS accepted into the modem queue but not yet physically sent.
-            busy=busy or bool(db.execute('SELECT 1 FROM message_effects WHERE state IN ("sending","queued") LIMIT 1').fetchone())
+            busy=busy or bool(db.execute('SELECT 1 FROM message_effects WHERE state IN ("sending","queued","submitting_sms") LIMIT 1').fetchone())
         if {'support_outbox','support_messages','support_threads'}<=tables:
             busy=busy or bool(db.execute('SELECT 1 FROM support_outbox o JOIN support_messages m ON m.id=o.message_id JOIN support_threads t ON t.id=m.thread_id WHERE t.branch_id=? AND o.state="sending" LIMIT 1',(branch_id,)).fetchone())
         revision=hashlib.sha256(json.dumps([branches[branch_id],clients,accounts],sort_keys=True,ensure_ascii=False).encode()).hexdigest()

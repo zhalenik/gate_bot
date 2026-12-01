@@ -30,6 +30,18 @@ def passes(request,tmp_path,monkeypatch):
     return links,clock
 
 
+def test_pause_allows_later_appointment_but_block_survives_it(passes):
+    from link_manager import access_is_active
+    links, clock = passes
+    token = links.create_link({'branch_id':11,'phone':PHONE,'id_ycl':51,'gate_access':True})
+    visit = {'51':{'id':51,'phone':PHONE,'_access_expires':(clock[0]+timedelta(hours=2)).isoformat()}}
+    for block in (False, True):
+        links.toggle_user_access(token,False,block=block)
+        assert not access_is_active(links.get_link(token),clock[0])
+        links.reconcile_appointments(11,visit,at=clock[0])
+        assert access_is_active(links.get_link(token),clock[0]) is not block
+
+
 def test_pass_timestamp_changes_only_with_rights_and_real_timer_expiry(passes):
     links,clock=passes
     token=links.create_link({'branch_id':11,'phone':PHONE,'user_name':'Synthetic'})

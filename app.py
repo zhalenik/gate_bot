@@ -118,8 +118,8 @@ def protect_request():
         return None
     if request.endpoint == 'native_gate.open_beacon':
         return None  # Native endpoint requires a personal bearer and never trusts cookies.
-    if request.endpoint == 'mini_apps.api':
-        return None  # Provider-signed launch or short Mini App bearer; cookies are never credentials here.
+    if request.endpoint in {'mini_apps.api', 'mini_apps.portal'}:
+        return None  # Signed launch or Mini App bearer. Portal also checks the browser's form origin.
     if request.endpoint in {'native_auth.code','native_auth.token','native_auth.revoke'}:
         # Native login proves possession of the SMS code. Logout requires its bearer.
         return None
@@ -352,6 +352,8 @@ def _send_link(phone, token, user, channel='auto'):
              'event': 'manual_pass', 'idempotency_key': secrets.token_hex(16)})
         if isinstance(result, dict) and result.get("status") in {"success", "accepted"}:
             return {"status": "sent", "message": "Сообщение принято сервисом отправки"}
+        if isinstance(result, dict) and result.get('code')=='event_disabled':
+            return {'status':'disabled','message':result['message']}
     except Exception:
         logger.log_error("LINK_DELIVERY_FAILED", "Notification transport failed", {"branch_id": user.get("branch_id")})
     return {"status": "failed", "message": "Сервис отправки не подтвердил прием сообщения"}
@@ -570,6 +572,7 @@ def read_all_notifications():
 @admin_auth.require_auth
 def client_notices_page():
     from storage.sql_documents import read_document, write_document
+    from notification_policy import CLIENT_EVENTS, QUEUE_POLICY, expire_waiting, queue_policy
     services = product_services()
     username = session['admin_username']
     page = request.args.get('page',1,type=int)
@@ -580,7 +583,11 @@ def client_notices_page():
         branches = read_document(db,'branches.json')
         choices = {key:value.get('name',key) for key,value in branches.items()
                    if actor.get('is_super') or key in actor['branch_ids']}
-        if request.method=='POST' and not request.form.get('branch_id'):
+        action = request.form.get('action', 'toggle')
+        global_action = action in ('queue_policy', 'clear_queue')
+        if request.method == 'POST' and global_action and not actor.get('is_super'):
+            abort(403)
+        if request.method=='POST' and not global_action and not request.form.get('branch_id'):
             abort(400)
         branch_id = (request.form if request.method=='POST' else request.args).get('branch_id') or next(iter(choices),None)
         if branch_id:
@@ -588,11 +595,34 @@ def client_notices_page():
                 abort(403)
             services.identity._scope(db,username,branch_id)
         if request.method == 'POST':
-            if not branch_id or request.form.get('enabled') not in ('1','0'):
+            selected = request.form.getlist('events')
+            if any(event not in CLIENT_EVENTS for event in selected):
                 abort(400)
-            branches[branch_id]['client_notifications_enabled'] = request.form['enabled']=='1'
-            write_document(db,'branches.json',branches)
+            if action=='queue_policy':
+                minutes = request.form.get('minutes',type=int)
+                if minutes is None or not 1<=minutes<=525600:
+                    abort(400)
+                policy = {**queue_policy(db), 'minutes':minutes,'events':list(dict.fromkeys(selected))}
+                write_document(db,QUEUE_POLICY,policy)
+                expire_waiting(db)
+            elif action=='clear_queue':
+                expire_waiting(db, clear=True)
+            elif action=='events' and branch_id:
+                branches[branch_id]['client_notice_events'] = list(dict.fromkeys(selected))
+                write_document(db,'branches.json',branches)
+            elif action=='toggle' and branch_id and request.form.get('enabled') in ('1','0'):
+                branches[branch_id]['client_notifications_enabled'] = request.form['enabled']=='1'
+                write_document(db,'branches.json',branches)
+            else:
+                abort(400)
             return redirect(url_for('client_notices_page',branch_id=branch_id))
+        policy = queue_policy(db)
+        waiting = 0
+        if actor.get('is_super'):
+            waiting = db.execute("""SELECT count(*) FROM message_outbox WHERE audience IN ('client','desk_reply')
+                                    AND state IN ('pending','queued')""").fetchone()[0]
+            waiting += db.execute("""SELECT count(*) FROM client_direct_notices n JOIN message_effects e ON e.id=n.id
+                                     WHERE e.state='queued'""").fetchone()[0]
         rows = db.execute("""SELECT channel,payload,created,state,id FROM message_outbox
             WHERE branch_id=? AND audience IN ('client','desk_reply')
             UNION ALL SELECT n.channel,n.payload,n.created,e.state,n.id FROM client_direct_notices n
@@ -613,6 +643,8 @@ def client_notices_page():
                           'recipient':recipient,
                           'time':datetime.fromtimestamp(row['created'],zone).strftime('%d.%m.%Y %H:%M:%S')})
     return _admin_template('admin/client-notices.html', choices=choices, branch_id=branch_id, items=items, page=page,
+                           policy=policy, waiting=waiting, event_labels=CLIENT_EVENTS,
+                           branch_events=branches.get(branch_id,{}).get('client_notice_events',CLIENT_EVENTS),
                            has_next=len(rows)>50, enabled=branches.get(branch_id,{}).get('client_notifications_enabled',True),
                            system_enabled=config.outbound_enabled('client'))
 
@@ -1068,6 +1100,13 @@ def _users_in_scope():
             if scope is None or str(user.get("branch_id")) == str(scope)]
 
 
+@app.get('/admin/api/bot-health')
+@admin_auth.require_auth
+def admin_bot_health():
+    from bot_health import snapshot
+    return jsonify(snapshot())
+
+
 @app.route("/admin/api/users")
 @admin_auth.require_auth
 def api_get_users():
@@ -1137,9 +1176,12 @@ def api_toggle_access():
     data = _json_body()
     token, user = _scoped_link(data.get("token"))
     enabled = _boolean(data.get("enable"), "Доступ")
-    if not link_manager.toggle_user_access(token, enabled):
+    block = _boolean(data.get("block", True), "Блокировка")
+    if not enabled and not block and user.get('admin_role_active'):
+        abort(400, description="Для администратора действует постоянный пропуск. Для ограничения доступа выберите блокировку.")
+    if not link_manager.toggle_user_access(token, enabled, block=block):
         abort(404, description="Пользователь не найден")
-    _audit("TOGGLE_ACCESS", user["branch_id"], enable=enabled)
+    _audit("TOGGLE_ACCESS", user["branch_id"], enable=enabled, blocked=not enabled and block)
     return jsonify(status="success")
 
 

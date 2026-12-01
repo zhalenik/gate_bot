@@ -19,7 +19,7 @@
             </div>
             {% endif %}
             {% if preferences_url and not is_temporary | default(false) %}<div class="support-preferences"><a id="preferencesLink" href="{{ preferences_url }}" class="btn-action">Настроить уведомления <span aria-hidden="true">›</span></a></div>{% endif %}
-            {% if contact_token %}<a class="text-link" href="/person">Мои филиалы</a>{% endif %}
+            {% if contact_token %}<a class="text-link" href="{{ url_for('person.from_pass', token=contact_token) }}">Личный кабинет</a>{% endif %}
             {% if not client_page | default(false) %}<a href="/" class="text-link">На главную</a>{% endif %}
             {% include 'components/client_install_card.html' %}
             {% include 'components/client_footer.html' %}

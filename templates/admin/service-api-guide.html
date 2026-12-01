@@ -24,7 +24,7 @@
   </section>
   <section class="panel"><h2>Открыть ворота по BLE-метке</h2>
     <p><code>POST /api/native/v1/gates/open</code> принимает личный токен владельца пропуска в заголовке
-    <code>Authorization: Bearer &lt;личный токен&gt;</code>. Владелец может выпустить ключ в личном профиле.
+    <code>Authorization: Bearer &lt;личный токен&gt;</code>. Мобильное приложение получает ключ после подтверждения номера.
     Нативное приложение также может получить его после подтверждения номера через <code>/api/native/v1/auth/code</code> и <code>/api/native/v1/auth/token</code>.</p>
     <p>Передайте <code>Content-Type: application/json</code> и тело <code>{"Beacon_ID":"&lt;идентификатор обнаруженной метки&gt;"}</code>.
     Укажите уникальный <code>Idempotency-Key</code> для одного открытия. При повторе после обрыва связи используйте тот же ключ и ту же метку.</p>

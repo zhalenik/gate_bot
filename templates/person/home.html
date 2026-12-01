@@ -1,7 +1,12 @@
 {% extends 'person/layout.html' %}
-{% block title %}Мои пропуска · GateBot{% endblock %}
+{% block title %}Личный кабинет · GateBot{% endblock %}
 {% block panel %}
-<div><p class="person-caption">{{ person.phone }}</p><h1 id="personTitle">Мои пропуска</h1></div>
+<section class="person-dashboard" id="person-dashboard" data-version="{{ discovery.version }}" data-delay="{{ discovery.delay }}">
+<div><h1 id="personTitle">{{ ([person.first_name,person.last_name]|select|join(' ')) or person.phone }}</h1><p class="person-caption">Личный кабинет</p></div>
+<h2>Мои салоны</h2>
+{% if discovery.state != 'done' %}
+<p class="person-caption" role="status">{{ 'Ищем ваши салоны…' if discovery.state=='searching' else 'Поиск салонов продолжится позже.' }}</p>
+{% endif %}
 {% if not person.branches|selectattr('active')|list %}
 <p>На данный момент у вас нет действующих пропусков ни в один филиал партнёров GateBot. Вы получите пропуск и уведомление в день визита автоматически.</p>
 {% endif %}
@@ -10,8 +15,11 @@
   <a href="{{ url_for('person.branch',branch_id=branch.branch_id) }}" class="person-branch"><strong>{{ branch.name }}</strong>
     <span class="badge {{ 'success' if branch.active }}">{{ 'Пропуск действует' if branch.active else 'Нет пропуска' }}</span><span aria-hidden="true">›</span></a>
 {% endfor %}</div>
+<p>Уведомления настраиваются отдельно для каждого салона.</p>
 {% else %}
   <p>Настройте уведомления в личном профиле. Вы можете подключить Telegram, MAX или подтвердить email.</p>
 {% endif %}
+</section>
 <div class="person-nav"><a href="{{ url_for('person.profile') }}" class="btn-primary">Настроить личный профиль</a>{{ logout() }}</div>
 {% endblock %}
+{% block scripts %}{% if discovery.delay %}<script src="/static/js/person-discovery.js"></script>{% endif %}{% endblock %}

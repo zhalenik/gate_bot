@@ -1,5 +1,6 @@
 """Branch controls, delivery priorities and administrative events with offline transports."""
 import pytest
+import time
 
 from messenger_service import MessengerService
 from product_notifications import ProductNotifications
@@ -111,3 +112,79 @@ def test_read_all_limited_to_current_account(preferences_web):
     with n.store.connect() as db:
         assert db.execute('SELECT read_at FROM notification_inbox WHERE id="tenant-a"').fetchone()[0]
         assert not db.execute('SELECT read_at FROM notification_inbox WHERE id="tenant-b"').fetchone()[0]
+
+
+def test_queue_ttl_survives_pause_and_rechecks_at_modem(identities, monkeypatch):
+    s = identities
+    notices = ProductNotifications(s.service, s.links, s.branches, s.billing, sender=s.service.sender)
+    stamp = time.time()
+    with s.product.connect() as db:
+        old = notices._enqueue('old', 'client', 'access_granted', '11', 'sms', 'test',
+                               {'text':'old'}, db, created=stamp - 7201)
+        young = notices._enqueue('young', 'desk_reply', 'desk_reply', '11', 'max', 'test',
+                                 {'text':'young'}, db, created=stamp - 60)
+    s.branches.update_settings('11', {'client_notifications_enabled':False})
+    for globally_enabled in (False, True):
+        monkeypatch.setattr(config, 'CLIENT_OUTBOUND_ENABLED', globally_enabled)
+        notices.process_once()
+        with s.product.connect() as db:
+            states = dict(db.execute('SELECT id,state FROM message_outbox WHERE id IN (?,?)',(old,young)))
+            assert states == {old:'expired',young:'pending'}
+    s.branches.update_settings('11', {'client_notifications_enabled':True})
+    assert not notices._authorize_queued_sms('test',{'queued_at':stamp-7201,'event':'manual_pass'})
+    assert not s.sent
+
+
+def test_queue_controls_scoped_and_event_selection(preferences_web):
+    from notification_policy import queue_policy
+    web, identity = preferences_web
+    notices = web.module.product_services().notifications
+    browser = web.app.test_client()
+    csrf = login(browser,'tenant-a')
+    url = '/admin/client-notices'
+    def save(action, **fields):
+        return browser.post(url, data={'csrf_token':csrf,'action':action,**fields})
+    assert save('queue_policy',minutes='5').status_code==403
+    assert save('clear_queue').status_code==403
+    assert save('events',branch_id='123').status_code==403
+    assert save('events',branch_id='12',events=['desk_reply']).status_code==302
+    with notices.store.connect() as db:
+        hidden = notices._enqueue('hidden','client','access_granted','12','email','test',{'text':'test'},db)
+        pending = notices._enqueue('pending','desk_reply','desk_reply','12','telegram','test',{'text':'test'},db)
+        other = notices._enqueue('other','client','access_granted','123','email','test',{'text':'test'},db)
+        admin = notices._enqueue('admin','admin','access_changed','12','email','test',{'text':'test'},db)
+        assert not db.execute('SELECT 1 FROM message_outbox WHERE id=?',(hidden,)).fetchone()
+    csrf = login(browser,'super')
+    assert save('queue_policy',minutes='0').status_code==400
+    assert save('queue_policy',minutes='10',events=['ble_result','desk_reply']).status_code==302
+    assert save('clear_queue').status_code==302
+    with notices.store.connect() as db:
+        assert queue_policy(db)['minutes']==10
+        states=dict(db.execute('SELECT id,state FROM message_outbox WHERE id IN (?,?,?)',(pending,other,admin)))
+        assert states=={pending:'cancelled',other:'cancelled',admin:'pending'}
+        replay=notices._enqueue('pending','desk_reply','desk_reply','12','telegram','test',{'text':'test'},db)
+        assert db.execute('SELECT state FROM message_outbox WHERE id=?',(replay,)).fetchone()[0]=='cancelled'
+    assert not notices._authorize_queued_sms('test',{'event':'manual_pass','queued_at':time.time()})
+
+
+@pytest.mark.parametrize(('user','phone'), [('north','+15550100888'),('owner','+15550100999')])
+def test_same_bot_recipient_admin_events_and_branch_channels_stay_independent(identities,user,phone):
+    s=identities
+    bot_id='71020'
+    s.service.bind_ticket('telegram',bot_id,s.service.issue_bind_ticket(user,'telegram'))
+    if user=='north':
+        first=next(token for token,card in s.links.load_links().items() if card.get('phone')==phone)
+    else:
+        first=s.links.create_link({'branch_id':11,'phone':phone})
+    second=s.links.create_link({'branch_id':12,'phone':phone})
+    s.links.bind_identity('telegram',bot_id,token=second)
+    s.service.save_prefs_for_token(first,{'enabled':False,'channels':{}})
+    s.service.save_prefs_for_token(second,{'enabled':True,'channels':{'telegram':True}})
+    s.service.save_admin_preferences(user,{'events':{'gate_requested':{'telegram':True}}})
+    assert s.service.prefs_for_token(second)['effective_channels']['telegram']
+    assert not s.service.prefs_for_token(first)['effective_channels']['telegram']
+    assert any(r['target']==bot_id for r in s.service.contacts_for_admin_events('11','gate_requested'))
+    assert any(r['target']==bot_id for r in s.service.contacts_for_admin_events('12','gate_requested')) == (user=='owner')
+    s.service.save_admin_preferences(user,{'events':{'gate_requested':{'telegram':False}}})
+    assert not any(r['target']==bot_id for r in s.service.contacts_for_admin_events('11','gate_requested'))
+    assert s.service.prefs_for_token(second)['effective_channels']['telegram']

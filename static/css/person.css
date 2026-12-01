@@ -5,6 +5,7 @@
 .person-panel p {line-height:1.55;overflow-wrap:anywhere}
 .person-panel a:not([class]) {color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .person-caption,.person-row small {display:block;color:var(--muted);font-size:14px}
+.person-dashboard {display:grid;gap:16px}
 .person-actions,.person-form,.person-section,.person-branches {display:grid;gap:12px}
 .person-actions .btn-primary,.person-actions .btn-action,.person-form .btn-primary {display:flex;justify-content:center;align-items:center;width:100%;min-height:48px}
 .person-form>label {display:grid;gap:6px;font-weight:600}
@@ -16,3 +17,5 @@
 .person-branch {padding:14px;border-radius:14px;background:var(--soft-lavender);overflow-wrap:anywhere}
 .person-branch strong {flex:1}
 .person-error {color:var(--red)}
+.person-pair-qr {max-width:100%;height:auto;justify-self:center}
+@media (max-width:640px) and (pointer:coarse) {.person-pair-qr {display:none}}

@@ -190,7 +190,14 @@ async def _check_telegram():
             identity = _username_report(config.BOT_USERNAME, bot.username)
             stage = 'webhook_info'
             webhook = await bot.get_webhook_info()
-            return _subscription_report('telegram',identity,[webhook.url] if webhook.url else [],stage)
+            report = _subscription_report('telegram',identity,[webhook.url] if webhook.url else [],stage)
+            last_error = getattr(webhook, 'last_error_date', None)
+            if config.BOT_MODE == 'webhook':
+                report['pending_update_count'] = getattr(webhook,'pending_update_count',0)
+                if report['pending_update_count'] and last_error:
+                    import time
+                    report['delivery_delayed'] = 0 <= time.time() - last_error.timestamp() < 600
+            return report
     except Exception as error:
         return {'status': 'error', **error_details('telegram', error, stage=stage)}
 

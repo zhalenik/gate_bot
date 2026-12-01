@@ -17,6 +17,17 @@ CLIENT_DOCS = ('client-privacy',)
 PERSON_DOCS = ('person-privacy',)
 MAX_SIZE = 5 * 1024 * 1024
 
+# Public beta.3 defaults in Linux and Windows checkouts. Only these bundled
+# editions are superseded automatically, never a document uploaded by its owner.
+PREVIOUS_DEFAULTS = {
+    'admin-privacy': {'442b76f9b7ae3f1e3fd8bc518901943c016897553136d640f55c91532a828775',
+                      'ba7d2d5e72f8084abc72500005d667eb49f145e42768cfd0758781aa1aeb928e'},
+    'client-privacy': {'9e50c5267bd1a7c17920415fa9eefc380c5baca03687d60e31156f3a244addfc',
+                       '1ae2f62a777de1eb5c50a989ef40e102950e8769d7441ee23ca6d69efc82a0b6'},
+    'person-privacy': {'17e1529e61d507e975e1df84bfb27b9cb6d38282a27b7e68b3393133c751b4d6',
+                       '68e16baea7a6f989be4303232eec4cff4232a143e0ec861535050c467d81a718'},
+}
+
 
 def setup(db):
     db.execute('''CREATE TABLE IF NOT EXISTS registration_documents(
@@ -30,9 +41,11 @@ def setup(db):
         accepted REAL, phone TEXT, participant TEXT, verification_channel TEXT,
         PRIMARY KEY(challenge,document_id))''')
     db.execute('CREATE INDEX IF NOT EXISTS pending_registration_consent ON registration_consent(presented) WHERE accepted IS NULL')
-    existing = {row[0] for row in db.execute('SELECT DISTINCT kind FROM registration_documents')}
+    existing = {row['kind']:row for row in db.execute(
+        'SELECT kind,author,digest FROM registration_documents WHERE id IN (SELECT max(id) FROM registration_documents GROUP BY kind)')}
     for kind in TITLES:
-        if kind in existing:
+        latest = existing.get(kind)
+        if latest and (latest['author']!='GateBot' or latest['digest'] not in PREVIOUS_DEFAULTS.get(kind,())):
             continue
         file = Path(__file__).parent / 'resources' / 'legal' / (kind + '.txt')
         publish(db, kind, file.name, file.read_bytes(), 'GateBot')

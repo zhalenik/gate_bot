@@ -1,0 +1,80 @@
+import os
+from threading import Event, Thread
+import time
+
+import pytest
+
+import bot_health
+from storage import config
+from test_branch_hours_web import hours_web
+from test_ui_browser import browser_ui, sign_in
+from test_web_security import web
+
+
+def test_slow_provider_cannot_hold_another_sample_or_block_shutdown(monkeypatch):
+    import bot_diagnostics
+    import telegram_bot
+    entered, release, stop = Event(), Event(), Event()
+    monkeypatch.setattr(bot_health, '_sample', {})
+    monkeypatch.setattr(config, 'BOT_ENABLED', True)
+    monkeypatch.setattr(config, 'MAX_BOT_ENABLED', True)
+    monkeypatch.setattr(config, 'TELEGRAM_PROXY_URL', '')
+    def check(key):
+        if key == 'max':
+            entered.set()
+            release.wait(5)
+        return {'bots':{key:{'status':'ok','pending_update_count':2,'delivery_delayed':True}}}
+    monkeypatch.setattr(bot_diagnostics, 'check_bots', check)
+    monkeypatch.setattr(telegram_bot, 'status', lambda: {'ready':True})
+    monitor = Thread(target=bot_health.monitor, args=(stop,), daemon=True)
+    monitor.start()
+    try:
+        assert entered.wait(2)
+        until = time.monotonic()+2
+        while bot_health.snapshot()['telegram']['state']=='unknown' and time.monotonic()<until:
+            time.sleep(.01)
+        assert bot_health.snapshot()=={'telegram':{'state':'delayed'},'max':{'state':'unknown'},'proxy':{'state':'off'}}
+        stop.set()
+        monitor.join(1)
+        assert not monitor.is_alive()
+    finally:
+        stop.set()
+        release.set()
+
+
+def test_bad_proxy_and_stale_sample_are_not_marked_healthy(monkeypatch):
+    from unittest.mock import MagicMock
+    import httpx
+    transport = MagicMock()
+    transport.return_value.__enter__.return_value.head.return_value.status_code=403
+    monkeypatch.setattr(httpx, 'Client', transport)
+    monkeypatch.setattr(config, 'TELEGRAM_PROXY_URL','socks5://proxy.invalid:7890')
+    assert bot_health._proxy()=={'state':'error'}
+    monkeypatch.setattr(bot_health, '_sample', {'proxy':(bot_health.monotonic()-151, {'state':'ok','ms':23})})
+    assert bot_health.snapshot()['proxy']=={'state':'unknown'}
+
+
+@pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1', reason='Opt-in Chromium')
+def test_health_markers_fit_authenticated_desktop_and_mobile_header(hours_web,browser_ui,monkeypatch):
+    web = hours_web
+    web.module.product_services().identity.attach_console_account('tenant-a','+15550100901')
+    page, origin, expect, _ = browser_ui
+    status = {'telegram':{'state':'ok'},'max':{'state':'delayed'},'proxy':{'state':'ok','ms':1550}}
+    monkeypatch.setattr(bot_health, 'snapshot', lambda:status)
+    assert web.app.test_client().get('/admin/api/bot-health').status_code != 200
+    page.goto(origin+'/admin/login')
+    expect(page.locator('[data-bot-health]')).to_have_count(0)
+    sign_in(page,origin,'tenant-a')
+    for path,width in [('/admin/users',1360),('/admin/users',800),('/admin/users',320),('/office/clients',320),('/office/clients',390)]:
+        page.set_viewport_size({'width':width,'height':750})
+        page.goto(origin+path)
+        badges=page.locator('header [data-bot-health]')
+        expect(badges.locator('[data-service=proxy]')).to_contain_text('1550 мс')
+        assert badges.evaluate("""el => Array.from(el.querySelectorAll('span, i, small:not(:empty)')).every(x=>{
+            const r=x.getBoundingClientRect();
+            return r.width>0 && r.height>0 && r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;
+        })"""),(path,width)
+        assert badges.evaluate("""el => {
+            const header=el.closest('header'), r=header.getBoundingClientRect();
+            return r.left>=0 && r.right<=innerWidth+1 && header.scrollWidth<=header.clientWidth+1;
+        }"""),(path,width)

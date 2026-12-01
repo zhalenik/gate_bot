@@ -1,7 +1,5 @@
-import re
-
 from storage.sql_documents import migrate_legacy, DocumentStore
-from test_web_security import csrf, login, web
+from test_web_security import csrf, login, post, web
 
 
 def test_person_directory_token_and_single_branch_are_scoped(web, tmp_path, monkeypatch):
@@ -23,10 +21,13 @@ def test_person_directory_token_and_single_branch_are_scoped(web, tmp_path, monk
     login(branch_admin)
     assert branch_admin.get('/admin/people').status_code == 403
     assert branch_admin.get(card).status_code == 403
+    assert branch_admin.post(card+'/roles',data={'csrf_token':csrf(branch_admin,'/admin/users'),
+                             'branch_id':'12','role':'employee'}).status_code==403
     owner = web.app.test_client()
     owner_csrf = login(owner,'super')
     assert phone in owner.get('/admin/people', query_string={'q':phone}).text
-    assert '3216' in owner.get(card).text
+    rendered=owner.get(card).text
+    assert '3216' in rendered and '/admin/users#client='+web.token_a in rendered
 
     # Log in through the same verified person session used by SMS and bot handoffs.
     from person_web import login_person
@@ -39,9 +40,13 @@ def test_person_directory_token_and_single_branch_are_scoped(web, tmp_path, monk
     form = csrf(visitor, '/person/profile')
     assert visitor.get('/person/branches/123').status_code == 404
     assert visitor.get('/person/branches/12').location.endswith('/opn/'+web.token_a)
-    assert visitor.post('/person/token').status_code == 403
-    response = visitor.post('/person/token',data={'csrf_token':form})
-    token = re.search(r'gbp_[A-Za-z0-9_-]{43}',response.text)[0]
+    assert 'Токен для мобильного' not in visitor.get('/person/profile').text
+    assert visitor.post('/person/token',data={'csrf_token':form}).status_code == 404
+    issue='/admin/api/personal-tokens'
+    assert post(branch_admin,csrf(branch_admin,'/admin/users'),issue,{'phone':phone}).status_code==403
+    result=post(owner,owner_csrf,issue,{'phone':phone})
+    assert result.status_code==201
+    token=result.json['token']
     assert people.authenticate(token)==phone
     token_table = owner.get('/admin/service-api').text
     assert card in token_table and phone in token_table and token not in token_table

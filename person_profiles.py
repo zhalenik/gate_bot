@@ -124,6 +124,8 @@ def sync_admin_people(db, admins):
 
 
 class PersonDirectory:
+    ROLE_NAMES = {'superadmin':'Суперадминистратор','admin':'Администратор','employee':'Сотрудник','client':'Клиент','guest':'Гость'}
+
     def is_registered(self, phone):
         with self.store.connect() as db:
             return bool(db.execute('SELECT 1 FROM phone_people WHERE phone=? AND registered_at IS NOT NULL',
@@ -137,6 +139,7 @@ class PersonDirectory:
         emails = []
         memberships = {}
         cards = []
+        roles = set()
         for row in contact_rows:
             token, branch_id = row['legacy_token'],row['branch_id']
             card,branch = links.get(token),branches.get(branch_id)
@@ -152,12 +155,15 @@ class PersonDirectory:
                 if branch_id not in availability:
                     availability[branch_id]=self.identity.billing.subscription_view(branch_id,db=db)['available']
                 active=availability[branch_id]
+            role = directory_role(card,{})
+            roles.add(role)
             entry = {'branch_id':branch_id,'name':branch['name'],'token':token,
-                     'role':directory_role(card),'active':active,
+                     'role':role,'active':active,
                      'channels':{}}
             if details and not card.get('is_temporary'):
                 prefs = self.identity._prefs_for_client(db,row['person_id'],branch_id,card,client_token=token)
-                entry['channels'] = {k:bool(v and prefs['delivery_enabled']) for k,v in prefs['effective_channels'].items()}
+                entry['channels'] = prefs['effective_channels']
+                entry['delivery_paused'] = not prefs['delivery_enabled']
             if details:
                 cards.append(entry)
             # Prefer a live pass, then a regular card over an ad-hoc guest pass.
@@ -171,6 +177,7 @@ class PersonDirectory:
             branch_id = str(admin.get('branch_id') or '')
             admin_roles.append({'branch_id':branch_id,'name':branches.get(branch_id,{}).get('name','GateBot'),
                                 'role':'superadmin' if admin.get('is_super') else 'admin'})
+            roles.add(admin_roles[-1]['role'])
             if admin.get('name'):
                 names.append(admin['name'])
             if not emails and admin.get('person_id'):
@@ -188,6 +195,8 @@ class PersonDirectory:
                 continue
         contacts = dict(db.execute('SELECT platform,user_id FROM phone_messengers WHERE phone=?',(phone,)))
         memberships = sorted(memberships.values(),key=lambda b:b['name'].casefold())
+        branch_names = sorted({b['name'] for b in memberships} | {a['name'] for a in admin_roles if a['branch_id']},
+                              key=str.casefold)
         channels = {'email':bool(email and email==person['verified_email']), **{k:True for k in contacts}}
         for branch in memberships:
             for key,enabled in branch['channels'].items():
@@ -197,7 +206,8 @@ class PersonDirectory:
                 'created_at':person['created_at'],'registered_at':person['registered_at'],'contacts':contacts,
                 'token_active':bool(person['token_hash']),'token_hint':person['token_hint'] or '',
                 'token_issued_at':person['token_issued_at'],'branches':memberships,'cards':sorted(cards,key=lambda c:c['name'].casefold()),
-                'admin_roles':admin_roles,'channels':channels,
+                'admin_roles':admin_roles,'branch_names':branch_names,
+                'roles':sorted(self.ROLE_NAMES[r] for r in roles),'channels':channels,
                 'personal_fields':{key:bool(person[key]) for key in ('first_name','last_name','email')}}
 
     def _context(self,db):
@@ -213,22 +223,81 @@ class PersonDirectory:
             person = db.execute('SELECT * FROM phone_people WHERE id=?',(key,)).fetchone()
             return self._profile(db,person,*self._context(db)) if person else None
 
-    def directory(self,query='',limit=50,offset=0):
+    def directory(self,query='',limit=50,offset=0,sort='registered_at',direction='desc'):
         with self.store.connect() as db:
             db.create_function('person_fold',1,lambda s:str(s or '').casefold())
             term = str(query or '').strip().casefold()[:200]
             condition = ''
             args = []
+            context=self._context(db)
             if term:
+                administrative_emails=dict(db.execute('SELECT p.id,p.email FROM web_accounts a JOIN persons p ON p.id=a.person_id'))
+                admin_matches=[normalize_phone(a.get('phone')) for a in context[2].values()
+                              if term in (str(a.get('name') or '')+' '+str(administrative_emails.get(a.get('person_id')) or '')).casefold()]
                 condition = '''WHERE instr(person_fold(p.phone || ' ' || coalesce(p.first_name,'') || ' ' ||
                     coalesce(p.last_name,'') || ' ' || coalesce(p.email,'')),?) OR EXISTS
                     (SELECT 1 FROM branch_clients c WHERE c.person_phone=p.phone AND
-                    instr(person_fold(coalesce(c.source_name,'') || ' ' || coalesce(c.source_email,'')),?))'''
-                args.extend([term,term])
-            args.extend([min(201,max(1,int(limit))),max(0,int(offset))])
-            rows = db.execute(f'SELECT p.* FROM phone_people p {condition} ORDER BY registered_at DESC,created_at DESC,phone LIMIT ? OFFSET ?',args)
-            context=self._context(db)
-            return [self._profile(db,r,*context,details=False) for r in rows]
+                    instr(person_fold(coalesce(c.source_name,'') || ' ' || coalesce(c.source_email,'')),?))
+                    OR p.phone IN (SELECT value FROM json_each(?))'''
+                args.extend([term,term,json.dumps(admin_matches)])
+            size, start = min(201,max(1,int(limit))), max(0,int(offset))
+            descending = direction == 'desc'
+            if sort in ('created_at','registered_at','phone'):
+                order = 'DESC' if descending else 'ASC'
+                rows = db.execute(f'SELECT p.* FROM phone_people p {condition} ORDER BY p.{sort} {order}, p.phone LIMIT ? OFFSET ?', [*args,size,start])
+                return [self._profile(db,r,*context,details=False) for r in rows]
+            keys = {'name':lambda p:(p['first_name']+' '+p['last_name']).casefold(), 'email':lambda p:p['email'].casefold(),
+                    'branches':lambda p:tuple(name.casefold() for name in p['branch_names']),
+                    'roles':lambda p:p['roles'], 'bots':lambda p:tuple(sorted(p['contacts']))}
+            rows = db.execute(f'SELECT p.* FROM phone_people p {condition} ORDER BY phone',args)
+            profiles = sorted((self._profile(db,row,*context,details=False) for row in rows),
+                              key=keys.get(sort,keys['name']),reverse=descending)
+            return profiles[start:start+size]
+
+    def assign_branch_role(self, actor, person_id, branch_id, role):
+        from link_manager import LinkManager
+        from timeutil import now
+        branch_id = str(branch_id)
+        if role not in ('client','employee','guest','admin'):
+            raise ValueError('Выберите роль')
+        with self.store.connect() as db:
+            if not self.identity._admin(db,actor).get('is_super'):
+                raise PermissionError('Недостаточно прав')
+            person = self.profile_by_id(person_id)
+            branches = read_document(db,'branches.json')
+            branch = branches.get(branch_id)
+            if not person or branch is None:
+                raise ValueError('Филиал или пользователь не найден')
+            cards = [c for c in person['cards'] if c['branch_id']==branch_id]
+            ordinary = [c for c in cards if c['role']!='guest']
+            if role == 'admin':
+                if any(a['branch_id']==branch_id or a['role']=='superadmin' for a in person['admin_roles']):
+                    raise ValueError('У пользователя уже есть административный доступ')
+                if len(ordinary)>1:
+                    raise ValueError('Выберите нужную карточку для приглашения в разделе «Администраторы».')
+            else:
+                links=read_document(db,'links.json')
+                if role=='guest' and any(links[c['token']].get('admin_blocked') for c in cards):
+                    raise ValueError('Сначала снимите блокировку клиента в этом филиале.')
+                if any(c['role']==role and (role!='guest' or access_is_active(links[c['token']])) for c in cards):
+                    return
+                if role!='guest' and ordinary:
+                    if len(ordinary)!=1:
+                        raise ValueError('В филиале несколько карточек. Выберите нужную в разделе «Клиенты».')
+                    links[ordinary[0]['token']].update(client_role=role,role_override=True)
+                    write_document(db,'links.json',links)
+                    return
+                from timeutil import pass_expiry
+                links[LinkManager.generate_token(links,db)] = {
+                    'branch_id':int(branch_id),'phone':person['phone'],'user_name':' '.join(filter(None,[person['first_name'],person['last_name']])),
+                    'email':person['email'],'created':now().isoformat(),'client_role':role,'role_override':True,
+                    'is_temporary':role=='guest','gate_access':role=='guest','access_source':'guest' if role=='guest' else 'manual',
+                    'access_expires':pass_expiry(branch).isoformat() if role=='guest' else None,'mailing_enabled':False}
+                write_document(db,'links.json',links)
+                return
+        # Invitation delivery must run outside the write transaction.
+        return self.identity.invite(actor,branch_id,phone=person['phone'],email=person['email'],channel='sms',
+                                    client_token=ordinary[0]['token'] if ordinary else None,from_directory=True)
 
     def token_list(self):
         with self.store.connect() as db:

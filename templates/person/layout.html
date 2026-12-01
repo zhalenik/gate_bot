@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from 'person/macros.html' import csrf, bot_button, logout with context %}
-{% block head %}<link rel="stylesheet" href="/static/css/person.css"><link rel="stylesheet" href="/static/css/legal.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/person.css"><link rel="stylesheet" href="/static/css/legal.css"><script defer src="/static/js/person-pair.js"></script>{% endblock %}
 {% block content %}
 <main class="person-main"><section class="person-panel" aria-labelledby="personTitle">
 {% block panel %}{% endblock %}

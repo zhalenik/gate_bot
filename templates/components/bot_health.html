@@ -1,0 +1,6 @@
+<div class="bot-health" aria-label="Состояние связи" data-bot-health>
+  {% for key,label in [('telegram','TG'),('max','MAX'),('proxy','Прокси')] %}
+  <span data-service="{{ key }}" title="Ожидание проверки"><i aria-hidden="true"></i>{{ label }}<small></small></span>
+  {% endfor %}
+</div>
+<script defer src="/static/js/bot-health.js"></script>

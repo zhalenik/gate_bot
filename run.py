@@ -102,6 +102,8 @@ def main():
             import max_bot
             threads.append(threading.Thread(target=bot_worker, args=(max_bot, 'max'), name='gatebot-max', daemon=True))
         dispatcher = products.notifications
+        from bot_health import monitor
+        threads.append(threading.Thread(target=monitor,args=(stop,),name='gatebot-bot-health',daemon=True))
         dispatcher._menu_refreshers = [__import__('telegram_bot').refresh_menus, __import__('max_bot').refresh_menus]
         hardware = sim800c._get_queue()
         dispatcher.hardware = hardware
@@ -122,7 +124,8 @@ def main():
         import runtime_control
         runtime_control.bind_restart(request_restart)
         print(f'GateBot: {config.BASE_URL} | gate mode: {"DRY RUN" if config.GATE_DRY_RUN else "HARDWARE"}')
-        logger.event('RUNTIME_STARTED', details={'dry_run': config.GATE_DRY_RUN, 'version': '0.2.0-beta.3'})
+        version = Path(__file__).with_name('VERSION').read_text(encoding='utf-8').strip()
+        logger.event('RUNTIME_STARTED', details={'dry_run': config.GATE_DRY_RUN, 'version': version})
         while not stop.wait(0.5):
             if not web.is_alive():
                 raise RuntimeError('Web server stopped')

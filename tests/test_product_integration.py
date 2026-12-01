@@ -175,34 +175,63 @@ def test_bot_admin_requires_verified_binding_and_keeps_branch_scope(product):
     assert len(p.links.load_links())==before+1
 
 
-def test_max_menu_is_edited_without_duplicate_messages(tmp_path):
+def test_max_menu_command_replaces_previous_menu_and_gate_edits_in_place(tmp_path):
     from test_max_bot import API,Service,TOKEN,NOW,raw_message,raw_callback
     from max_bot import MaxBot
     from bot_state import BotStateStore
     class EditableAPI(API):
         def __init__(self):
-            super().__init__();self.edited=[]
+            super().__init__();self.edited=[];self.deleted=[]
+        def send_message(self,**body):
+            super().send_message(**body)
+            return {'message':{'body':{'mid':str(len(self.sent))}}}
+        def delete_message(self,mid):
+            self.deleted.append(mid)
         def edit_message(self,mid,**body):
             self.edited.append((mid,body));return {'success':True}
     api=EditableAPI();bot=MaxBot(api,Service(),BotStateStore(tmp_path/'max-menu.sqlite3'),token=TOKEN,clock=lambda:NOW)
     bot.process_update(raw_message(mid='first'))
     bot.process_update(raw_message(mid='second'))
     bot.process_update(raw_callback())
-    assert len(api.sent)==1 and len(api.edited)==2
+    assert len(api.sent)==2 and len(api.edited)==1 and api.deleted==['1']
 
 
-def test_telegram_menu_is_edited_without_duplicate_messages(tmp_path):
+def test_telegram_explicit_menu_replaces_even_when_previous_message_is_hidden(tmp_path):
     import asyncio
     from unittest.mock import AsyncMock
     from test_telegram_bot import Service,incoming
     from telegram_bot import TelegramBot
     from bot_state import BotStateStore
-    api=SimpleNamespace(edit_message_text=AsyncMock())
+    api=SimpleNamespace(edit_message_text=AsyncMock(),delete_messages=AsyncMock())
     bot=TelegramBot(Service(),BotStateStore(tmp_path/'tg-menu.sqlite3'),token='test-menu-token',bot=api)
-    update=incoming();update.effective_message.reply_text.return_value=SimpleNamespace(message_id=101)
+    update=incoming();update.effective_message.reply_text.side_effect=[SimpleNamespace(message_id=101),SimpleNamespace(message_id=103)]
     asyncio.run(bot.on_menu(update,None));asyncio.run(bot.on_menu(update,None))
-    assert update.effective_message.reply_text.await_count==1
-    assert api.edit_message_text.await_count==1
+    assert update.effective_message.reply_text.await_count==2
+    api.edit_message_text.assert_not_awaited()
+    api.delete_messages.assert_awaited_once_with(chat_id=77,message_ids=[101])
+
+
+def test_admin_customer_menu_recovers_after_clear_with_client_mail_disabled(product):
+    from bot_state import BotStateStore
+    from bot_workflows import BotWorkflows
+    p = product
+    identity = p.services.identity
+    identity.bind_ticket('max', '92', identity.issue_bind_ticket('supertest', 'max'))
+    token = p.links.create_link({'branch_id':10, 'phone':'+70000000004', 'gate_access':True, 'mailing_enabled':False})
+    before = p.links.load_links()
+    admin_events = identity.admin_preferences('supertest')['events']
+    flows = BotWorkflows(p.access, BotStateStore(p.root/'role-menu.sqlite3'))
+    for platform,uid,field in [('telegram','90','tg_id'),('max','92','max_id')]:
+        flows._set(platform,uid,{'phase':'support_reply','expires':9999999999})
+        flows.restart_menu(platform,uid)
+        assert flows._get(platform,uid)=={}
+        assert p.links.get_link(token)[field]==uid
+        assert p.links.get_link(token)['mailing_enabled'] is False
+        assert any(section['branch_id']=='10' for section in p.access.menu_for_identity(platform,uid))
+        assert any(a.get('callback')=='x:admin:0' for a in flows.actions(platform,uid))
+    assert set(p.links.load_links())==set(before)
+    assert p.links.get_link(p.token)['tg_id']=='77'
+    assert identity.admin_preferences('supertest')['events']==admin_events
 
 
 def test_legacy_outbox_transfer_is_per_channel_and_never_replays_sent(product):

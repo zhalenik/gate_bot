@@ -23,7 +23,7 @@ def test_palette_retains_pass_statuses_and_normalizes_dynamic_phone_inputs(web, 
     assert page.locator('body').evaluate('node=>getComputedStyle(node).backgroundColor') == 'rgb(239, 240, 232)'
     assert page.locator('.btn-primary').evaluate('node=>getComputedStyle(node).backgroundColor') == 'rgb(211, 72, 43)'
     web.links.toggle_user_access(web.token_a, True)
-    web.links.toggle_user_access(web.token_b, False)
+    web.links.toggle_user_access(web.token_b, False, block=False)
     sign_in(page, origin)
     expect(page.locator('.btn-pass-permanent')).to_be_visible()
     assert page.locator('.btn-pass-permanent').evaluate('node=>getComputedStyle(node).backgroundColor') == 'rgb(234, 245, 238)'

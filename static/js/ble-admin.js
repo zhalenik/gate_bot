@@ -165,7 +165,8 @@
   function render(openGate){
     removeControls();
     toggle.checked=state.enabled;
-    if(state.entitled)renderPlacements(panel,null,openGate);
+    if(!state.entitled || !state.enabled)return;
+    renderPlacements(panel,null,openGate);
     const rows=new Map(Array.from(document.querySelectorAll('#settingsButtons tr'),row=>[row.dataset.stableId,row]));
     for(const gate of state.gates){
       const row=rows.get(gate.stable_id);

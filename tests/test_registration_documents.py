@@ -13,6 +13,20 @@ from test_ui_browser import browser_ui
 from test_web_security import web, login
 
 
+def test_updated_defaults_preserve_uploaded_editions_and_old_proofs(identities, monkeypatch):
+    with identities.product.connect() as db:
+        old = publish(db,'client-privacy','client-privacy.txt',b'Previous bundled edition','GateBot')
+        digest = db.execute('SELECT digest FROM registration_documents WHERE id=?',(old,)).fetchone()[0]
+        monkeypatch.setitem(legal.PREVIOUS_DEFAULTS,'client-privacy',{digest})
+        custom = publish(db,'admin-privacy','custom.txt',b'Owner edition','owner')
+        legal.setup(db)
+        current = legal.current(db,('client-privacy','admin-privacy'))
+        assert current[0]['version']!=old and current[1]['version']==custom
+        assert db.execute('SELECT content FROM registration_documents WHERE id=?',(old,)).fetchone()[0]==b'Previous bundled edition'
+        legal.setup(db)
+        assert current==legal.current(db,('client-privacy','admin-privacy'))
+
+
 def test_current_editions_are_bound_to_the_verified_challenge(identities):
     state = identities
     identity = state.service

@@ -1,5 +1,6 @@
 <header class="office-header">
   <a class="office-brand" href="/office/"><img src="{{ branding.logo_url }}" alt="GateBot"><span>{{ admin_branch_name }}</span></a>
+  {% include 'components/bot_health.html' %}
 </header>
 <aside class="office-install-hint" data-install-hint hidden aria-label="Установка мобильного кабинета">
   <div><strong>Добавить кабинет на главный экран</strong><p>Открывайте кабинет по значку на телефоне.</p></div>

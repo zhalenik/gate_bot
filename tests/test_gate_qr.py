@@ -166,8 +166,11 @@ def test_legacy_reorder_matches_route_and_rejects_arbitrary_stable_id(qr):
     source = qr.base.branches.load_branches()['11']['buttons']
     legacy = [{k: v for k, v in b.items() if k != 'stable_id'} for b in reversed(source)]
     qr.base.branches.update_settings('11', {'buttons': legacy})
-    assert [(b.phone, b.stable_id) for b in qr.base.branches.get_branch('11').buttons] == [(b.phone, b.stable_id) for b in reversed(before)]
-    legacy[0]['stable_id'] = 'invented-gate-identity'
+    reordered = qr.base.branches.get_branch('11').buttons
+    expected = [b for kind in ('gate', 'admin') for b in reversed(before) if b.type == kind]
+    assert [(b.phone, b.stable_id) for b in reordered] == [(b.phone, b.stable_id) for b in expected]
+    assert qr.svc.admin_view('north', '11', qr.gate.stable_id)['url'].endswith('/' + qr.raw)
+    next(b for b in legacy if b['type'] == 'gate')['stable_id'] = 'invented-gate-identity'
     with pytest.raises(ValueError): qr.base.branches.update_settings('11', {'buttons': legacy})
 
 

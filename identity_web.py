@@ -73,7 +73,9 @@ def create_blueprint(provider):
 
     @bp.post('/invite/<token>/accept')
     def invitation_accept(token):
-        data=body();result=svc().accept_invitation(token,data.get('challenge_id'),data.get('code'),data.get('name'),data.get('username'),data.get('password'),data.get('existing_password'),documents=data.get('documents'))
+        data=body()
+        if data.get("password") != data.get("confirmation"):raise ValueError("Пароли не совпадают")
+        result=svc().accept_invitation(token,data.get('challenge_id'),data.get('code'),data.get('name'),data.get('username'),data.get('password'),data.get('existing_password'),documents=data.get('documents'))
         return jsonify(status='success',**result)
 
     @bp.get('/register-branch')
@@ -106,6 +108,7 @@ def create_blueprint(provider):
     @bp.post('/register-branch/complete')
     def registration_complete():
         data=body()
+        if data.get("password") != data.get("confirmation"):raise ValueError("Пароли не совпадают")
         result=svc().complete_registration(data.get('registration_token'),data.get('challenge_id'),data.get('code'),data.get('username'),data.get('password'),billing=services().get('billing'),details=data,documents=data.get('documents'))
         return jsonify(result)
 

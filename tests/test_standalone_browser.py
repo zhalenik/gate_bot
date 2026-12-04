@@ -19,7 +19,7 @@ def test_standalone_registration_needs_no_company_id_and_completes(web,browser_u
     page.locator('#agree-admin-privacy').check();page.locator('#agree-terms').check()
     page.locator('[name=yclients_enabled]').select_option('false')
     expect(page.locator('[name=branch_id]')).to_be_hidden()
-    for field,value in [('branch_name','Standalone example'),('name','Local owner'),('phone','+15550400606'),('username','local-owner@example.invalid'),('password','offline-browser-password')]:
+    for field,value in [('branch_name','Standalone example'),('name','Local owner'),('phone','+15550400606'),('username','local-owner@example.invalid'),('password','Offline-browser-password-1'),('confirmation','Offline-browser-password-1')]:
         page.locator('[name='+field+']').fill(value)
     with page.expect_response('**/register-branch/code') as sent_code:page.locator('#otpResend').click()
     assert sent_code.value.status==200
@@ -46,7 +46,7 @@ def test_standalone_clients_hide_only_crm_and_keep_manual_actions(web,browser_ui
     with web.branches.store.transaction() as branches:branches['12']['hardware_routes_verified']=False
     with web.links.store.transaction() as links:links[web.token_a]['tg_id']=101
     sign_in(page,origin,'tenant-a')
-    expect(page.locator('th[onclick*="has_yclients"]')).to_be_hidden()
+    expect(page.locator('th[data-client-sort="has_yclients"]')).to_be_hidden()
     expect(page.locator('#usersTableBody tr')).to_have_count(1)
     expect(page.locator('#usersTableBody [title="Копировать ссылку"]')).to_be_visible()
     status=page.locator('#usersTableBody .client-notifications-status')

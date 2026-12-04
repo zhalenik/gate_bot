@@ -182,9 +182,11 @@ async def _check_telegram():
         # Do not log its exception strings or HTTP request URLs.
         for name in ('httpx', 'httpcore', 'telegram'):
             logging.getLogger(name).setLevel(logging.CRITICAL + 1)
-        proxy_options = {'proxy': config.TELEGRAM_PROXY_URL} if config.TELEGRAM_PROXY_URL else {}
+        from telegram_proxies import effective_proxy
+        proxy = effective_proxy(config)
+        proxy_options = {'proxy': proxy} if proxy else {}
         request = HTTPXRequest(connect_timeout=5, read_timeout=10, write_timeout=10, **proxy_options)
-        bot = Bot(config.BOT_TOKEN, request=request)
+        bot = Bot(config.BOT_TOKEN, request=request, base_url=getattr(config,'TELEGRAM_API_BASE_URL','https://api.telegram.org')+'/bot')
         stage = 'get_me'
         async with bot:
             identity = _username_report(config.BOT_USERNAME, bot.username)

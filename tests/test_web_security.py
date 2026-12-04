@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-TEST_PASSWORD = "test-only-password-1234"
+TEST_PASSWORD = "Test-only-password-1234"
 
 
 @lru_cache(maxsize=1)
@@ -321,7 +321,7 @@ def test_password_change_revokes_other_sessions_and_rejects_weak_password(web):
     login(second)
     result = post(first, first_csrf, "/admin/api/change-password", {"old_password": TEST_PASSWORD, "new_password": "short"})
     assert result.status_code == 400
-    result = post(first, first_csrf, "/admin/api/change-password", {"old_password": TEST_PASSWORD, "new_password": "new-test-password-1234"})
+    result = post(first, first_csrf, "/admin/api/change-password", {"old_password": TEST_PASSWORD, "new_password": "New-test-password-1234", "confirmation": "New-test-password-1234"})
     assert result.status_code == 200
     assert first.get("/admin/api/users").status_code == 200
     assert second.get("/admin/api/users").status_code == 401
@@ -392,7 +392,7 @@ def test_admin_cannot_assign_messenger_identity(web):
 
 def branch_settings(web, branch_id=12):
     data = web.module._public_branch_settings(web.branches.get_branch(branch_id))
-    for key in ('id_origin', 'hardware_routes_verified'):
+    for key in ('id_origin', 'hardware_routes_verified', 'modem_phones'):
         data.pop(key, None)
     # These regressions cover the legacy writable contract. Stable-ID round
     # trips and reordered/deleted QR gates have their own route tests.

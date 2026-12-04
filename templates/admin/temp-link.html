@@ -43,11 +43,11 @@
     </div>
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ g.script_nonce }}">
         window.DEFAULT_BRANCH_ID = {{ admin_branch_id | tojson }};
         window.IS_SUPER = {{ 'true' if is_super else 'false' }};
     </script>
-<script>
+<script nonce="{{ g.script_nonce }}">
         window.BASE_URL = {{ (BASE_URL or "") | tojson }};
     </script>
 <script src="/static/js/admin.js"></script>

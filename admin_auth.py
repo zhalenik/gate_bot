@@ -14,7 +14,7 @@ from storage.sql_documents import DocumentStore as JsonStore, is_sql_active
 class AdminAuth:
     """Passwords stay in private state; cookies never define an administrator's role."""
 
-    MIN_PASSWORD_LENGTH = 12
+    MIN_PASSWORD_LENGTH = 8
     MAX_PASSWORD_LENGTH = 1024
 
     def __init__(self, admins_file: str, branch_exists: Optional[Callable] = None):
@@ -33,6 +33,9 @@ class AdminAuth:
     def validate_new_password(cls, password: Any) -> None:
         if not isinstance(password, str) or not cls.MIN_PASSWORD_LENGTH <= len(password) <= cls.MAX_PASSWORD_LENGTH:
             raise ValueError(f"Пароль должен содержать от {cls.MIN_PASSWORD_LENGTH} до {cls.MAX_PASSWORD_LENGTH} символов")
+        if not (any(c.islower() for c in password) and any(c.isupper() for c in password)
+                and re.search(r'\d', password) and any(not c.isalnum() and not c.isspace() for c in password)):
+            raise ValueError("Добавьте строчную и заглавную буквы, цифру и специальный символ")
 
     @classmethod
     def hash_password(cls, password: str) -> str:
@@ -125,6 +128,8 @@ class AdminAuth:
         session["admin_logged_in"] = True
         session["admin_username"] = username
         session["admin_auth_version"] = self._session_fingerprint(admin)
+        if admin.get('offer_setup_tour') and not admin.get('is_super'):
+            session['branch_setup_guide'] = str(admin['person_id']) + ':' + str(admin['branch_id'])
 
     def login_admin(self, username: Any, password: Any) -> bool:
         if not isinstance(username, str) or not username or len(username) > 254:

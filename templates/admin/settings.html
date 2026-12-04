@@ -13,7 +13,7 @@
                 <button type="button" id="newBranchBtn" class="btn-primary">Добавить филиал</button>
             </div>
             {% endif %}
-            {% set tabs = [('general', 'Общие данные'), ('gates', 'Ворота и QR'), ('access', 'Доступ по пропускам'), ('notifications', 'Уведомления и запросы')] %}
+            {% set tabs = [('general', 'Общие данные'), ('gates', 'Ворота и QR'), ('phones', 'Номера телефонов'), ('access', 'Доступ по пропускам'), ('notifications', 'Уведомления и запросы')] %}
             <nav class="branch-tabs" role="tablist" aria-label="Настройки филиала">
                 {% for key,label in tabs %}<button id="branch-tab-{{ key }}" type="button" role="tab" data-branch-tab="{{ key }}" aria-controls="branch-panel-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}">{{ label }}</button>{% endfor %}
                 <button type="button" id="branch-tab-appearance" role="tab" data-branch-tab="appearance" aria-controls="branch-panel-appearance" aria-selected="false" tabindex="-1" hidden>Персонализация</button>
@@ -103,12 +103,25 @@
                 <button type="button" id="addSettingsButton" class="btn-action">Добавить кнопку</button>
                 {% if is_super %}
                 <fieldset class="form-group" id="branchModems"><legend>Модемы филиала</legend>
-                    {% for modem in available_modems %}<label class="checkbox-label"><input type="checkbox" value="{{ modem.id }}" checked> {{ modem.name }}</label>{% else %}<p>Добавьте модем в системных настройках.</p>{% endfor %}
+                    {% for modem in available_modems %}
+                    <div class="branch-modem-row"><strong>{{ modem.name }}{% if modem.phone %} · {{ modem.phone }}{% endif %}</strong>
+                      {% for kind,label in [('call','Звонки на ворота'),('sms','SMS')] %}
+                      <label class="checkbox-label"><input type="checkbox" value="{{ modem.id }}" data-kind="{{ kind }}" data-default="{{ '1' if modem.assign_by_default else '0' }}"
+                        {% if not modem[kind ~ '_enabled'] %}disabled{% endif %}> {{ label }}</label>
+                      {% endfor %}
+                    </div>
+                    {% else %}<p>Добавьте модем в системных настройках.</p>{% endfor %}
                 </fieldset>
                 {% endif %}
                 </section>
+                <section role="tabpanel" id="branch-panel-phones" aria-labelledby="branch-tab-phones" data-branch-panel="phones" class="panel branch-settings-fields" hidden>
+                    <h2>Номера телефонов филиала</h2>
+                    <p>Передайте номера с пометкой «Звонки на ворота» управляющей компании, чтобы она добавила их в доверенные номера контроллера ворот.</p>
+                    <ul id="branchPhoneList" class="branch-phone-list"></ul>
+                </section>
                 <button type="submit" id="saveSettingsButton" class="btn-primary" disabled>Сохранить настройки</button>
             </form>
+            {% if not is_super %}<button type="button" class="btn-action" id="startBranchTour">Гид по настройке филиала</button>{% endif %}
             {% include 'components/appearance_editor.html' %}
             <div data-branch-panel="access" id="branchScheduleHost" hidden></div>
             {% if is_super %}
@@ -135,7 +148,7 @@
     </div>
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ g.script_nonce }}">
         window.DEFAULT_BRANCH_ID = {{ admin_branch_id | tojson }};
         window.IS_SUPER = {{ 'true' if is_super else 'false' }};
         window.BASE_URL = {{ (BASE_URL or "") | tojson }};

@@ -174,7 +174,7 @@ class PwaService:
         if origin.scheme != 'https' or not origin.hostname:
             return {'status':'failed', 'code':'push_requires_https', 'confirmed':False}
         subject = origin.scheme + '://' + origin.netloc
-        payload = {'title':'GateBot', 'body':client_push_text(context.get('event')),
+        payload = {'title':'GateBot', 'body':context.get('notification_text') or client_push_text(context.get('event')),
                    'url':'/pwa/'+quote(token,safe='')+'/gate', 'tag':'gatebot-pass'}
         if context.get('event')=='desk_reply':
             payload['tag']='gatebot-message'

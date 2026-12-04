@@ -84,10 +84,50 @@ def test_only_assigned_modems_handle_branch_calls_and_sms(tmp_path):
     assert queue.shutdown()
 
 
+def test_new_branch_routes_are_frozen_and_global_permissions_take_precedence(web):
+    from modem_settings import branch_modems
+    from storage.sql_documents import migrate_legacy
+    migrate_legacy(web.branches.store.path.parent, activate=True)
+    store = web.branches.store.product()
+    existing = inventory(store)['modems'][0]
+    existing['port'] = '/dev/gatebot-legacy'
+    primary = row('voice', sms_enabled=False, phone='+15550104444')
+    secondary = row('text', assign_by_default=False)
+    save_modems(store, 0, [existing, primary, secondary])
+    web.branches.add_branch({'branch_id': 44, 'name': 'Test', 'buttons':[]})
+    assert branch_modems(44) == {'legacy':['call','sms'], primary['id']:['call']}
+    web.branches.update_settings(44, {'modem_routes':{primary['id']:['call'], secondary['id']:['sms']}})
+    assert branch_modems(44) == {primary['id']:['call'], secondary['id']:['sms']}
+    with pytest.raises(ValueError):
+        web.branches.update_settings(44, {'modem_routes':{primary['id']:['sms']}})
+    primary['call_enabled'] = False
+    save_modems(store, 1, [existing, primary, secondary])
+    assert branch_modems(44)[primary['id']] == []
+    assert branch_modems(44)[secondary['id']] == ['sms']
+
+
+@pytest.mark.parametrize('outgoing,expected',[(False,'ATH'), (True,'AT+CHLD=0')])
+def test_ring_is_rejected_once_and_preserves_caller_id(tmp_path, outgoing, expected):
+    from test_sim800c import fake_modem
+    modem, serial = fake_modem()
+    modem.inbox = TelephonyStore(tmp_path/'inbox.json')
+    modem._open_locked()
+    modem._outgoing = outgoing
+    serial.incoming.extend(b'RING\r\n+CLIP: "1234567",145\r\n')
+    modem.poll_events(.1)
+    assert serial.commands == [expected]
+    calls = modem.inbox.list_records()['records']
+    assert len(calls) == 1 and calls[0]['phone'] == '+1234567' and calls[0]['status'] == 'ended'
+    modem.close()
+
+
 def test_only_owner_assigns_modems_and_assigned_device_cannot_be_removed(web):
     from storage.sql_documents import migrate_legacy
     migrate_legacy(web.branches.store.path.parent, activate=True)
     db = web.branches.store.product()
+    # Replace the seeded modem after releasing its default branch assignments.
+    for key in web.branches.load_branches():
+        web.branches.update_settings(key, {'modem_routes':{}})
     shared, assigned = row('shared'), row('private')
     save_modems(db, 0, [shared, assigned])
     browser = web.app.test_client()
@@ -173,6 +213,7 @@ def test_multipart_retries_only_confirmed_first_part_rejection(tmp_path, billing
 def test_managed_gate_fails_over_with_one_durable_charge(tmp_path, product, monkeypatch):
     first, second = Driver(ModemError('port_unavailable')), Driver()
     queue = fleet(tmp_path, [(row('primary',call_priority=8),first), (row('secondary'),second)])
+    queue.branch_modems = lambda _: {key:['call'] for key in queue.devices}
     queue.command_guard = lambda command:product.access.authorize_command(command,start=True)
     queue.command_observer = product.access.command_finished
     monkeypatch.setattr(sim800c,'_get_queue',lambda:queue)

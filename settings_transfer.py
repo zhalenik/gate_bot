@@ -11,6 +11,17 @@ from smtp_settings import SmtpSettings, validate as validate_smtp
 from storage import config
 from system_settings_catalog import BY_KEY, default_values, validate_effective
 
+FORMAT = 'gatebot-settings-v2'
+LEGACY_FORMAT = 'gatebot-settings-v1'
+
+
+def _secret_keys(backup_format):
+    keys = {key for key, field in BY_KEY.items() if field['secret']}
+    # A proxy URL can contain both username and password in its authority.
+    if backup_format == FORMAT:
+        keys.add('TELEGRAM_PROXY_URL')
+    return keys
+
 
 def _box(password, salt):
     if not isinstance(password, str) or not 8 <= len(password) <= 256:
@@ -28,16 +39,16 @@ def export_settings(settings, username, password):
         values = validate_effective(effective)
         smtp = SmtpSettings(settings.identity).effective()
         fleet = inventory(settings.identity.product)
-    secrets = {key: values.pop(key) for key, field in BY_KEY.items() if field['secret']}
+    secrets = {key: values.pop(key) for key in _secret_keys(FORMAT)}
     secrets['smtp_password'] = smtp.pop('password')
-    return {'format': 'gatebot-settings-v1', 'values': values, 'smtp': smtp,
+    return {'format': FORMAT, 'values': values, 'smtp': smtp,
             'modems': fleet['modems'] if fleet['revision'] else None,
             'salt': salt.hex(), 'credentials': cipher.encrypt(json.dumps(secrets).encode()).decode()}
 
 
 def import_settings(settings, username, password, document, revision):
     settings._super(username)
-    if not isinstance(document, dict) or document.get('format') != 'gatebot-settings-v1':
+    if not isinstance(document, dict) or document.get('format') not in (FORMAT, LEGACY_FORMAT):
         raise ValueError('Выберите файл настроек GateBot')
     try:
         salt = bytes.fromhex(document['salt'])
@@ -46,10 +57,15 @@ def import_settings(settings, username, password, document, revision):
         secrets = json.loads(_box(password, salt).decrypt(document['credentials'].encode()))
     except (InvalidToken, TypeError, AttributeError, KeyError, ValueError):
         raise ValueError('Неверный пароль или повреждённый файл настроек') from None
-    required_secrets = {key for key, field in BY_KEY.items() if field['secret']}
+    required_secrets = _secret_keys(document['format'])
     if not isinstance(secrets, dict) or set(secrets) != required_secrets | {'smtp_password'}:
         raise ValueError('Некорректные поля секретов')
     public = document.get('values')
+    if isinstance(public, dict):
+        defaults = default_values()
+        additions = ('TELEGRAM_PROXY_ENABLED','TELEGRAM_PROXY_INTERVAL','TELEGRAM_PROXY_PERIODIC',
+                     'TELEGRAM_PROXY_PRUNE','TELEGRAM_PROXY_FAILOVER','TELEGRAM_API_BASE_URL')
+        public = {**{key: defaults[key] for key in additions}, **public}
     if not isinstance(public, dict) or set(public) != set(BY_KEY) - required_secrets:
         raise ValueError('Проверьте состав системных параметров')
     smtp = document.get('smtp')
@@ -65,7 +81,8 @@ def import_settings(settings, username, password, document, revision):
         current = inventory(store)
         if document['modems'] is None:
             check_inventory_assignments(db, {'legacy'})
-            db.execute('DELETE FROM sim800_inventory WHERE id=1')
+            if current['revision']:
+                db.execute('DELETE FROM sim800_inventory WHERE id=1')
         else:
             save_modems(store, current['revision'], document['modems'])
         SmtpSettings(settings.identity).save(username, {**smtp, 'clear_password': not smtp['password']})

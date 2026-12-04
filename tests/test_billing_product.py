@@ -266,6 +266,27 @@ def test_analytics_previous_equal_period_comparison(billing):
     assert result['comparison']['changes']['requests']==1
 
 
+def test_chart_drilldown_and_command_list_use_same_real_scoped_records(billing):
+    gift(billing,20)
+    admit(billing,'old','p0',at=START,branch_client_id='c0')
+    current=START+timedelta(days=1,minutes=5)
+    admit(billing,'first','p1',at=current,branch_client_id='c1')
+    admit(billing,'second','p2',at=current,branch_client_id='c2')
+    admit(billing,'mock','p3',at=current,gate='mock-gate',simulated=True)
+    filters={'from':(START+timedelta(days=1)).isoformat(),'to':(START+timedelta(days=2)).isoformat(),
+             'trend':'hour','compare_previous':True}
+    analytics=AnalyticsService(billing.store)
+    result=analytics.query(filters,allowed_branches=['12'])
+    first=result['trend'][0]
+    assert (first['requests'],first['previous'])==(2,1)
+    for key,count in [('period',2),('previous_period',1)]:
+        start,end=first[key]
+        assert analytics.query({'from':start,'to':end},allowed_branches=['12'])['summary']['requests']==count
+    details=analytics.records({**filters,'commands_only':True},allowed_branches=['12'])
+    assert details['total']==1 and details['records'][0]['branch_client_id']=='c1'
+    assert analytics.records({**filters,'commands_only':True,'clients':['c2']},allowed_branches=['12'])['total']==1
+
+
 def test_timezone_change_freezes_current_period_and_preserves_original_day(billing):
     gift(billing,10)
     first=admit(billing);billing.finalize(first['command_id'],'command_sent',at=START)

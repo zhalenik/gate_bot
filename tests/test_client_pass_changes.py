@@ -143,7 +143,7 @@ def test_browser_changed_column_age_and_email_for_new_and_guest_pass(web,browser
     expect(page.locator('#usersTableBody tr').first).to_contain_text('Client B')
     expect(page.locator('#usersTableBody tr').first.locator('td[data-label="Изменён"]')).to_have_text('1ч')
     assert page.evaluate('''()=>[0,59,61,3599,3600,86399,86400].map(seconds=>passChangedAge(new Date(1700000000000-seconds*1000).toISOString(),1700000000000))''')==['1м','1м','1м','59м','1ч','23ч','1д']
-    page.locator('th[onclick="sortUsersBy(\'pass_changed_at\')"]').click()
+    page.locator('th[data-client-sort="pass_changed_at"]').click()
     expect(page.locator('#usersTableBody tr').first).to_contain_text('Client A')
     migrate_legacy(tmp_path,activate=True)
     monkeypatch.setattr(web.auth,'store',DocumentStore(tmp_path/'admins.json'))

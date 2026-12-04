@@ -16,6 +16,7 @@
     <p class="modem-health" role="status"></p>
     <div class="system-settings-grid">
       <label class="form-group">Название<input name="name" maxlength="64" required></label>
+      <label class="form-group">Номер SIM-карты<input name="phone" type="tel" autocomplete="off" maxlength="32" placeholder="+7…"></label>
       <label class="form-group">Порт сервиса<input name="port" placeholder="COM4 или /dev/ttyUSB0" required maxlength="256"></label>
       <label class="form-group">Устройство на хосте Docker<input name="host_device" placeholder="/dev/serial/by-id/…" maxlength="256"><small>Если путь совпадает с портом сервиса, оставьте пустым.</small></label>
       <label class="form-group">Скорость, бод<input name="baudrate" type="number" min="1" max="921600" required></label>
@@ -26,6 +27,7 @@
     <div class="action-buttons">
       <label class="checkbox-label"><input type="checkbox" name="call_enabled"> Исходящие звонки</label>
       <label class="checkbox-label"><input type="checkbox" name="sms_enabled"> Отправка SMS</label>
+      <label class="checkbox-label"><input type="checkbox" name="assign_by_default"> Назначать по умолчанию в новые филиалы</label>
     </div>
     <div class="action-buttons">
       <button type="button" class="btn-action modem-probe">Проверить соединение</button>

@@ -1,8 +1,10 @@
 <div data-registration-documents>
-{% for doc in registration_documents(legal_audience) %}
-  <div class="legal-choice"><input type="checkbox" required id="agree-{{ doc.kind }}" data-document-kind="{{ doc.kind }}" value="{{ doc.version }}">
-    <div><label for="agree-{{ doc.kind }}">{{ 'Принимаю правила использования GateBot' if doc.kind=='terms' else 'Даю согласие на обработку персональных данных' }}</label>
-    <a href="{{ doc.url }}" data-legal-document="{{ doc.media }}" data-title="{{ doc.title }}">Прочитать {{ 'правила' if doc.kind=='terms' else 'согласие' }}</a></div>
+{% for doc in (documents if documents is defined else registration_documents(legal_audience)) %}
+  <div class="legal-choice"><input type="checkbox" required id="agree-{{ doc.kind }}" name="{{ doc.kind }}" data-document-kind="{{ doc.kind }}" value="{{ doc.version }}">
+    <div><label for="agree-{{ doc.kind }}">{{ 'Я принимаю условия Пользовательского соглашения' if doc.kind=='terms' else 'Я даю согласие на обработку персональных данных' }}</label>
+    <a href="{{ doc.url }}" data-legal-document="{{ doc.media }}" data-title="{{ doc.title }}">{{ 'Пользовательское соглашение' if doc.kind=='terms' else 'Прочитать согласие' }}</a>
+    {% if doc.policy %}<span>в соответствии с <a href="{{ doc.policy.url }}" data-legal-document="{{ doc.policy.media }}" data-title="{{ doc.policy.title }}">Политикой обработки персональных данных</a></span>{% endif %}</div>
   </div>
 {% endfor %}
+{% if documents is not defined %}<output class="form-hint" data-browser-check aria-live="polite"></output>{% endif %}
 </div>

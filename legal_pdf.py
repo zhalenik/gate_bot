@@ -17,7 +17,7 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate
 
 
 DIRECTORY = Path(__file__).parent / 'resources' / 'legal'
-DOCUMENTS = ('admin-privacy', 'client-privacy', 'person-privacy', 'terms', 'offer')
+DOCUMENTS = ('admin-privacy', 'client-privacy', 'person-privacy', 'terms', 'policy', 'offer')
 INK = HexColor('#0C0F14')
 MUTED = HexColor('#515362')
 for weight in ('Regular', 'Bold'):

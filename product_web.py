@@ -4,6 +4,7 @@ import csv
 import io
 import os
 from functools import wraps
+from urllib.parse import quote as url_quote
 from flask import Blueprint, Response, abort, jsonify, redirect, render_template, request, session
 
 from analytics_service import AnalyticsService
@@ -85,15 +86,42 @@ def create_blueprint(admin_auth=None, branch_manager=None, link_manager=None, re
     @auth_required
     def statistics():return render('admin/statistics.html')
 
+    def statistics_catalog(*,profiles=False):
+        branches=visible_branches();ids={str(b.branch_id) for b in branches}
+        is_super=admin().get('is_super') is True
+        profiles_by_card={}
+        if profiles and ids:
+            with service('analytics').store.connect() as db:
+                # The billing-only store can also be used independently of the identity directory.
+                if db.execute("SELECT 1 FROM sqlite_master WHERE name='phone_people'").fetchone():
+                    clause='' if is_super else ' WHERE c.branch_id=?'
+                    rows=db.execute('SELECT c.legacy_token,p.id,p.first_name,p.last_name FROM branch_clients c '
+                                    'JOIN phone_people p ON p.phone=c.person_phone'+clause,[] if is_super else sorted(ids))
+                    profiles_by_card={row['legacy_token']:row for row in rows}
+        clients={}
+        for token,card in service('links').load_links().items():
+            branch_id=str(card.get('branch_id'))
+            if branch_id not in ids:continue
+            key=str(card.get('branch_client_id') or token)
+            profile=profiles_by_card.get(token)
+            name=' '.join(s for s in (profile['first_name'],profile['last_name']) if s) if profile else ''
+            item={'id':key,'branch_id':branch_id,'person_id':str(card.get('person_id') or key),
+                  'name':name or card.get('user_name') or 'Без имени'}
+            if profiles:
+                item['profile']=('/admin/people/'+url_quote(profile['id'],safe='') if profile and is_super
+                                 else '/admin/users#client='+url_quote(token,safe=''))
+            clients[(branch_id,key)]=item
+        return {'branches':{str(b.branch_id):b.name for b in branches},'clients':clients,
+                'gates':{(str(b.branch_id),str(getattr(g,'stable_id',None) or g.id)):g.label
+                         for b in branches for g in b.buttons if g.type=='gate'}}
+
     @bp.route('/admin/api/product/options')
     @auth_required
     def options():
-        branches=visible_branches();ids={str(b.branch_id) for b in branches}
-        clients=[{'id':str(v.get('branch_client_id') or k),'person_id':str(v.get('person_id') or k),
-            'name':v.get('user_name') or 'Без имени','branch_id':str(v.get('branch_id'))}
-            for k,v in service('links').load_links().items() if str(v.get('branch_id')) in ids]
-        return jsonify(branches=[{'id':str(b.branch_id),'name':b.name} for b in branches],clients=clients,
-            gates=[{'id':str(getattr(g,'stable_id',g.id)),'name':g.label,'branch_id':str(b.branch_id)} for b in branches for g in b.buttons if g.type=='gate'],
+        catalog=statistics_catalog()
+        return jsonify(branches=[{'id':key,'name':name} for key,name in catalog['branches'].items()],
+            clients=list(catalog['clients'].values()),
+            gates=[{'id':key,'branch_id':b,'name':name} for (b,key),name in catalog['gates'].items()],
             is_super=admin().get('is_super') is True)
 
     @bp.route('/admin/api/subscriptions')
@@ -168,7 +196,8 @@ def create_blueprint(admin_auth=None, branch_manager=None, link_manager=None, re
     @bp.route('/admin/api/statistics/records',methods=['POST'])
     @auth_required
     def records():
-        data=body();return jsonify(service('analytics').records(data,allowed_branches=allowed(),page=data.get('page',1)))
+        data=body();return jsonify(service('analytics').records(data,allowed_branches=allowed(),page=data.get('page',1),
+                                                                 catalog=statistics_catalog(profiles=True)))
 
     @bp.route('/admin/api/statistics/export',methods=['POST'])
     @auth_required

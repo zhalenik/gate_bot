@@ -10,6 +10,41 @@ from test_web_security import web
 
 
 @pytest.mark.skipif(os.getenv('GATEBOT_BROWSER_TESTS')!='1',reason='Opt-in browser acceptance')
+def test_branch_button_order_and_setup_guide(web, browser_ui):
+    page, origin, expect, _ = browser_ui
+    sign_in(page, origin, 'tenant-a')
+    page.goto(origin+'/admin/settings#tour')
+    tour = page.get_by_role('dialog', name='Разрешите звонки от GateBot')
+    expect(tour).to_be_visible()
+    tour.get_by_role('button', name='Далее').click()
+    page.get_by_role('button', name='Закрыть', exact=True).click()
+    page.locator('#addSettingsButton').click()
+    rows = page.locator('#settingsButtons tr')
+    new = rows.nth(1)
+    expect(new.locator('[data-field=label]')).to_have_value('Ворота')
+    new.locator('[data-field=type]').select_option('admin')
+    expect(rows.last.locator('[data-field=label]')).to_have_value('Администратор')
+    rows.last.locator('[data-field=type]').select_option('gate')
+    new.locator('[data-field=label]').fill('Второй въезд')
+    new.locator('[data-field=phone]').fill('+15550104040')
+    grip = new.locator('.row-grip')
+    grip.scroll_into_view_if_needed()
+    start = grip.bounding_box()
+    end = rows.first.bounding_box()
+    page.mouse.move(start['x'] + start['width']/2, start['y'] + start['height']/2)
+    page.mouse.down()
+    page.mouse.move(end['x'] + min(40,end['width']/2), end['y'] + end['height']/4, steps=8)
+    page.mouse.up()
+    expect(rows.first.locator('[data-field=label]')).to_have_value('Второй въезд')
+    rows.last.locator('.row-grip').press('ArrowUp')
+    expect(rows.last.locator('[data-field=type]')).to_have_value('admin')
+    page.locator('#saveSettingsButton').click()
+    expect(page.get_by_text('Настройки филиала сохранены', exact=True)).to_be_visible()
+    page.reload()
+    expect(rows.first.locator('[data-field=label]')).to_have_value('Второй въезд')
+
+
+@pytest.mark.skipif(os.getenv('GATEBOT_BROWSER_TESTS')!='1',reason='Opt-in browser acceptance')
 def test_saved_modems_and_filtered_calls(system_web, browser_ui):
     page,origin,expect,errors = browser_ui
     first = TelephonyStore()

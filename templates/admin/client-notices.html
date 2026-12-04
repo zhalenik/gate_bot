@@ -38,6 +38,19 @@
       </form>
     </details>
   </section>{% endif %}
+  {% if branch_id %}<section class="panel"><h2>Шаблоны уведомлений</h2>{% for event, event_label in event_labels.items() %}<details><summary><strong>{{ event_label }}</strong></summary>
+    <form method="post" class="admin-form" data-pass-templates>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="templates"><input type="hidden" name="branch_id" value="{{ branch_id }}">
+      <input type="hidden" name="template_event" value="{{ event }}">
+      <p>Введите / для вставки тега. Пустое поле использует стандартный текст.</p>
+      {% for key, label in template_channels.items() %}<label class="form-group">{{ label }}
+        <textarea name="tpl_{{ key }}" rows="2" maxlength="1024" placeholder="{{ '{message}' if event in ('desk_reply','ble_result') else ('Ваш пропуск активен' if key=='push' else 'Ваш пропуск GateBot: {link}') }}">{{ notice_templates.get(event,{}).get(key,'') }}</textarea>
+      </label>{% endfor %}
+      <div data-tag-menu hidden aria-label="Вставить тег">{% for key,label in template_tags.items() %}<button class="btn-action" type="button" data-tag="{{ key }}">{{ label }}</button>{% endfor %}</div>
+      <details><summary>Подсказки по тегам</summary><dl>{% for key,label in template_tags.items() %}<dt><code>{{ '{'+key+'}' }}</code></dt><dd>{{ label }}</dd>{% endfor %}</dl></details>
+      <button class="btn-primary">Сохранить шаблоны</button>
+    </form>
+  </details>{% endfor %}</section>{% endif %}
   <section class="panel"><h2>История отправки</h2>
   {% set channels={'sms':'СМС','push':'Push','email':'Email','chatpush':'Сервис рассылки','yclients':'YCLIENTS','telegram':'Telegram Bot','max':'MAX Bot'} %}
   {% set states={'pending':'Ожидает отправки','queued':'В очереди','sending':'Отправляется','submitting_sms':'Отправляется','expired':'Истёк срок отправки','cancelled':'Отменено','accepted':'Принято сервисом','sent':'Отправлено','success':'Отправлено','network_accepted':'Принято оператором','skipped':'Пропущено','failed':'Ошибка','error':'Ошибка','unknown':'Результат неизвестен'} %}
@@ -46,3 +59,4 @@
   {% if has_next %}<a class="btn-action" href="{{ url_for('client_notices_page',branch_id=branch_id,page=page+1) }}">Старее</a>{% endif %}
   </section>
 </section></main>{% endblock %}
+{% block scripts %}<script src="/static/js/pass-templates.js"></script>{% endblock %}

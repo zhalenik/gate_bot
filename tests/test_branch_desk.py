@@ -114,12 +114,13 @@ def test_browser_client_branch_and_guest_boundaries(web):
 def test_new_pass_token_skips_existing_and_retired_guest_urls(product, monkeypatch):
     import hashlib
     from link_manager import LinkManager
-    values = iter('A'*10 + 'B'*10 + 'C'*10)
+    existing, retired, fresh = (letter * 22 for letter in 'ABC')
+    values = iter(existing + retired + fresh)
     monkeypatch.setattr('link_manager.secrets.choice', lambda alphabet: next(values))
     with product.services.store.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS removed_guest_links(digest TEXT PRIMARY KEY)')
-        db.execute('INSERT INTO removed_guest_links VALUES(?)', (hashlib.sha256(b'BBBBBBBBBB').hexdigest(),))
-        assert LinkManager.generate_token({'A'*10}, db) == 'C'*10
+        db.execute('INSERT INTO removed_guest_links VALUES(?)', (hashlib.sha256(retired.encode()).hexdigest(),))
+        assert LinkManager.generate_token({existing}, db) == fresh
 
 
 def test_standard_guest_pass_without_phone_is_scoped_repeatable_and_deleted(product):

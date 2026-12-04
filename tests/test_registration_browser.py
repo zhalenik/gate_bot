@@ -64,14 +64,14 @@ def test_branch_registration_reload_clears_all_fields_and_context(web,browser_ui
     sent=[];identity.sender=lambda *args:sent.append(args) or {'status':'success','delivery':'queued'}
     page.goto(origin+'/register-branch')
     for choice in page.locator('[data-document-kind]').all(): choice.check()
-    for field,value in [('branch_id','76543'),('branch_name','Test branch'),('name','Test owner'),('phone','+15550400404'),('username','new-owner@example.invalid'),('password','test-not-persisted-password')]:
+    for field,value in [('branch_id','76543'),('branch_name','Test branch'),('name','Test owner'),('phone','+15550400404'),('username','new-owner@example.invalid'),('password','Test-not-persisted-password-1'),('confirmation','Test-not-persisted-password-1')]:
         page.locator('[name='+field+']').fill(value)
     with page.expect_response('**/register-branch/code') as response:page.locator('#otpResend').click()
     assert response.value.status==200
     expect(page.locator('[name=phone]')).to_be_editable()
     expect(page.locator('[name=name]')).to_be_editable()
     expect(page.locator('[name=branch_name]')).to_be_editable()
-    assert 'test-not-persisted-password' not in page.evaluate('JSON.stringify(sessionStorage)')
+    assert 'Test-not-persisted-password-1' not in page.evaluate('JSON.stringify(sessionStorage)')
     page.reload()
     for field in ['branch_id','branch_name','name','phone','username','password','code']:
         expect(page.locator('[name='+field+']')).to_have_value('')
@@ -96,7 +96,7 @@ def test_late_otp_status_cannot_restore_previous_registration_state(web,browser_
     page.route('**/register-branch/code-status',lambda route:held.append(route))
     page.goto(origin+'/register-branch')
     for choice in page.locator('[data-document-kind]').all(): choice.check()
-    for field,value in [('branch_id','76543'),('branch_name','Test branch'),('name','Test owner'),('phone','+15550400404'),('username','new-owner@example.invalid'),('password','test-not-persisted-password')]:
+    for field,value in [('branch_id','76543'),('branch_name','Test branch'),('name','Test owner'),('phone','+15550400404'),('username','new-owner@example.invalid'),('password','Test-not-persisted-password-1'),('confirmation','Test-not-persisted-password-1')]:
         page.locator('[name='+field+']').fill(value)
     with page.expect_response('**/register-branch/code') as first:
         page.locator('#otpResend').click()

@@ -28,7 +28,7 @@
   <section id="marketplaceAccount" class="panel" hidden>
     <h2 id="marketplaceAccountTitle"></h2>
     <p id="marketplaceAccountText" class="page-description"></p>
-    <form id="marketplacePasswordForm" class="admin-form" hidden>
+    <form id="marketplacePasswordForm" class="admin-form" method="post" hidden>
       <div class="form-group"><label for="marketplaceBranchName">Название филиала</label><input id="marketplaceBranchName" name="salon_name" autocomplete="organization" maxlength="200" required></div>
       <div class="form-group"><label for="marketplaceName">Ваше имя</label><input id="marketplaceName" name="name" autocomplete="name" maxlength="200" required></div>
       <div class="form-group"><label for="marketplaceEmail">Email для входа</label><input id="marketplaceEmail" name="email" type="email" autocomplete="email" maxlength="254" required></div>
@@ -39,8 +39,8 @@
       <div class="form-group"><label for="marketplaceCode" id="marketplaceCodeLabel">Код из SMS</label><input id="marketplaceCode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
         {% include "components/registration_code_note.html" %}
         <button id="marketplaceVerifyOriginal" class="btn-action" type="button" hidden>Подтвердить и отправить код на новый номер</button></div>
-      <div class="form-group"><label for="marketplacePassword">Пароль для входа в GateBot</label><input id="marketplacePassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="1024" required><small>Не менее 12 символов.</small></div>
-      <div class="form-group"><label for="marketplacePasswordConfirm">Повторите пароль</label><input id="marketplacePasswordConfirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="1024" required></div>
+      <div class="form-group"><label for="marketplacePassword">Пароль для входа в GateBot</label><input id="marketplacePassword" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></div>
+      <div class="form-group"><label for="marketplacePasswordConfirm">Повторите пароль</label><input id="marketplacePasswordConfirm" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></div>
       <button id="marketplacePasswordSave" class="btn-primary" type="submit" disabled>Зарегистрироваться</button>
     </form>
     <p id="marketplaceAccountAction" hidden><a id="marketplaceAccountLink" class="btn-primary" rel="noopener noreferrer" href="{{ marketplace_login }}">Войти в GateBot</a></p>

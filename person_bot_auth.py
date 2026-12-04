@@ -138,12 +138,26 @@ class PersonBotAuth:
             nonce = secrets.token_urlsafe(16)
             db.execute('INSERT OR REPLACE INTO person_bot_consent VALUES(?,?,?,?,?,?)',
                        (platform, user_id, phone, digest(nonce), json.dumps(versions), self.identity.clock() + TTL))
-        return {'text': 'Чтобы создать личный кабинет GateBot, ознакомьтесь с согласием на обработку персональных данных.',
-                'actions': [{'label': doc['title'], 'url': config.BASE_URL.rstrip('/') + doc['url']} for doc in documents]
-                           + [{'label': 'Даю согласие', 'callback': 'person:agree:' + nonce}]}
+        consent, terms = documents
+        return {'text': 'Регистрация · 1 из 2. Прочитайте согласие и политику обработки персональных данных.',
+                'actions': [{'label': doc['title'], 'url': config.BASE_URL.rstrip('/') + doc['url']}
+                            for doc in (consent, consent['policy'], terms)]
+                           + [{'label': 'Даю согласие на обработку данных', 'callback': 'person:agree:' + nonce}]}
 
     def agree(self, platform, user_id, nonce):
-        return self.confirm_contact(platform, user_id, digest(nonce))
+        with self.store.connect() as db:
+            row = db.execute('SELECT versions FROM person_bot_consent WHERE platform=? AND user_id=? AND nonce=? AND expires>?',
+                             (platform, user_id, digest(nonce), self.identity.clock())).fetchone()
+            if not row:
+                raise ValueError('Запрос устарел. Поделитесь своим номером ещё раз.')
+            legal.choices(db, 'person_registration', json.loads(row['versions']))
+            new_nonce = secrets.token_urlsafe(16)
+            db.execute('UPDATE person_bot_consent SET nonce=? WHERE platform=? AND user_id=?',
+                       (digest('terms:'+new_nonce), platform, user_id))
+            terms = legal.current(db, ('terms',))[0]
+            return {'text': 'Регистрация · 2 из 2. Примите условия Пользовательского соглашения.',
+                    'actions': [{'label': terms['title'], 'url': config.BASE_URL.rstrip('/') + terms['url']},
+                                {'label': 'Принимаю условия', 'callback':'person:terms:'+new_nonce}]}
 
     def pending_contact(self, platform, user_id):
         with self.store.connect() as db:
@@ -237,6 +251,8 @@ class PersonBotAuth:
                         'actions': [{'label': 'Открыть кабинет', 'url': self.handoff(platform, user_id)}]}
             if value.startswith('person:agree:'):
                 return self.agree(platform, user_id, value.removeprefix('person:agree:'))
+            if value.startswith('person:terms:'):
+                return self.confirm_contact(platform, user_id, digest(value.removeprefix('person:')))
             if value == 'person:register':
                 phone = self.identity.people.bot_phone(platform, user_id)
                 if phone:

@@ -104,6 +104,7 @@ class BranchManager:
             buttons.append(SimpleNamespace(id=self._button_id(button), stable_id=stable, type=button['type'],
                 index=indices.get((str(data['branch_id']), stable)) if button['type']=='gate' else None,
                 label=str(button.get('label', '')), phone=button['phone']))
+        buttons.sort(key=lambda button: button.type == 'admin')
         return SimpleNamespace(branch_id=int(data['branch_id']), name=str(data.get('name', '')), logo=str(data.get('logo', '')), timezone=data.get('timezone', 'Europe/Moscow'), enabled=data.get('enabled', True) is True, yclients_enabled=data.get('yclients_enabled',True), sms_notifications_enabled=data.get('sms_notifications_enabled',False), id_origin=data.get('id_origin','yclients'), buttons=buttons,
                                pass_duration_hours=data.get('pass_duration_hours',8), auto_approve_pass_requests=data.get('auto_approve_pass_requests',False),
                                yclients_marketplace_state=data.get('yclients_marketplace_state'),
@@ -144,6 +145,10 @@ class BranchManager:
             if key in branches:
                 return False
             branches[key] = deepcopy(branch_data)
+            if not {'modem_ids', 'modem_routes'} & branch_data.keys():
+                from modem_settings import default_routes
+                with self.store.product().connect() as db:
+                    branches[key]['modem_routes'] = default_routes(db)
         return True
 
     def update_branch(self, branch_id, branch_data):
@@ -163,7 +168,7 @@ class BranchManager:
     def update_settings(self, branch_id, settings, create=False):
         allowed = {'name', 'timezone', 'enabled', 'buttons', 'logo', 'yclients_enabled', 'sms_notifications_enabled'}
         allowed.update({'pass_duration_hours', 'auto_approve_pass_requests', 'client_notifications_enabled'})
-        if set(settings) - (allowed | {'modem_ids'}):
+        if set(settings) - (allowed | {'modem_ids', 'modem_routes'}):
             raise ValueError('Unsupported branch settings')
         key = str(branch_id)
         if not key.isdigit() or int(key) <= 0:
@@ -183,6 +188,15 @@ class BranchManager:
             if 'modem_ids' in settings:
                 from modem_settings import check_assignment, read_modems
                 check_assignment(settings['modem_ids'], {row['id'] for row in read_modems(self.store.product())})
+                value.pop('modem_routes', None)
+            elif 'modem_routes' in settings:
+                from modem_settings import check_routes, read_modems
+                check_routes(settings['modem_routes'], read_modems(self.store.product()))
+                value.pop('modem_ids', None)
+            elif create:
+                from modem_settings import default_routes
+                with self.store.product().connect() as db:
+                    value['modem_routes'] = default_routes(db)
             value.update(deepcopy(settings))
             if create and value.get('yclients_enabled') is False:
                 value['id_origin']='internal'

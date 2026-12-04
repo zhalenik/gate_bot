@@ -3,13 +3,17 @@
  const boot=JSON.parse(document.getElementById('identityBootstrap').textContent),data=boot.data,root=document.getElementById('identityContent');
  const notice=document.getElementById('identityNotice'),description=document.getElementById('identityDescription');
  const labels={email:'Email',telegram:'Telegram',max:'MAX',chatpush:'Сервис рассылки',sms:'SMS'};
- const events={gate_requested:'Запрос открытия ворот',gate_denied:'Отказ в доступе',gate_error:'Ошибка открытия',admin_contact_requested:'Запрос контакта администратора',invitation_accepted:'Приглашение принято',access_changed:'Изменение пропуска',crm_error:'Ошибка CRM',crm_recovered:'CRM восстановлена',modem_error:'Ошибка модема',modem_recovered:'Модем восстановлен',delivery_failed:'Ошибка доставки',subscription_expiring:'Подписка заканчивается',subscription_expired:'Подписка закончилась',quota_warning:'Квота заканчивается',quota_exhausted:'Квота исчерпана',branch_registered:'Регистрация нового филиала',marketplace_disconnected:'Отключение в маркетплейсе YCLIENTS',sms_received:'Входящие SMS',call_received:'Входящие звонки'};
- Object.assign(events,{client_message:'Сообщение клиента',pass_requested:'Запрос пропуска',pass_request_auto_granted:'Пропуск под запрос выдан автоматически'});
+ const events={transport_lost:'Соединение потеряно',transport_recovered:'Соединение восстановлено',gate_requested:'Запрос открытия ворот',gate_denied:'Отказ в доступе',gate_error:'Ошибка открытия',admin_contact_requested:'Запрос контакта администратора',invitation_accepted:'Приглашение принято',access_changed:'Изменение пропуска',crm_error:'Ошибка CRM',crm_recovered:'CRM восстановлена',modem_error:'Ошибка модема',modem_recovered:'Модем восстановлен',delivery_failed:'Ошибка доставки',subscription_expiring:'Подписка заканчивается',subscription_expired:'Подписка закончилась',quota_warning:'Квота заканчивается',quota_exhausted:'Квота исчерпана',branch_registered:'Регистрация нового филиала',marketplace_disconnected:'Отключение в маркетплейсе YCLIENTS',sms_received:'Входящие SMS',call_received:'Входящие звонки'};
+ Object.assign(events,{person_registered:'Регистрация пользователя в личном кабинете',client_message:'Сообщение клиента',pass_requested:'Запрос пропуска',pass_request_auto_granted:'Пропуск под запрос выдан автоматически'});
+ async function registrationPost(path, payload, action) {
+  const proof=await window.registrationProof(action);
+  return api(path,{method:'POST',headers:{'X-Registration-Proof':proof},body:JSON.stringify(payload)});
+ }
  function tell(text,error=false){notice.hidden=false;notice.textContent=text;notice.className='panel '+(error?'alert-error':'alert-success');}
  function field(form,label,name,type='text',required=true,value='') {const wrap=element('div','form-group'),caption=element('label','',label),input=element('input');input.name=name;input.type=type;input.required=required;input.value=value;if(type==='password')input.autocomplete='new-password';caption.append(input);wrap.append(caption);form.append(wrap);return input;}
  function select(form,label,name,items){const wrap=element('div','form-group'),caption=element('label','',label),node=element('select');node.name=name;for(const [key,text] of items){const option=element('option','',text);option.value=key;node.append(option);}caption.append(node);wrap.append(caption);form.append(wrap);return node;}
  function check(form,label,name,value){const wrap=element('label','checkbox-label'),node=element('input');node.type='checkbox';node.name=name;node.checked=Boolean(value);wrap.append(node,document.createTextNode(' '+label));form.append(wrap);return node;}
- function form(){const value=element('form','admin-form');root.append(value);return value;}
+ function form(){const value=element('form','admin-form');value.method='post';root.append(value);return value;}
  function submit(form,label,handler){const control=element('button','btn-primary',label);control.type='submit';form.append(control);form.addEventListener('submit',async event=>{event.preventDefault();control.disabled=true;try{await handler(Object.fromEntries(new FormData(form)));}catch(error){tell(error.message,true);}finally{control.disabled=false;}});return control;}
  function action(parent,label,handler){const control=button(label,async()=>{control.disabled=true;try{await handler();}catch(error){tell(error.message,true);}finally{control.disabled=false;}},'btn-action');parent.append(control);return control;}
  function branch(form){if(!boot.is_super){const input=element('input');input.type='hidden';input.name='branch_id';input.value=boot.branches[0]?.id||'';form.append(input);return input;}return select(form,'Филиал','branch_id',boot.branches.map(b=>[b.id,b.name]));}
@@ -133,8 +137,10 @@
   }
   field(f,'Ваше имя','name','text',true,initial.name||'');if(!data.phone_fixed)field(f,'Телефон','phone','tel',true,initial.phone||'');
   const email=field(f,'Email — ваш логин','username','email',true,initial.email||'');email.maxLength=254;email.autocomplete='email';
-  const password=field(f,'Пароль GateBot (от 12 символов)','password','password');password.minLength=12;password.autocomplete='new-password';
-  if(!registration)field(f,'Текущий пароль, если аккаунт уже существует','existing_password','password',false);
+  const password=field(f,'Пароль GateBot','password','password');
+  const confirmation=field(f,'Повторите пароль','confirmation','password');
+  window.gatebotPasswordFields(password,confirmation);
+  if(!registration)field(f,'Текущий пароль, если аккаунт уже существует','existing_password','password',false).autocomplete='current-password';
   f.append(document.getElementById('registrationChecks').content.cloneNode(true));
   let registrationToken='',challenge='',sending=false,deadline=0,waiting=false,statusBusy=false,ready=false,finished=false,flowVersion=0;
   const code=field(f,'Код из SMS','code','text',false);code.inputMode='numeric';code.maxLength=6;code.autocomplete='one-time-code';code.pattern='[0-9]{6}';
@@ -162,8 +168,8 @@
    for(const name of verifiedFields){const input=f.elements[name];if(input&&!input.disabled&&!input.reportValidity())return;}
    const documents=window.registrationChoices();if(!documents)return;
    const version=++flowVersion;sending=true;paint();
-   try{const values=Object.fromEntries(new FormData(f));if(registration&&!registrationToken){values.yclients_enabled=registrationMode.value==='true';if(!values.yclients_enabled)delete values.branch_id;const details=Object.fromEntries(['branch_id','branch_name','name','phone','yclients_enabled'].filter(key=>key in values).map(key=>[key,values[key]]));const result=await post('/register-branch',{...details,documents});if(version!==flowVersion||finished)return;registrationToken=result.registration_token;}
-    const token=registrationToken;cooldown(60);const result=await post(registration?'/register-branch/code':'/invite/'+data.token+'/code',registration?{registration_token:token,documents}:{phone:values.phone,documents});if(version!==flowVersion||token!==registrationToken||finished)return;received(result);code.focus();
+   try{const values=Object.fromEntries(new FormData(f));if(registration&&!registrationToken){values.yclients_enabled=registrationMode.value==='true';if(!values.yclients_enabled)delete values.branch_id;const details=Object.fromEntries(['branch_id','branch_name','name','phone','yclients_enabled'].filter(key=>key in values).map(key=>[key,values[key]]));const result=await registrationPost('/register-branch',{...details,documents},'branch');if(version!==flowVersion||finished)return;registrationToken=result.registration_token;}
+    const token=registrationToken;cooldown(60);const result=await registrationPost(registration?'/register-branch/code':'/invite/'+data.token+'/code',registration?{registration_token:token,documents}:{phone:values.phone,documents},registration?'branch_sms':'invite_sms');if(version!==flowVersion||token!==registrationToken||finished)return;received(result);code.focus();
    }catch(error){if(version!==flowVersion||finished)return;if(error.retry_after)cooldown(error.retry_after);else if(error.status===400)cooldown(0);else waiting=true;tell(error.message,true);}finally{if(version===flowVersion){sending=false;paint();if(waiting&&!finished)refreshCode();}}
   });
   const timer=setInterval(paint,250),poll=setInterval(()=>{if(waiting&&!document.hidden)refreshCode();},2000);paint();

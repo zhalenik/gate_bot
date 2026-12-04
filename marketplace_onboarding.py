@@ -134,10 +134,12 @@ def provision_marketplace(identity, db, branch_id, profile, company, *, billing=
                           'enabled': True, 'yclients_enabled': True, 'id_origin': 'yclients',
                           'onboarding_status': 'active', 'hardware_routes_verified': False, 'buttons': [],
                           'yclients_connection_mode': 'marketplace'}
+    from modem_settings import default_routes
+    branches[branch_id]['modem_routes'] = default_routes(db)
     admins[email] = {'name': name, 'phone': phone, 'person_id': person_id,
                      'password_hash': AdminAuth.hash_password(password),
                      'branch_id': int(branch_id), 'is_super': False, 'disabled': False,
-                     'session_version': 1}
+                     'session_version': 1, 'offer_setup_tour': True}
     if signed_profile is not None:
         admins[email]['marketplace_installer'] = installer_key(signed_profile)
     write_document(db, 'branches.json', branches)

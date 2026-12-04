@@ -1,26 +1,31 @@
 {% extends 'base.html' %}
 {% set admin_page = true %}
 {% block title %}Статистика — GateBot{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/statistics.css">{% endblock %}
 {% block content %}
 <main class="admin-container" id="statisticsPage"><section class="admin-content">
   <div class="page-heading"><div><div class="page-eyebrow">GateBot · Аналитика</div><h1>Статистика проезда</h1><p class="page-description">Запросы клиентов и команды модему. Положение шлагбаума не измеряется.</p></div></div>
   <div id="productNotice" role="status"></div>
-  <form id="statisticsFilters" class="panel admin-form"><div class="filter-section">
-    <label>С <input name="from" type="datetime-local" required></label><label>По <input name="to" type="datetime-local" required></label>
+  <form id="statisticsFilters" class="panel admin-form">
+  <div class="stats-presets" aria-label="Быстрый выбор периода">{% for key,title in [('yesterday','Вчера'),('today','Сегодня'),('week','Неделя'),('month','Месяц'),('thisMonth','Текущий месяц'),('lastMonth','Прошлый месяц'),('year','Год'),('thisYear','Текущий год')] %}<button type="button" class="stats-chip" data-period="{{ key }}">{{ title }}</button>{% endfor %}</div>
+  <div class="filter-section stats-date-fields">
+    <label>С <input name="from" type="datetime-local" step="1" required></label><label>По <input name="to" type="datetime-local" step="1" required></label>
     <label>Часовой пояс группировки<select name="timezone"><option>Europe/Moscow</option><option>UTC</option><option>Europe/Kaliningrad</option><option>Asia/Yekaterinburg</option><option>Asia/Novosibirsk</option><option>Asia/Vladivostok</option></select></label>
   </div><div class="filter-section">
-    <label>Филиалы<select name="branches" id="statisticsBranches" multiple aria-label="Филиалы"></select></label>
+    {% if is_super %}<label>Филиалы<select name="branches" id="statisticsBranches" multiple aria-label="Филиалы"></select></label>{% endif %}
     <label>Клиенты<select name="clients" id="statisticsClients" multiple aria-label="Клиенты"></select></label>
     <label>Ворота<select name="gates" id="statisticsGates" multiple aria-label="Ворота"></select></label>
     <label>Роли<select name="roles" multiple><option value="client">Клиент</option><option value="employee">Сотрудник</option><option value="admin">Администратор</option><option value="guest">Гость</option></select></label>
     <label>Каналы<select name="sources" multiple><option value="web">Веб</option><option value="telegram">Telegram</option><option value="max">MAX</option><option value="ble">BLE</option></select></label>
     <label>Результат<select name="statuses" multiple><option value="command_sent">Команда выполнена</option><option value="queued">В очереди</option><option value="started">Исполняется</option><option value="denied">Отказ</option><option value="failed">Ошибка</option><option value="unknown">Неизвестно</option><option value="cancelled">Отмена</option><option value="expired">Истёк TTL</option></select></label>
-    <label>Группировать<select name="group_by" multiple required><option value="hour">По часу</option><option value="day" selected>По дню</option><option value="week">По неделе</option><option value="month">По месяцу</option><option value="branch">По филиалу</option><option value="client">По клиенту</option><option value="gate">По воротам</option><option value="role">По роли</option><option value="source">По каналу</option><option value="status">По результату</option></select></label>
+    <label>Группировать<select name="group_by" multiple required><option value="hour">По часу</option><option value="day" selected>По дню</option><option value="week">По неделе</option><option value="month">По месяцу</option><option value="year">По году</option>{% if is_super %}<option value="branch">По филиалу</option>{% endif %}<option value="client">По клиенту</option><option value="gate">По воротам</option><option value="role">По роли</option><option value="source">По каналу</option><option value="status">По результату</option></select></label>
   </div><p class="page-description">Без выбора — все доступные значения. До трёх группировок. Начало и конец вводятся по времени вашего устройства.</p>
-  <div class="filter-section"><label><input name="include_simulated" type="checkbox"> Включить имитации</label><label><input name="compare_previous" type="checkbox"> Сравнить с предыдущим периодом</label><button type="submit" class="btn-primary">Построить отчёт</button><button id="statisticsExport" type="button" class="btn-action">Скачать CSV</button><button id="statisticsSave" type="button" class="btn-action">Запомнить фильтры</button></div></form>
+  <div class="filter-section"><label><input name="compare_previous" type="checkbox"> Сравнить с предыдущим периодом</label><button type="submit" class="btn-primary">Построить отчёт</button><button id="statisticsExport" type="button" class="btn-action">Скачать CSV</button><button id="statisticsSave" type="button" class="btn-action">Запомнить фильтры</button></div></form>
   <div id="statisticsSummary" class="stat-grid"></div>
-  <section class="panel"><h2>Динамика запросов</h2><div id="statisticsChart" aria-label="График количества запросов" role="img"></div></section>
+  <section class="panel"><div class="stats-heading"><h2>Динамика запросов</h2><div class="stats-presets" aria-label="Шаг графика">{% for key,title in [('hour','Час'),('day','День'),('week','Неделя'),('month','Месяц'),('year','Год')] %}<button type="button" class="stats-chip" data-unit="{{ key }}">{{ title }}</button>{% endfor %}</div></div><div id="statisticsChart" aria-label="График количества запросов"></div><div id="chartPages" class="stats-pager"></div></section>
   <section class="panel"><div style="overflow:auto"><table class="users-table"><thead id="statisticsHead"></thead><tbody id="statisticsBody"></tbody></table></div><p id="statisticsNotes" class="page-description"></p></section>
+  <section class="panel"><h2>Команды открытия ворот</h2><div class="stats-table-wrap"><table class="users-table"><thead><tr id="commandsHead"></tr></thead><tbody id="commandsBody"></tbody></table></div><div id="commandPages" class="stats-pager" aria-live="polite"></div></section>
+<template id="statsProfileIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></template>
 </section></main>
 {% endblock %}
 {% block scripts %}<script src="/static/js/product.js"></script>{% endblock %}

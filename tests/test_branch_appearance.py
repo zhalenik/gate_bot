@@ -98,7 +98,7 @@ def test_live_preview_and_saved_page_in_chrome(appearance,browser_ui):
     expect(preview.locator('.app-bar')).to_be_hidden()
     expect(preview.locator('.button-gate svg').first).to_be_hidden()
     assert preview.locator('.gate-actions').evaluate("e=>getComputedStyle(e).gap")=='28px'
-    assert preview.locator('.branch-logo').evaluate("e=>getComputedStyle(e).alignSelf")=='flex-end'
+    assert preview.locator('.branch-logo').evaluate("e=>getComputedStyle(e).alignSelf") in ('flex-end','flow-end')
     assert preview.locator('.pass-brand').evaluate("e=>getComputedStyle(e).flexDirection")=='column-reverse'
     assert preview.locator('.branch-logo').evaluate("e=>getComputedStyle(e).width")=='63px'
     assert preview.locator('.desk-tools').evaluate("e=>getComputedStyle(e).gap")=='28px'

@@ -90,7 +90,9 @@ class AccessService:
                 active = active and self.billing.subscription_view(branch_id)['available']
             if branch_id in grouped and grouped[branch_id]['active']:
                 continue
-            buttons = [{'id': button.id, 'type': button.type, 'label': button.label, **({'phone': button.phone} if button.type == 'admin' else {})} for button in branch.buttons if active or button.type == 'admin']
+            buttons = [{'id': button.id, 'type': button.type, 'label': button.label,
+                        **({'phone': button.phone} if button.type == 'admin' else {'index': getattr(button, 'index', None)})}
+                       for button in branch.buttons if active or button.type == 'admin']
             remaining = self.cooldown_remaining(data)
             grouped[branch_id] = {'branch_id': branch_id, 'branch_name': branch.name, 'active': active,
                                   'retry_after': remaining, 'access_expires': None if data.get('admin_role_active') else data.get('access_expires'), 'buttons': buttons,

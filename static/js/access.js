@@ -43,7 +43,11 @@
         if(state.expires_at){const server=state.server_time?new Date(state.server_time).getTime():Date.now();expires=Date.now()+new Date(state.expires_at).getTime()-server;}else expires=0;
         if(Number(state.retry_after)>0)deadline=Math.max(deadline,performance.now()+Number(state.retry_after)*1000);
         if(Array.isArray(state.buttons))applyButtons(state.buttons);
-        for(const [key,id] of [['preferences_url','preferencesLink'],['telegram_url','telegramLink'],['max_url','maxLink']]){const allowed=Boolean(state[key])&&(key!=='preferences_url'||!(state.is_temporary??config.is_temporary));$(id).hidden=!allowed;if(allowed)$(id).href=key==='preferences_url'&&window.GateBotPWA?.installed&&window.GateBotPWA.preferencesUrl?window.GateBotPWA.preferencesUrl:state[key];}
+        if ('preferences_url' in state) {
+            const link = $('preferencesLink');
+            link.hidden = !state.preferences_url || (state.is_temporary ?? config.is_temporary);
+            if (!link.hidden) link.href = window.GateBotPWA?.installed && window.GateBotPWA.preferencesUrl || state.preferences_url;
+        }
         render();
     }
     async function refresh(){

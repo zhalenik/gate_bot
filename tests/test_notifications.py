@@ -136,6 +136,7 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
     import scheduler
     import notifications
     import sim800c
+    import telegram_channel
 
     order = []
     service = SimpleNamespace(stop_accepting=lambda: order.append("stop_accepting"),
@@ -143,7 +144,7 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
     scheduler_stub = SimpleNamespace(start=lambda: None, stop=lambda: order.append("scheduler"))
     notifications_stub = SimpleNamespace(start=lambda: None, stop=lambda: order.append("notifications"),
                                          access_transition=lambda payload: None, event=lambda *a: None, request_stop=lambda: None)
-    products = SimpleNamespace(notifications=notifications_stub, bootstrap_console_identity=lambda auth: None,
+    products = SimpleNamespace(identity=object(), notifications=notifications_stub, bootstrap_console_identity=lambda auth: None,
                                attach=lambda service: None, index_clients=lambda: None,
                                yclients_client_jobs=SimpleNamespace(
                                    start=lambda: order.append("client_ids_start"),
@@ -156,6 +157,11 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
     monkeypatch.setattr(sim800c, "monitor_status", lambda stop: None)
     monkeypatch.setattr(scheduler, "Scheduler", lambda *args, **kwargs: scheduler_stub)
     monkeypatch.setattr(notifications, "NotificationDispatcher", lambda *args, **kwargs: notifications_stub)
+    channel_stops = []
+    def channel_reader(identity):
+        assert identity is products.identity
+        return SimpleNamespace(monitor=lambda stop: channel_stops.append(stop.wait(5)))
+    monkeypatch.setattr(telegram_channel, "ChannelReader", channel_reader)
     server = SimpleNamespace(run=lambda: None, close=lambda: order.append("listener"))
     monkeypatch.setitem(sys.modules, "waitress", SimpleNamespace(create_server=lambda *args, **kwargs: server))
     monkeypatch.setattr(run.signal, "signal", lambda *args: None)
@@ -182,3 +188,4 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
             run.main()
     assert order == ["client_ids_start", "stop_accepting"] + (["stop_accepting"] if restart_requested else []) + [
         "listener", "sim800", "scheduler", "client_ids", "notifications"] + (["restart"] if restart_requested else [])
+    assert channel_stops == [True]

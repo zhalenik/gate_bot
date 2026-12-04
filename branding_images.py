@@ -3,6 +3,8 @@ import io
 import math
 import re
 import xml.etree.ElementTree as ET
+from defusedxml.ElementTree import fromstring
+from defusedxml.common import DefusedXmlException
 
 from PIL import Image
 
@@ -37,8 +39,8 @@ def sanitize_svg(data):
         source = data.decode('utf-8-sig')
         if '\x00' in source or re.search(r'<!\s*(?:DOCTYPE|ENTITY)|<\?(?!xml\s)', source, re.I):
             raise _svg_error()
-        root = ET.fromstring(source)
-    except (UnicodeError, ET.ParseError):
+        root = fromstring(source, forbid_dtd=True)
+    except (UnicodeError, ET.ParseError, DefusedXmlException):
         raise _svg_error() from None
     if root.tag not in {'svg', '{'+SVG_NS+'}svg'}:
         raise _svg_error()

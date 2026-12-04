@@ -26,6 +26,7 @@ class Modem:
 
 def queue_for(product,monkeypatch):
     modem=Modem();queue=sim800c.CallQueue(modem,enabled=True,dry_run=False,ttl=30)
+    queue.branch_modems = lambda _: {'legacy':['call']}
     queue.journal=Mock();queue.command_guard=lambda command:product.access.authorize_command(command,start=True)
     queue.command_observer=product.access.command_finished
     monkeypatch.setattr(sim800c,'_get_queue',lambda:queue);product.access.opener=None
@@ -74,6 +75,7 @@ def assert_started(product):
 
 def test_terminal_accounting_failure_stops_queue_with_diagnostic(monkeypatch):
     modem=Modem();queue=sim800c.CallQueue(modem,enabled=True,dry_run=False,ttl=30)
+    queue.branch_modems = lambda _: {'legacy':['call']}
     queue.journal=Mock();queue.command_guard=lambda _:True
     def observer(command,status,code):
         if status=='command_sent':raise OSError('private diagnostic that must not leak')

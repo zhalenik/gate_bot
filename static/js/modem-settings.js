@@ -91,7 +91,7 @@
   add.onclick = () => {
     const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
     render({id,name:'SIM800C ' + (cards.children.length+1),port:'',host_device:'',baudrate:9600,command_timeout:5,
-      call_priority:1,sms_priority:1,call_enabled:true,sms_enabled:true}).querySelector('input').focus();
+      call_priority:1,sms_priority:1,call_enabled:true,sms_enabled:true,phone:'',assign_by_default:false}).querySelector('input').focus();
   };
   form.saveChanges = async () => {
     if (saving) {await saving; return true;}

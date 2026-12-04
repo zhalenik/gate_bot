@@ -124,6 +124,8 @@ def create_blueprint(provider):
         payload = request.get_json(silent=True)
         if not isinstance(payload, dict):
             abort(400)
+        if payload.get('confirmation') != payload.get('password'):
+            raise ValueError('Пароли файла не совпадают')
         response = jsonify(export_settings(settings, username, payload.get('password')))
         response.headers['Content-Disposition'] = 'attachment; filename="gatebot-settings.json"'
         response.headers['Cache-Control'] = 'no-store'
@@ -151,6 +153,28 @@ def create_blueprint(provider):
                            online=queue.monitor_started and queue.enabled and not queue._closed)
         response.headers['Cache-Control'] = 'no-store'
         return response
+
+    @bp.route('/admin/api/system-settings/proxies',methods=['GET','POST'])
+    def proxies():
+        from telegram_proxies import Profiles, parse_lines
+        settings, _ = context()
+        profiles = Profiles(settings.identity)
+        if request.method == 'POST':
+            data = request.get_json(silent=True)
+            if not isinstance(data,dict):
+                abort(400)
+            action = data.get('action')
+            if action == 'add':
+                profiles.mutate('add', parse_lines(data.get('lines'),data.get('scheme')))
+            elif action == 'clear':
+                profiles.mutate('clear')
+            elif action in ('select','remove','check') and isinstance(data.get('id'), str):
+                if action == 'check':
+                    return jsonify(ms=profiles.check(data['id']))
+                profiles.mutate(action, [data['id']] if action == 'remove' else data['id'])
+            else:
+                abort(400)
+        return jsonify(profiles=profiles.public())
 
     @bp.post('/admin/api/system-settings/modems')
     def update_modems():

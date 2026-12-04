@@ -17,7 +17,7 @@ from storage.sql_documents import migrate_legacy, read_document, write_document
 from billing_service import BillingService
 
 
-PASSWORD='offline-example-password-123'
+PASSWORD='Offline-example-password-123'
 PHONE='+15550100101'
 
 
@@ -217,7 +217,7 @@ def test_existing_secondary_membership_cannot_expand_primary_scope(identities):
 
 def test_password_reset_invalidates_unconsumed_elevated_binding_ticket(identities):
     state=identities;ticket=state.service.issue_bind_ticket('owner','max')
-    with state.auth.store.transaction() as admins:admins['owner']['password_hash']=AdminAuth.hash_password('changed-offline-password')
+    with state.auth.store.transaction() as admins:admins['owner']['password_hash']=AdminAuth.hash_password('Changed-offline-password-1')
     with pytest.raises(ValueError):state.service.bind_ticket('max','55101',ticket)
 
 
@@ -267,8 +267,9 @@ def test_blueprint_invitation_and_connection_session_are_scoped(identities):
     assert created['status']=='success'
     raw=created['link'].rsplit('/',1)[1]
     assert client.get('/invite/'+raw).status_code==200
-    otp=client.post('/invite/'+raw+'/code',json={'documents':documents}).get_json();code=re.search(r'\b[0-9]{6}\b',state.sent[-1][2]).group()
-    accepted=client.post('/invite/'+raw+'/accept',json={'documents':documents,'challenge_id':otp['challenge_id'],'code':code,'username':'web-invite@example.invalid','password':PASSWORD,'name':'Web example'})
+    from registration_samples import registration_proof
+    otp=client.post('/invite/'+raw+'/code',json={'documents':documents},headers=registration_proof(client,'invite_sms')).get_json();code=re.search(r'\b[0-9]{6}\b',state.sent[-1][2]).group()
+    accepted=client.post('/invite/'+raw+'/accept',json={'documents':documents,'challenge_id':otp['challenge_id'],'code':code,'username':'web-invite@example.invalid','password':PASSWORD,'confirmation':PASSWORD,'name':'Web example'})
     assert accepted.status_code==200
     payload={'branch_id':'11','login':'example@example.invalid','password':'offline-password'}
     assert client.post('/admin/api/identity/integrations/yclients/authorize',json=payload).get_json()['requires_2fa']

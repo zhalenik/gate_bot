@@ -85,6 +85,8 @@ class Sim800Modem:
         self.inbox = inbox
         self._incoming_id = None
         self._incoming_last = 0.0
+        self._reject_pending = False
+        self._outgoing = False
         self.sms_pending = False
         self.pending_sms_storages = set()
         self.sms_notifications = {}
@@ -150,6 +152,11 @@ class Sim800Modem:
         return None
 
     def _capture_notice(self, line):
+        if (line in {'RING', '+CRING: VOICE'} or line.startswith('+CLIP:') or
+                re.match(r'^\+CLCC: *\d+,1,[45],', line)):
+            self._reject_pending = True
+        elif line in _CALL_END:
+            self._reject_pending = False
         if line.startswith("+CMTI:"):
             self.sms_pending = True
             match = re.fullmatch(r'\+CMTI: *"(SM|ME|MT)", *([0-9]+)', line)
@@ -204,21 +211,41 @@ class Sim800Modem:
             return
         try:
             if self._serial is not None and not self._stopping.is_set():
+                self._reject_incoming_locked()
                 deadline = time.monotonic() + timeout
                 # Drain a burst, including leading blank lines, in this turn.
                 while time.monotonic() < deadline:
                     if self._line_locked(deadline) is None:
                         break
+                    self._reject_incoming_locked()
         except ModemError as error:
             _audit("SIM800_STATUS", details={"state": "error", "error_code": error.code})
             self._close_locked()
         finally:
             self._lock.release()
 
+    def _reject_incoming_locked(self):
+        if not self._reject_pending:
+            return
+        self._reject_pending = False
+        # A waiting incoming call must never hang up an outbound gate call.
+        command = 'AT+CHLD=0' if self._outgoing else 'ATH'
+        try:
+            self._command_locked(command)
+        except ModemError as error:
+            _audit('SIM800_AT_ERROR', details={'stage': 'reject_incoming', 'error_code': error.code})
+            if error.code != 'command_rejected':
+                raise
+        else:
+            # Some firmware acknowledges ATH without emitting NO CARRIER.
+            self._capture_notice('NO CARRIER')
+
     def _command_locked(self, command, timeout=None, allow_stopping=False):
         """Only exact terminal lines terminate a reply, never fixed-size reads."""
         if self._stopping.is_set() and not allow_stopping:
             raise ModemError("stopping")
+        if command not in {'ATH', 'AT+CHLD=0'}:
+            self._reject_incoming_locked()
         self._received_bytes = 0
         payload = (command + "\r").encode("ascii")
         try:
@@ -317,12 +344,15 @@ class Sim800Modem:
                     raise ModemError("stopping")
                 if before_dial is not None:
                     before_dial()
+                self._reject_incoming_locked()
+                self._outgoing = True
                 sent = True
                 self._command_locked(f"ATD{phone};")
                 deadline = time.monotonic() + duration
                 while not self._stopping.is_set() and time.monotonic() < deadline:
                     line = self._line_locked(min(deadline, time.monotonic() + 0.15),
                                              allow_stopping=True)
+                    self._reject_incoming_locked()
                     if line in _CALL_END:
                         ended = True
                         break
@@ -337,6 +367,7 @@ class Sim800Modem:
                         error = error or ModemError("hangup_unconfirmed", uncertain=True)
                 if error:
                     self._close_locked()
+                self._outgoing = False
             if error:
                 raise error
             return {"delivery": "command_sent", "confirmed": False,
@@ -465,6 +496,7 @@ class Sim800Modem:
                 try:
                     if self._stopping.is_set():
                         raise ModemError('stopping')
+                    self._reject_incoming_locked()
                     command = f"AT+CMGS={pdu['tpdu_length']}\r".encode('ascii')
                     if self._serial.write(command) != len(command):
                         raise ModemError('serial_partial_write')
@@ -603,6 +635,7 @@ class Sim800Modem:
         self._stopping.set()
 
     def _close_locked(self):
+        self._reject_pending = False
         if self._serial is not None:
             try:
                 self._serial.close()
@@ -828,9 +861,15 @@ class CallQueue:
         kind = 'sms' if command.get('kind') in {'sms', 'sms_delete'} else 'call'
         target = command.get('target_modem')
         return [key for key, (row, driver) in self.devices.items() if driver.port and
-                (command.get('_modems') is None or key in command['_modems']) and
+                self._assigned(command.get('_modems'), key, kind) and
                 key not in command.get('_tried', ()) and (target is None or key == target) and
                 (row[kind + '_enabled'] or command.get('kind') == 'sms_delete')]
+
+    @staticmethod
+    def _assigned(routes, key, kind):
+        if routes is None or isinstance(routes, list):
+            return routes is None or key in routes
+        return kind in routes.get(key, ())
 
     def _start_workers(self):
         count = min(len(self.devices), len(self.queue) + len(self.running))
@@ -862,7 +901,8 @@ class CallQueue:
         def check_assignment():
             assigned = self.branch_modems(call.get('branch_id'))
             call['_modems'] = assigned
-            if assigned is not None and call['modem_id'] not in assigned:
+            kind = 'sms' if call.get('kind') in {'sms', 'sms_delete'} else 'call'
+            if not self._assigned(assigned, call['modem_id'], kind):
                 raise ModemError('modem_reassigned')
         check_assignment()
         record = call.get('record_id')

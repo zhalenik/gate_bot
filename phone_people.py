@@ -171,9 +171,16 @@ class PhonePeople(PersonDirectory):
                            'phone,participant,verification_channel) VALUES(?,?,"person_registration","",?,?,?,?,?)',
                            [(proof,version,now,now,phone,row['id'],channel) for version in versions.values()])
             db.execute('UPDATE phone_people SET registered_at=? WHERE phone=?',(now,phone))
+            self._notify_registration(phone,row['id'],channel)
             if discover:
                 from person_crm_discovery import schedule
                 schedule(db,phone)
+
+    def _notify_registration(self, phone, person_id, channel):
+        if self.identity.event_sink:
+            self.identity.event_sink('person_registered', None, {
+                'event_id': 'person-registration:' + str(person_id), 'message': f'{phone} · {channel}',
+            })
 
     def finish_registration(self,ticket,documents,*,discover=True):
         if not isinstance(ticket,str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}',ticket):
@@ -227,7 +234,9 @@ class PhonePeople(PersonDirectory):
                 legal.confirm(db,'native',documents,otp,subject,self.identity.clock())
                 db.execute('UPDATE identity_otp SET state="used" WHERE id=?',(challenge,))
                 ensure_person(db,phone,self.identity.clock())
-                if not self.is_registered(phone):
+                person = db.execute('SELECT id,registered_at FROM phone_people WHERE phone=?',(phone,)).fetchone()
+                if person['registered_at'] is None:
+                    self._notify_registration(phone,person['id'],'API')
                     from person_crm_discovery import schedule
                     schedule(db,phone)
                 db.execute('UPDATE phone_people SET registered_at=coalesce(registered_at,?) WHERE phone=?',(self.identity.clock(),phone))

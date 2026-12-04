@@ -58,6 +58,7 @@ def main():
         from bot_diagnostics import error_details
         from bot_webhooks import BotInbox,EXTENSION
         pause=2
+        previous_signal = None
         failures=app.extensions.setdefault('gatebot_bot_startup_errors',{})
         while not stop.is_set():
             try:
@@ -69,7 +70,14 @@ def main():
                     raise BotCheckError('invalid_configuration',stage='configuration') from None
                 if inbox.url:
                     app.extensions[EXTENSION][name]=inbox
-                module.run_delivery(stop_event=stop, service=service, inbox=inbox)
+                from telegram_proxies import TransportStop
+                signal_stop = TransportStop(stop) if name == 'telegram' else stop
+                if name == 'telegram':
+                    signal_stop.resume = previous_signal is not None
+                    previous_signal = signal_stop
+                module.run_delivery(stop_event=signal_stop, service=service, inbox=inbox)
+                if name == 'telegram' and signal_stop.is_set() and not stop.is_set():
+                    continue
                 return
             except Exception as error:
                 diagnosis = error_details(name,error)
@@ -97,13 +105,20 @@ def main():
         TelephonyStore().recover_outgoing()
         if config.BOT_ENABLED:
             import telegram_bot
+            from telegram_proxies import Profiles
+            profiles = Profiles(products.identity)
+            profiles.activate()
+            threads.append(threading.Thread(target=profiles.monitor, args=(stop,), name='gatebot-proxy-monitor', daemon=True))
             threads.append(threading.Thread(target=bot_worker, args=(telegram_bot, 'telegram'), name='gatebot-telegram', daemon=True))
         if config.MAX_BOT_ENABLED:
             import max_bot
             threads.append(threading.Thread(target=bot_worker, args=(max_bot, 'max'), name='gatebot-max', daemon=True))
         dispatcher = products.notifications
+        from telegram_channel import ChannelReader
+        threads.append(threading.Thread(target=ChannelReader(products.identity).monitor, args=(stop,),
+                                        name='gatebot-telegram-channel', daemon=True))
         from bot_health import monitor
-        threads.append(threading.Thread(target=monitor,args=(stop,),name='gatebot-bot-health',daemon=True))
+        threads.append(threading.Thread(target=monitor,args=(stop,dispatcher.event),name='gatebot-bot-health',daemon=True))
         dispatcher._menu_refreshers = [__import__('telegram_bot').refresh_menus, __import__('max_bot').refresh_menus]
         hardware = sim800c._get_queue()
         dispatcher.hardware = hardware

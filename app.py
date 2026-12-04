@@ -111,6 +111,7 @@ def inject_context():
 @app.before_request
 def protect_request():
     g.correlation_id = secrets.token_hex(12)
+    g.script_nonce = secrets.token_urlsafe(24)
     logger.set_correlation_id(g.correlation_id)
     if request.path.startswith("/admin/api/") and not admin_auth.is_logged_in():
         return jsonify(status="error", message="Требуется вход в систему"), 401
@@ -127,7 +128,7 @@ def protect_request():
         # Each integration authenticates its own provider header.
         return None
     # These disabled integration endpoints never trust or persist request data.
-    if request.path.startswith("/webhook/yclients") or request.path == "/yclients/register":
+    if request.endpoint in {'webhook_yclients', 'yclients_register_branch', 'yclients_marketplace.lifecycle'}:
         return None
     supplied = request.headers.get("X-CSRF-Token")
     if supplied is None and request.mimetype in {"application/x-www-form-urlencoded", "multipart/form-data"}:
@@ -159,6 +160,12 @@ def security_headers(response):
         response.headers['Content-Security-Policy'] = "frame-ancestors 'self'; form-action 'none'"
     else:
         response.headers['X-Frame-Options'] = 'DENY'
+    if response.mimetype == 'text/html' and not 300 <= response.status_code < 400:
+        ancestors = response.headers.get('Content-Security-Policy', "frame-ancestors 'none'")
+        scripts = f"script-src 'self' 'nonce-{g.script_nonce}'"
+        if request.endpoint == 'mini_apps.page':
+            scripts += ' https://st.max.ru' if request.view_args.get('platform') == 'max' else ' https://telegram.org'
+        response.headers['Content-Security-Policy'] = ancestors + "; base-uri 'none'; object-src 'none'; " + scripts
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Request-ID"] = getattr(g, "correlation_id", "")
     response.headers["Cache-Control"] = "no-cache" if request.endpoint == 'palette.public_styles' else "no-store"
@@ -571,6 +578,7 @@ def read_all_notifications():
 @app.route('/admin/client-notices', methods=['GET','POST'])
 @admin_auth.require_auth
 def client_notices_page():
+    import message_templates as templates
     from storage.sql_documents import read_document, write_document
     from notification_policy import CLIENT_EVENTS, QUEUE_POLICY, expire_waiting, queue_policy
     services = product_services()
@@ -607,6 +615,17 @@ def client_notices_page():
                 expire_waiting(db)
             elif action=='clear_queue':
                 expire_waiting(db, clear=True)
+            elif action == 'templates' and branch_id:
+                template_event = request.form.get('template_event')
+                if template_event not in CLIENT_EVENTS:
+                    abort(400)
+                try:
+                    saved = {key: templates.validate_pass_template(request.form['tpl_'+key], key, template_event)
+                             for key in templates.CHANNELS}
+                except ValueError as error:
+                    abort(400, description=str(error))
+                branches[branch_id].setdefault('notice_templates', {})[template_event] = {key: text for key, text in saved.items() if text}
+                write_document(db,'branches.json',branches)
             elif action=='events' and branch_id:
                 branches[branch_id]['client_notice_events'] = list(dict.fromkeys(selected))
                 write_document(db,'branches.json',branches)
@@ -644,6 +663,8 @@ def client_notices_page():
                           'time':datetime.fromtimestamp(row['created'],zone).strftime('%d.%m.%Y %H:%M:%S')})
     return _admin_template('admin/client-notices.html', choices=choices, branch_id=branch_id, items=items, page=page,
                            policy=policy, waiting=waiting, event_labels=CLIENT_EVENTS,
+                           template_channels=templates.CHANNELS, template_tags=templates.TAGS,
+                           notice_templates=branches.get(branch_id,{}).get('notice_templates',{}),
                            branch_events=branches.get(branch_id,{}).get('client_notice_events',CLIENT_EVENTS),
                            has_next=len(rows)>50, enabled=branches.get(branch_id,{}).get('client_notifications_enabled',True),
                            system_enabled=config.outbound_enabled('client'))
@@ -774,7 +795,8 @@ def admin_settings():
     modems = []
     if _scope() is None:
         from modem_settings import read_modems
-        modems = [{'id': row['id'], 'name': row['name']} for row in read_modems(product_services().store)]
+        modems = [{k: row[k] for k in ('id', 'name', 'phone', 'call_enabled', 'sms_enabled', 'assign_by_default')}
+                  for row in read_modems(product_services().store)]
     return _admin_template("admin/settings.html", available_modems=modems)
 
 
@@ -935,7 +957,10 @@ def telephony_mark_read(record_id):
 
 
 def _public_branch_settings(branch, *, include_modems=False):
+    from modem_settings import read_modems, assigned_routes
     raw = branch_manager.load_branches().get(str(branch.branch_id), {})
+    modems = read_modems(branch_manager.store.product())
+    routes = assigned_routes(raw, modems)
     return {
         "branch_id": branch.branch_id, "name": branch.name, "timezone": branch.timezone,
         "enabled": branch.enabled, "logo": branch.logo,
@@ -943,7 +968,9 @@ def _public_branch_settings(branch, *, include_modems=False):
         "sms_notifications_enabled": getattr(branch,'sms_notifications_enabled',False),
         "client_notifications_enabled": raw.get('client_notifications_enabled', True),
         "hardware_routes_verified": raw.get('hardware_routes_verified', True),
-        **({'modem_ids': raw.get('modem_ids')} if include_modems else {}),
+        **({'modem_ids': raw.get('modem_ids'), 'modem_routes': routes} if include_modems else {}),
+        'modem_phones': [{'phone': row['phone'], 'uses': routes[row['id']]} for row in modems
+                         if routes.get(row['id']) and row['phone']],
         "pass_duration_hours": branch.pass_duration_hours,
         "auto_approve_pass_requests": branch.auto_approve_pass_requests,
         "buttons": [{"type": button.type, "label": button.label, "phone": button.phone,
@@ -1001,9 +1028,10 @@ def api_branch_settings():
     data = _json_body()
     allowed = {"branch_id", "create", "name", "timezone", "enabled", "logo", "buttons",
                "yclients_enabled", "pass_duration_hours", *_BRANCH_NOTIFICATION_SWITCHES}
-    if 'modem_ids' in data and scope is not None:
+    modem_fields = {'modem_ids', 'modem_routes'} & data.keys()
+    if modem_fields and scope is not None:
         abort(403, description='Настройка модемов доступна только администрации сервиса')
-    if set(data) - (allowed | {'modem_ids'}):
+    if len(modem_fields) > 1 or set(data) - (allowed | modem_fields):
         abort(400, description="Недопустимые поля настроек филиала")
     create = _boolean(data.get("create", False), "Создать филиал")
     internal_create = create and data.get('yclients_enabled') is False
@@ -1058,8 +1086,8 @@ def api_branch_settings():
     for field, label in _BRANCH_NOTIFICATION_SWITCHES.items():
         if field in data:
             settings[field] = _boolean(data[field], label)
-    if 'modem_ids' in data:
-        settings['modem_ids'] = data['modem_ids']
+    for field in modem_fields:
+        settings[field] = data[field]
     try:
         if create:
             billing = product_services().billing
@@ -1398,6 +1426,8 @@ def api_change_password():
     data = _json_body()
     branch_id = _scope()
     try:
+        if data.get("new_password") != data.get("confirmation"):
+            raise ValueError("Пароли не совпадают")
         ok = admin_auth.change_password(session["admin_username"], data.get("old_password"), data.get("new_password"))
     except ValueError as exc:
         abort(400, description=str(exc))
@@ -1607,6 +1637,8 @@ app.register_blueprint(password_recovery_blueprint(product_provider))
 app.register_blueprint(help_support_blueprint(product_provider))
 app.register_blueprint(smtp_blueprint(product_provider))
 app.register_blueprint(system_settings_blueprint(product_provider))
+from telegram_channel_web import create_blueprint as telegram_channel_blueprint
+app.register_blueprint(telegram_channel_blueprint(product_provider))
 app.register_blueprint(messenger_blueprint(product_provider))
 from yclients_client_sync_web import create_blueprint as yclients_client_sync_blueprint
 app.register_blueprint(yclients_client_sync_blueprint(product_provider))

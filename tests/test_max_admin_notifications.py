@@ -22,7 +22,10 @@ def max_transport(monkeypatch):
     ready = threading.Event()
     ready.set()
     monkeypatch.setattr(max_bot, '_READY', ready)
-    monkeypatch.setattr(max_bot, '_RUNTIME', SimpleNamespace(api=api))
+    service = SimpleNamespace(menu_for_identity=lambda *_: [])
+    fake = SimpleNamespace(api=api, service=service, workflows=None, namespace='test',
+                           state=Mock(get_checkpoint=Mock(return_value='')))
+    monkeypatch.setattr(max_bot, '_RUNTIME', fake)
     monkeypatch.setattr(config, 'OUTBOUND_ENABLED', True)
     return api
 

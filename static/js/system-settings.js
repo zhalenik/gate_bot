@@ -216,7 +216,10 @@
  document.getElementById('settingsExport').onclick=()=>{
   if(!passwordReady())return;
   perform(async()=>{
-   const response=await transfer('export',{});
+   const confirmation=document.getElementById('transferConfirmation');
+   if(confirmation.value!==password.value)throw Error('Пароли файла не совпадают');
+   const response=await transfer('export',{confirmation:confirmation.value});
+   confirmation.value='';
    const url=URL.createObjectURL(await response.blob()),download=document.createElement('a');
    download.href=url;download.download='gatebot-settings.json';download.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    password.value='';tell('Файл настроек сформирован');

@@ -392,6 +392,8 @@ def test_real_app_automatic_post_is_csrf_bound_and_first_password_logs_in(market
     with s.service.store.connect() as db:
         documents={d['kind']:d['version'] for d in current(db,ADMIN_DOCS)}
     assert client.post('/yclients/marketplace/code', json={'branch_id':'99','phone':PROFILE['phone']}, headers=headers).status_code==400
+    from registration_samples import registration_proof
+    headers.update(registration_proof(client, 'marketplace_sms'))
     sms_result = client.post('/yclients/marketplace/code', json={'documents':documents,'branch_id':'99','phone':PROFILE['phone']}, headers=headers)
     assert sms_result.status_code == 200 and sms_result.json['ready']
     code = re.search(r'\b[0-9]{6}\b', s.identity.sent[-1][2]).group()

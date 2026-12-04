@@ -1,0 +1,31 @@
+<details class="panel" data-settings-extra="bots" id="telegramChannel">
+  <summary><strong>Telegram · чтение канала прокси</strong></summary>
+  <form class="admin-form branch-role-form" method="post" data-settings>
+    <div class="system-settings-grid">
+      <label class="form-group">Канал<input name="channel" autocomplete="off" placeholder="t.me/freeproxysock5" required></label>
+      <label class="form-group">API ID<input name="api_id" inputmode="numeric" autocomplete="off"></label>
+      <label class="form-group">API hash<input name="api_hash" type="password" maxlength="32" autocomplete="off"></label>
+      <label class="form-group">Номер учётной записи Telegram<input name="phone" type="tel" autocomplete="off"></label>
+    </div>
+    <a class="text-link" href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">Получить API ID и API hash в Telegram</a>
+    <label class="form-group">Доверенные SOCKS5-серверы
+      <textarea name="trusted" rows="4" spellcheck="false" aria-describedby="tgChannelTrustHint"></textarea>
+    </label>
+    <p id="tgChannelTrustHint" class="form-hint">Укажите публичные IP и порты принадлежащих вам или предоставленных вам прокси, по одному IP:порт на строку. GateBot проверит совпавшие адреса из публикаций и добавит доступные.</p>
+    <label class="checkbox-label"><input name="use_proxy" type="checkbox"> Подключаться через выбранный прокси Telegram (SOCKS5 или HTTP)</label>
+    <label class="checkbox-label"><input name="enabled" type="checkbox"> Читать новые публикации каждые 12 часов</label>
+    <button class="btn-primary" type="submit" disabled>Сохранить параметры канала</button>
+  </form>
+  <p data-state role="status"></p>
+  <div class="action-buttons">
+    <button type="button" class="btn-action" data-action="begin" disabled>Получить код в Telegram</button>
+    <button type="button" class="btn-action" data-action="sync" hidden>Проверить канал сейчас</button>
+    <button type="button" class="btn-action" data-action="logout" hidden>Завершить сеанс</button>
+  </div>
+  <form class="admin-form branch-role-form" method="post" data-login hidden>
+    <label class="form-group"><span data-prompt></span><input name="credential" autocomplete="off" required></label>
+    <button class="btn-primary" type="submit">Подтвердить</button>
+  </form>
+  <p data-note role="status"></p>
+</details>
+<script defer src="/static/js/telegram-channel.js"></script>

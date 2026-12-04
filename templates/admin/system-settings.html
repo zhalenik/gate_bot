@@ -11,7 +11,7 @@
     <label class="form-group">Найти параметр<input id="systemSettingsSearch" type="search" autocomplete="off" placeholder="Название или имя переменной"></label>
   </section>
   <div class="system-settings-editor">
-    <form id="systemSettingsForm"></form>
+    <form id="systemSettingsForm" method="post"></form>
     <div class="settings-toolbar"><button class="btn-primary" id="systemSettingsSave" type="submit" form="systemSettingsForm" disabled>Сохранить</button><button class="btn-action" id="systemSettingsRestart" type="submit" form="systemSettingsForm" disabled>Сохранить и перезапустить</button></div>
     <div id="systemSettingsGroups"></div>
   </div>
@@ -19,6 +19,7 @@
   <details class="panel" data-settings-extra="development"><summary><strong>Перенос и восстановление настроек</strong></summary>
     <div class="settings-transfer">
       <label>Пароль файла JSON<input id="transferPassword" type="password" minlength="8" maxlength="256" autocomplete="new-password" placeholder="От 8 символов"></label>
+      <label>Повторите пароль при создании файла<input id="transferConfirmation" type="password" maxlength="256" autocomplete="new-password"></label>
       <p class="form-hint">Файл содержит общие настройки, SMTP и модемы. Токены и пароли защищены паролем файла.</p>
       <div class="settings-file-actions"><button class="btn-action" type="button" id="settingsExport">Скачать JSON</button>
         <label class="btn-action">Выбрать JSON<input id="settingsImportFile" type="file" accept=".json,application/json"></label>
@@ -37,10 +38,24 @@
     </form>
   </details>
   {% include 'components/modem-cards.html' %}
+  {% include 'components/telegram_channel.html' %}
+  <details class="panel" data-settings-extra="bots" id="proxyProfiles"><summary><strong>Профили прокси Telegram</strong></summary>
+    <div class="form-actions"><button type="button" class="btn-primary" data-proxy="add">Добавить списком</button>
+    <button type="button" class="btn-action" data-proxy="check">Проверить задержку</button>
+    <button type="button" class="btn-action" data-proxy="prune">Удалить нерабочие</button>
+    <button type="button" class="btn-action btn-danger" data-proxy="clear">Очистить список</button></div>
+    <div style="max-height:22rem;overflow:auto"><table><thead><tr><th>Профиль</th><th>HTTPS</th><th>Действия</th></tr></thead><tbody></tbody></table></div>
+    <p role="status"></p>
+    <dialog><form class="admin-form"><h3>Добавить доверенные прокси</h3>
+      <label>Тип<select name="scheme"><option>socks5</option><option>http</option><option>https</option></select></label>
+      <label>Адрес и порт, по одному на строку<textarea name="lines" rows="8" required></textarea></label>
+      <div class="form-actions"><button class="btn-primary">Добавить</button><button type="button" class="btn-action" data-close>Отмена</button></div>
+    </form></dialog>
+  </details>
   <details class="panel" id="systemSmtp" data-settings-extra="delivery"><summary><strong>SMTP · Отправка email</strong></summary><p class="page-description">Один почтовый сервер для всех филиалов. Сохранение и проверка используют существующие настройки SMTP.</p>
     {% include 'components/smtp-form.html' %}
   </details>
   </div>
 </section></main>
 {% endblock %}
-{% block scripts %}<script src="/static/js/system-settings.js"></script><script src="/static/js/smtp.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/system-settings.js"></script><script src="/static/js/smtp.js"></script><script src="/static/js/proxy-profiles.js"></script>{% endblock %}

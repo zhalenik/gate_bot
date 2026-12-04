@@ -46,7 +46,7 @@ def test_portable_settings_include_credentials_without_printing_them(system_web)
     csrf = login(client, 'tenant-a')
     assert post(client, csrf, route+'export', {'password':key}).status_code == 403
     csrf = login(client, 'super')
-    archive = post(client, csrf, route+'export', {'password':key})
+    archive = post(client, csrf, route+'export', {'password':key, 'confirmation':key})
     assert archive.status_code == 200 and 'old-synthetic-token' not in archive.text
     document = archive.json
     document['values']['PASS_LINK_TEMPLATE'] = 'Въезд\n{link}'
@@ -68,6 +68,49 @@ def test_revoked_role_and_stale_revision_cannot_write(system_web):
     with web.auth.store.transaction() as admins:admins['super']['disabled']=True
     assert post(client,csrf,'/admin/api/system-settings',{'revision':store.read()['revision'],'values':{'PORT':5003}}).status_code in {401,403}
     assert store.read()['values']['PORT']=='5001'
+
+
+def test_proxy_credentials_survive_legacy_import_and_encrypted_reexport(system_web, monkeypatch):
+    import json
+    from settings_transfer import _box
+    web, store = system_web
+    client = web.app.test_client()
+    csrf = login(client, 'super')
+    password = 'synthetic-archive-password'
+    proxy = 'socks5://test-proxy-owner:synthetic-proxy-password@proxy.invalid:1080'
+    monkeypatch.setitem(config.SYSTEM_BASE_ENVIRONMENT, 'TELEGRAM_PROXY_URL', proxy)
+    root = '/admin/api/system-settings/'
+
+    def export():
+        response = post(client, csrf, root+'export', {'password':password, 'confirmation':password})
+        assert response.status_code == 200
+        assert all(value not in response.text for value in ('test-proxy-owner','synthetic-proxy-password','proxy.invalid'))
+        data = response.json
+        assert data['format'] == 'gatebot-settings-v2' and 'TELEGRAM_PROXY_URL' not in data['values']
+        return data
+
+    def restore(document):
+        return post(client, csrf, root+'import', {'password':password, 'document':document,
+                                                  'revision':store.read()['revision']}).status_code
+
+    legacy = export()
+    box = _box(password, bytes.fromhex(legacy['salt']))
+    secrets = json.loads(box.decrypt(legacy['credentials'].encode()))
+    assert secrets.pop('TELEGRAM_PROXY_URL') == proxy
+    legacy['credentials'] = box.encrypt(json.dumps(secrets).encode()).decode()
+    legacy['format'] = 'gatebot-settings-v1'
+    legacy['values']['TELEGRAM_PROXY_URL'] = proxy
+    for key in ('TELEGRAM_PROXY_ENABLED','TELEGRAM_PROXY_INTERVAL','TELEGRAM_PROXY_PERIODIC',
+                'TELEGRAM_PROXY_PRUNE','TELEGRAM_PROXY_FAILOVER','TELEGRAM_API_BASE_URL'):
+        legacy['values'].pop(key)
+    assert restore(legacy) == 200
+    assert store.read()['values']['TELEGRAM_PROXY_URL'] == proxy
+    upgraded = export()
+    assert restore(upgraded) == 200
+    assert store.read()['values']['TELEGRAM_PROXY_URL'] == proxy
+    upgraded['values']['TELEGRAM_PROXY_URL'] = ''
+    assert restore(upgraded) == 400
+    assert store.read()['values']['TELEGRAM_PROXY_URL'] == proxy
 
 
 def test_restart_after_save_and_private_yaml(system_web, monkeypatch):

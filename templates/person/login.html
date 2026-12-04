@@ -10,11 +10,12 @@
   </div>
 {% elif step=='phone' %}
   <h1 id="personTitle">{{ 'Регистрация по SMS' if registering else 'Вход по SMS' }}</h1>
-  <form class="person-form" action="{{ url_for('person.send_code') }}" method="post">{{ csrf() }}
+  <form data-proof-action="person_sms" class="person-form" action="{{ url_for('person.send_code') }}" method="post">{{ csrf() }}
     {% if entry_phone %}<p>Отправим код на номер ••• {{ entry_phone[-4:] }}.</p>
     {% else %}<label>Номер телефона<input name="phone" type="tel" autocomplete="tel" maxlength="40" required value="{{ request.form.get('phone','') }}"></label>{% endif %}
-    <button class="btn-primary" {% if retry %}data-retry="{{ retry }}"{% endif %}>Получить код</button>
+    <button class="btn-primary" disabled data-wait-for-check {% if retry %}data-retry="{{ retry }}"{% endif %}>Получить код</button>
   </form>
+  <p class="form-hint"><a href="/documents/policy" target="_blank" rel="noopener">Политика обработки персональных данных</a></p>
   <a href="{{ url_for('person.from_pass',token=session.person_entry) if entry_phone else url_for('person.login') }}">Другой способ входа</a>
 {% elif step=='code' %}
   <h1 id="personTitle">Введите код</h1><p>SMS отправлено на {{ pending.phone }}.</p>
@@ -22,19 +23,16 @@
     <label>Код из SMS<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
     <button class="btn-primary">Продолжить</button>
   </form>
-  <div class="person-nav"><form method="post" action="{{ url_for('person.send_code') }}">{{ csrf() }}
-    <input type="hidden" name="phone" value="{{ pending.phone }}"><button class="btn-action" data-resend-at="{{ pending.resend_at }}">Отправить ещё раз</button>
+  <div class="person-nav"><form data-proof-action="person_sms" method="post" action="{{ url_for('person.send_code') }}">{{ csrf() }}
+    <input type="hidden" name="phone" value="{{ pending.phone }}"><button class="btn-action" disabled data-resend-at="{{ pending.resend_at }}">Отправить ещё раз</button>
   </form>{% if not entry_phone %}<a href="{{ url_for('person.sms') }}">Изменить номер</a>{% endif %}</div>
 {% else %}
   <h1 id="personTitle">Регистрация</h1><p>Номер подтверждён. Завершите создание личного кабинета.</p>
   <form method="post" class="person-form">{{ csrf() }}
-  {% for doc in documents %}
-    <div class="legal-choice"><input id="accept-{{ doc.kind }}" type="checkbox" required name="{{ doc.kind }}" value="{{ doc.version }}">
-    <div><label for="accept-{{ doc.kind }}">Даю согласие на обработку персональных данных</label>
-    <a href="{{ doc.url }}" data-legal-document="{{ doc.media }}" data-title="{{ doc.title }}">Прочитать согласие</a></div></div>
-  {% endfor %}
+  {% include 'components/registration_documents.html' %}
     <button class="btn-primary">Создать личный кабинет</button>
   </form><a href="{{ url_for('person.login') }}">Вернуться ко входу</a>
 {% endif %}
+{% if step in ['phone','code'] %}<output class="form-hint" data-browser-check aria-live="polite"></output>{% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/js/legal.js"></script><script src="/static/js/person.js"></script>{% endblock %}

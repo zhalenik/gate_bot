@@ -56,7 +56,7 @@
                     <h3>Ссылка создана!</h3>
                     <div class="link-box">
                         <input type="text" id="generatedLink" readonly>
-                        <button class="btn-icon" onclick="copyLink()" title="Копировать">
+                        <button class="btn-icon" data-copy-link title="Копировать">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke="#272b2e" stroke-width="2"/>
                                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="#272b2e" stroke-width="2"/>
@@ -72,7 +72,7 @@
     </div>
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ g.script_nonce }}">
         window.DEFAULT_BRANCH_ID = {{ admin_branch_id | tojson }};
         window.IS_SUPER = {{ 'true' if is_super else 'false' }};
         window.BASE_URL = {{ (BASE_URL or "") | tojson }};

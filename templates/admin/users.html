@@ -27,6 +27,10 @@
                     <option value="Нет доступа">Нет доступа</option>
                     <option value="Заблокирован">Заблокирован</option>
                 </select>
+                <select id="filterRole" aria-label="Фильтр по роли">
+                    <option value="">Все роли</option><option value="client">Клиент</option><option value="guest">Гость</option>
+                    <option value="employee">Сотрудник</option><option value="admin">Администратор</option>
+                </select>
                 <div style="margin-left:auto; display:flex; gap:10px;">
                     <a href="{{ '/office/new-client' if office else '/admin/add-user' }}" class="btn-primary">Добавить пользователя</a>
                     <a href="{{ '/office/guest' if office else '/admin/temp-link' }}" class="btn-success">Разовый пропуск</a>
@@ -34,13 +38,19 @@
             </div>
             
             <div class="users-table-container">
+                <div id="clientSelection" class="client-selection" hidden>
+                    <strong id="clientSelectedCount" aria-live="polite"></strong>
+                    <button id="clientBulkPass" type="button" class="btn-action">Пропуска</button>
+                    <button id="clientBulkDelete" type="button" class="btn-action">Удалить</button>
+                    <button id="clientDeselect" type="button" class="btn-action">Снять выбор</button>
+                </div>
                 <div class="card-sort-controls"><label for="mobileClientSort">Сортировка</label>
-                    <select id="mobileClientSort" onchange="sortUsersBy(this.value)">
+                    <select id="mobileClientSort">
                         <option value="pass_changed_at">Изменён</option><option value="access_expires">Истекает</option><option value="user_name">Имя</option><option value="email">Email</option>
                         {% if is_super %}<option value="branch_name">Филиал</option>{% endif %}
                         <option value="pass_label">Пропуск</option><option value="has_bot">Боты</option>
                         <option value="has_yclients">YCLIENTS</option><option value="notification_channels">Уведомления</option>
-                    </select><button id="mobileSortDirection" type="button" class="btn-action" onclick="sortUsersBy(document.getElementById('mobileClientSort').value)" aria-label="Порядок сортировки" title="По убыванию">↓</button>
+                    </select><button id="mobileSortDirection" type="button" class="btn-action" aria-label="Порядок сортировки" title="По убыванию">↓</button>
                 </div>
                 <button id="exportCsvBtn" class="btn-icon table-export-btn" title="Выгрузить CSV" type="button">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -52,16 +62,17 @@
                 <table class="users-table">
                     <thead>
                         <tr>
-                            <th onclick="sortUsersBy('user_name')" style="cursor:pointer;">Имя</th>
+                            <th><input type="checkbox" id="selectAllClients" aria-label="Выбрать всех клиентов в выборке"></th>
+                            <th data-client-sort="user_name" style="cursor:pointer;">Имя</th>
                             <th>Телефон</th>
-                            <th onclick="sortUsersBy('email')" style="cursor:pointer;">Email</th>
-                            <th class="client-branch" onclick="sortUsersBy('branch_name')" style="cursor:pointer;">Филиал</th>
-                            <th onclick="sortUsersBy('pass_label')" style="cursor:pointer;">Пропуск</th>
-                            <th onclick="sortUsersBy('pass_changed_at')" aria-sort="descending" style="cursor:pointer;">Изменён</th>
-                            <th onclick="sortUsersBy('access_expires')" style="cursor:pointer;">Истекает</th>
-                            <th onclick="sortUsersBy('has_bot')" style="cursor:pointer;">Боты</th>
-                            <th onclick="sortUsersBy('has_yclients')" style="cursor:pointer;">YClients</th>
-                            <th onclick="sortUsersBy('notification_channels')" style="cursor:pointer;">Уведомления</th>
+                            <th data-client-sort="email" style="cursor:pointer;">Email</th>
+                            <th class="client-branch" data-client-sort="branch_name" style="cursor:pointer;">Филиал</th>
+                            <th data-client-sort="pass_label" style="cursor:pointer;">Пропуск</th>
+                            <th data-client-sort="pass_changed_at" aria-sort="descending" style="cursor:pointer;">Изменён</th>
+                            <th data-client-sort="access_expires" style="cursor:pointer;">Истекает</th>
+                            <th data-client-sort="has_bot" style="cursor:pointer;">Боты</th>
+                            <th data-client-sort="has_yclients" style="cursor:pointer;">YClients</th>
+                            <th data-client-sort="notification_channels" style="cursor:pointer;">Уведомления</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -91,7 +102,7 @@
                     </div>
                 </div>
                 <div class="modal-buttons">
-                    <button type="button" onclick="closeModal()">Отмена</button>
+                    <button type="button" data-client-close>Отмена</button>
                     <button type="submit">Применить</button>
                 </div>
             </form>
@@ -99,11 +110,11 @@
     </div>
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ g.script_nonce }}">
         window.DEFAULT_BRANCH_ID = {{ admin_branch_id | tojson }};
         window.IS_SUPER = {{ 'true' if is_super else 'false' }};
     </script>
-<script>
+<script nonce="{{ g.script_nonce }}">
         window.BASE_URL = {{ (BASE_URL or "") | tojson }};
     </script>
 <script src="/static/js/client-notification-admin.js"></script>

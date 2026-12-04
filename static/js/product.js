@@ -1,37 +1,228 @@
 'use strict';
 (() => {
-    const $=id=>document.getElementById(id),node=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
-    const money=n=>(n/100).toLocaleString('ru-RU')+' ₽',date=n=>n?new Date(typeof n==='number'?n*1000:n).toLocaleString('ru-RU'):'Без срока';
-    const labels={trial:'Пробный период',legacy:'Без срока',active:'Активна',expired:'Истекла',suspended:'Приостановлена',gift:'Подарок',paid:'Оплачена',start:'Старт',business:'Бизнес',pro:'Про',awaiting_payment:'Ожидает оплаты'};
-    const label=v=>labels[v]||v||'—';
-    function notify(text,error=false){const target=$('productNotice');target.textContent=text;target.className='alert '+(error?'alert-error':'alert-info');}
-    async function request(path,data){const response=await fetch(path,{method:data===undefined?'GET':'POST',credentials:'same-origin',headers:data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:data===undefined?undefined:JSON.stringify(data)});const value=await response.json();if(!response.ok)throw Error(value.message||value.error||'Не удалось выполнить действие');return value;}
-    const run=fn=>async event=>{try{await fn(event);}catch(error){notify(error.message,true);}};
-    function stat(title,value){const card=node('div','','stat-card');card.append(node('div',title,'page-description'),node('strong',String(value)));return card;}
-    function option(select,value,text){const n=node('option',text);n.value=value;select.append(n);}
-    function row(table,values){const tr=document.createElement('tr');for(const value of values)tr.append(node('td',value));table.append(tr);}
-    function enhanceFilters(form){for(const select of form.querySelectorAll('select[multiple]')){
-        const wrapper=node('div','','product-filter-field'),title=select.parentNode.firstChild.textContent.trim(),heading=node('span',title),details=node('details','','multi-select'),summary=node('summary',''),caption=node('span',''),options=node('div','','multi-options'),search=node('input',''),list=node('div','','multi-option-list');
-        select.parentNode.replaceWith(wrapper);select.hidden=true;wrapper.append(heading,select,details);summary.append(caption);details.append(summary,options);search.type='search';search.placeholder='Найти';search.setAttribute('aria-label','Поиск: '+title);options.append(search,list);
-        const update=()=>{const chosen=[...select.selectedOptions];caption.textContent=chosen.length?chosen.length===1?chosen[0].textContent:'Выбрано: '+chosen.length:'Все';summary.setAttribute('aria-label',title+': '+caption.textContent);};
-        for(const option of select.options){const label=node('label',''),checkbox=node('input','');checkbox.type='checkbox';checkbox.checked=option.selected;label.append(checkbox,node('span',option.textContent));list.append(label);checkbox.onchange=()=>{if(select.name==='group_by'&&((!checkbox.checked&&select.selectedOptions.length===1)||(checkbox.checked&&select.selectedOptions.length>=3))){checkbox.checked=option.selected;return;}option.selected=checkbox.checked;select.dispatchEvent(new Event('change',{bubbles:true}));update();};}
-        search.oninput=()=>{for(const label of list.children)label.hidden=!label.textContent.toLocaleLowerCase().includes(search.value.toLocaleLowerCase());};details.ontoggle=()=>{if(details.open){for(const other of form.querySelectorAll('details.multi-select'))if(other!==details)other.open=false;search.focus();}};update();
-    }document.addEventListener('click',event=>{for(const details of form.querySelectorAll('details.multi-select[open]'))if(!details.contains(event.target))details.open=false;});}
-    if($('statisticsPage')){
-        const form=$('statisticsFilters');let last=null,optionNames={'role:admin':'Администратор','role:client':'Клиент','role:employee':'Сотрудник','role:guest':'Гость'};
-        function filters(){const result={};for(const field of form.elements){if(!field.name)continue;if(field.multiple){const values=[...field.selectedOptions].map(o=>o.value);if(values.length)result[field.name]=values;}else if(field.type==='checkbox')result[field.name]=field.checked;else result[field.name]=['from','to'].includes(field.name)?new Date(field.value).toISOString():field.value;}return result;}
-        async function report(event){event?.preventDefault();last=filters();const result=await request('/admin/api/statistics/query',last),s=result.summary;
-            $('statisticsSummary').replaceChildren(stat('Запросов',s.requests),stat('Команд',s.commands),stat('Зачтено квотой',s.charged_commands),stat('Новых клиентов',s.new_branch_clients),stat('В среднем за час',s.average_per_hour),stat('В среднем за сутки',s.average_per_day));
-            const header=node('tr','');for(const title of [...result.group_by.map(key=>key==='role'?'Роль':key),'Запросы','Команды','Квота','Пользователи','Отказы'])header.append(node('th',title));$('statisticsHead').replaceChildren(header);$('statisticsBody').replaceChildren();
-            for(const r of result.groups)row($('statisticsBody'),[...result.group_by.map(k=>optionNames[k+':'+r.dimensions[k]]||r.dimensions[k]),r.requests,r.commands,r.charged_commands,r.unique_people,r.denied]);
-            const chart=$('statisticsChart');chart.replaceChildren();const max=Math.max(1,...result.groups.map(r=>r.requests));if(!s.requests)chart.append(node("p","За выбранный период запросов нет","empty-state"));for(const r of (s.requests?result.groups.slice(0,90):[])){const bar=node('div','');bar.style.cssText='display:grid;grid-template-columns:140px 1fr 55px;gap:12px;align-items:center;margin:8px 0;font-size:12px';const fill=node('div','');fill.style.cssText='height:14px;min-width:1px;border-radius:5px;background:var(--lavender);width:'+r.requests/max*100+'%';bar.append(node('span',Object.entries(r.dimensions).map(([k,v])=>optionNames[k+':'+v]||v).join(' · ')),fill,node('span',String(r.requests)));chart.append(bar);}if(result.groups.length>90)chart.append(node('p','График показывает первые 90 групп; таблица и CSV содержат весь отчёт.'));
-            $('statisticsNotes').textContent=result.notes.join(' ')+' Начало достоверной истории: '+(result.coverage_from?date(result.coverage_from):'пока нет событий');
-            if(result.comparison){const change=result.comparison.changes;notify('К предыдущему равному периоду: запросы '+(change.requests>=0?'+':'')+change.requests+' · команды '+(change.charged_commands>=0?'+':'')+change.charged_commands+' · новые клиенты '+(change.new_branch_clients>=0?'+':'')+change.new_branch_clients);}}
-        form.onsubmit=run(report);$('statisticsSave').onclick=run(()=>{localStorage.setItem('gatebot-statistics-filters',JSON.stringify(filters()));notify('Фильтры сохранены в этом браузере');});
-        $('statisticsExport').onclick=run(async()=>{const response=await fetch('/admin/api/statistics/export',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify(filters())});if(!response.ok)throw Error('Не удалось сформировать CSV');const url=URL.createObjectURL(await response.blob()),a=node('a','');a.href=url;a.download='gatebot-statistics.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-        run(async()=>{const options=await request('/admin/api/product/options');for(const [key,items] of [['branches',options.branches],['clients',options.clients],['gates',options.gates]]){const select=form.elements[key];for(const item of items){option(select,item.id,item.name+(item.branch_id?' · '+item.branch_id:''));optionNames[(key==='branches'?'branch':key==='clients'?'client':'gate')+':'+item.id]=item.name;}}
-            const now=new Date(),before=new Date(now.getTime()-30*86400000),local=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);form.elements.to.value=local(now);form.elements.from.value=local(before);
-            try{const saved=JSON.parse(localStorage.getItem('gatebot-statistics-filters')||'null');if(saved)for(const [key,value] of Object.entries(saved)){const field=form.elements[key];if(!field)continue;if(field.multiple)for(const o of field.options)o.selected=value.includes(o.value);else if(field.type==='checkbox')field.checked=Boolean(value);else field.value=['from','to'].includes(key)?local(new Date(value)):value;}}catch{}
-            enhanceFilters(form);await report();})();
+    const form = document.getElementById('statisticsFilters');
+    if (!form) return;
+    const byId = id => document.getElementById(id);
+    const timeUnits = ['hour','day','week','month','year'];
+    const dimensions = {hour:'Час',day:'День',week:'Неделя',month:'Месяц',year:'Год',branch:'Филиал',client:'Клиент',role:'Роль',gate:'Ворота',source:'Канал',status:'Результат'};
+    const fields = {branch:'branches',client:'clients',role:'roles',gate:'gates',source:'sources',status:'statuses'};
+    const columnNames = {time:'Время',user:'Пользователь',branch:'Филиал',role:'Роль',channel:'Канал',gate:'Ворота',status:'Результат'};
+    const names = new Map(), syncPickers = new Map();
+    let activeTrend = 'day', lastReport, lastFilters, generation = 0, recordsGeneration = 0;
+    let chartPage = 0, detailPage = 1, sort = 'time', direction = 'desc';
+    const pageSize = 24;
+    function node(tag, text, cls) {
+        const el = document.createElement(tag); if (text != null) el.textContent = text; if (cls) el.className = cls; return el;
     }
+    function control(text, action, cls='stats-link') {
+        const el = node('button', text, cls); el.type = 'button'; el.onclick = action; return el;
+    }
+    function notice(text, error=false) {
+        const target = byId('productNotice'); target.textContent = text; target.className = text ? 'alert '+(error?'alert-error':'alert-info') : '';
+    }
+    function safe(fn) { return async event => { try { await fn(event); } catch (error) { notice(error.message,true); } }; }
+    async function request(url, data, csv=false) {
+        const options = {credentials:'same-origin',cache:'no-store'};
+        if (data) Object.assign(options, {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify(data)});
+        const response = await fetch(url,options);
+        if (!response.ok) throw Error((await response.json().catch(()=>({}))).message || 'Не удалось построить отчёт');
+        return csv ? response.blob() : response.json();
+    }
+    function local(date) { return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,19); }
+    function filters() {
+        const result = {};
+        for (const field of form.elements) {
+            if (!field.name) continue;
+            if (field.multiple) {
+                const values = Array.from(field.selectedOptions, o=>o.value);
+                if (values.length) result[field.name] = values;
+            } else if (['from','to'].includes(field.name)) result[field.name] = new Date(field.value).toISOString();
+            else result[field.name] = field.type==='checkbox' ? field.checked : field.value;
+        }
+        result.trend = activeTrend;
+        return result;
+    }
+    function enhance(select) {
+        const title=select.parentNode.firstChild.textContent.trim(), wrapper=node('div',null,'product-filter-field');
+        select.parentNode.replaceWith(wrapper); select.hidden=true;
+        const details=node('details',null,'multi-select'), summary=node('summary'), options=node('div',null,'multi-options'), search=node('input'), list=node('div',null,'multi-option-list');
+        search.type='search'; search.placeholder='Найти'; search.setAttribute('aria-label','Поиск: '+title);
+        wrapper.append(node('span',title),select,details); details.append(summary,options); options.append(search,list);
+        function sync() {
+            list.replaceChildren();
+            for (const opt of select.options) {
+                const label=node('label'), box=node('input'); box.type='checkbox'; box.checked=opt.selected;
+                label.append(box,node('span',opt.textContent)); list.append(label);
+                label.hidden=!opt.textContent.toLocaleLowerCase().includes(search.value.toLocaleLowerCase());
+                box.onchange=()=>{
+                    if (select.name==='group_by' && (box.checked?select.selectedOptions.length>=3:select.selectedOptions.length===1)) {box.checked=opt.selected; return;}
+                    opt.selected=box.checked;
+                    if(select.name==='group_by') activeTrend=Array.from(select.selectedOptions,o=>o.value).find(key=>timeUnits.includes(key))||activeTrend;
+                    caption();
+                };
+            }
+            caption();
+        }
+        function caption() {
+            const chosen=select.selectedOptions;
+            summary.textContent=chosen.length===1?chosen[0].textContent:chosen.length?'Выбрано: '+chosen.length:'Все';
+            summary.setAttribute('aria-label',title+': '+summary.textContent);
+        }
+        search.oninput=sync; details.ontoggle=()=>{
+            if (details.open) { for(const other of form.querySelectorAll('details[open]')) if(other!==details) other.open=false; search.focus(); }
+        };
+        syncPickers.set(select.name,sync); sync();
+    }
+    function setValues(name, values, missingLabel) {
+        const field=form.elements[name]; if(!field) return;
+        if(missingLabel && !Array.from(field.options).some(o=>o.value===values[0])) field.add(new Option(missingLabel,values[0]));
+        for(const opt of field.options) opt.selected=values.includes(opt.value);
+        syncPickers.get(name)?.();
+    }
+    function period(start,end) {
+        form.elements.from.value=local(start); form.elements.to.value=local(end);
+        form.elements.from.dataset.date=form.elements.from.value.slice(0,10);
+    }
+    function range(key) {
+        const end=new Date(), start=new Date(end);
+        start.setHours(0,0,0,0);
+        if(key==='yesterday') { end.setTime(+start); start.setDate(start.getDate()-1); }
+        if(key==='week') start.setDate(start.getDate()-6);
+        if(key==='month') start.setDate(start.getDate()-29);
+        if(key==='year') start.setDate(start.getDate()-364);
+        if(key==='thisMonth') start.setDate(1);
+        if(key==='lastMonth') {start.setDate(1); end.setTime(+start); start.setMonth(start.getMonth()-1);}
+        if(key==='thisYear') start.setMonth(0,1);
+        period(start,end);
+    }
+    function drillPeriod(bounds) {period(new Date(bounds[0]*1000),new Date(bounds[1]*1000)); return report();}
+    function drillFilter(dimension, value, text) {
+        setValues(fields[dimension],[value],text); return report();
+    }
+    function display(dimension,value) {
+        return names.get(dimension+':'+value) || value || '—';
+    }
+    function timeLabel(bounds,unit) {
+        const opts={hour:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'},day:{weekday:'short',day:'numeric',month:'short'},week:{day:'numeric',month:'short'},month:{month:'long',year:'numeric'},year:{year:'numeric'}};
+        return new Date(bounds[0]*1000).toLocaleString('ru-RU',{...opts[unit],timeZone:lastReport.timezone});
+    }
+    function pager(target,index,total,change) {
+        target.replaceChildren(); if(total<=1) return;
+        const prev=control('Назад',safe(()=>change(index-1)),'stats-chip'), next=control('Далее',safe(()=>change(index+1)),'stats-chip');
+        prev.disabled=index<=0; next.disabled=index>=total-1; target.append(prev,node('span',(index+1)+' / '+total),next);
+    }
+    function chart() {
+        const bins=lastReport.trend, chart=byId('statisticsChart'); chart.replaceChildren();
+        const bars=node('div',null,bins.length<=7?'stats-bars stats-bars-fit':'stats-bars'), max=Math.max(1,...bins.map(b=>Math.max(b.requests,b.previous||0)));
+        for(const bin of bins.slice(chartPage*pageSize,(chartPage+1)*pageSize)) {
+            const label=timeLabel(bin.period,lastFilters.trend), col=node('div',null,'stats-column'), plot=node('div',null,'stats-plot');
+            const current=control(String(bin.requests),safe(()=>drillPeriod(bin.period)),'stats-total'); current.title=label+' · перейти к периоду';
+            const bar=control('',safe(()=>drillPeriod(bin.period)),'stats-current'); bar.setAttribute('aria-label',label+' · '+bin.requests);
+            const comparable=Number.isFinite(bin.previous), common=comparable?Math.min(bin.requests,bin.previous):bin.requests;
+            bar.style.height=common*100/max+'%'; if(common>0) plot.append(bar);
+            if(comparable && bin.previous!==bin.requests) {
+                const diff=bin.requests-bin.previous;
+                const amount=bin.previous?(diff>0?'+':'')+(100*diff/bin.previous).toLocaleString('ru-RU',{maximumFractionDigits:1})+'%':'с нуля';
+                const delta=control(amount,safe(()=>drillPeriod(bin.previous_period)),'stats-delta '+(diff>0?'gain':'loss'));
+                delta.title='Предыдущий период: '+bin.previous+' · '+amount;
+                delta.style.height=Math.abs(diff)*100/max+'%'; plot.append(delta);
+            }
+            col.append(current,plot,control(label,safe(()=>drillPeriod(bin.period)),'stats-label')); bars.append(col);
+        }
+        chart.append(bars);
+        pager(byId('chartPages'),chartPage,Math.ceil(bins.length/pageSize),index=>{chartPage=index; chart();});
+        for(const b of document.querySelectorAll('[data-unit]')) b.setAttribute('aria-pressed',String(b.dataset.unit===lastFilters.trend));
+    }
+    function summary(result) {
+        const metrics={requests:'Запросов',commands:'Команд',charged_commands:'Зачтено квотой',new_branch_clients:'Новых клиентов',average_per_hour:'В среднем за час',average_per_day:'В среднем за сутки'};
+        byId('statisticsSummary').replaceChildren(...Object.entries(metrics).map(([key,title])=>{
+            const n=node('div',null,'stat-card'); n.append(node('div',title,'page-description'),node('strong',result.summary[key].toLocaleString('ru-RU',{maximumFractionDigits:2}))); return n;
+        }));
+        const head=node('tr'), body=byId('statisticsBody'), fragment=document.createDocumentFragment();
+        for(const title of [...result.group_by.map(k=>dimensions[k]||k),'Запросы','Команды','Квота','Пользователи','Отказы']) head.append(node('th',title));
+        byId('statisticsHead').replaceChildren(head);
+        const periods=new Map(result.trend.map(b=>[b.key,b.period]));
+        for(const group of result.groups) {
+            const tr=node('tr');
+            for(const dim of result.group_by) {
+                const value=group.dimensions[dim], td=node('td');
+                const bounds=group.period || (dim===lastFilters.trend && periods.get(value));
+                if(bounds) td.append(control(timeLabel(bounds,dim),safe(()=>drillPeriod(bounds))));
+                else if(form.elements[fields[dim]]) td.append(control(display(dim,value),safe(()=>drillFilter(dim,value,display(dim,value)))));
+                else td.textContent=display(dim,value);
+                tr.append(td);
+            }
+            for(const key of ['requests','commands','charged_commands','unique_people','denied']) {
+                const td=node('td'); if(group.period) td.append(control(group[key],safe(()=>drillPeriod(group.period)))); else td.textContent=group[key]; tr.append(td);
+            }
+            fragment.append(tr);
+        }
+        body.replaceChildren(fragment);
+        byId('statisticsNotes').textContent=result.notes.join(' ');
+    }
+    async function records() {
+        const id=++recordsGeneration, result=await request('/admin/api/statistics/records',{...lastFilters,commands_only:true,page:detailPage,sort,direction});
+        if(id!==recordsGeneration) return;
+        const head=byId('commandsHead'),body=byId('commandsBody'); head.replaceChildren(); body.replaceChildren();
+        for(const [key,title] of Object.entries(columnNames)) {
+            const th=node('th'); th.setAttribute('aria-sort',sort===key?(direction==='asc'?'ascending':'descending'):'none');
+            th.append(control(title+(sort===key?(direction==='asc'?' ↑':' ↓'):''),safe(async()=>{direction=sort===key&&direction==='asc'?'desc':'asc'; sort=key;detailPage=1;await records();})));
+            head.append(th);
+        }
+        for(const r of result.records) {
+            const tr=node('tr'); tr.append(node('td',new Date(r.happened_at*1000).toLocaleString('ru-RU',{timeZone:lastFilters.timezone})));
+            for(const [dim,key,text] of [['client',r.branch_client_id,r.user_name],['branch',r.branch_id,r.branch_name],['role',r.client_role,display('role',r.client_role)],['source',r.source,display('source',r.source)],['gate',r.gate_id,r.gate_name],['status',r.status,display('status',r.status)]]) {
+                const td=node('td');
+                if(key && form.elements[fields[dim]]) td.append(control(text,safe(()=>drillFilter(dim,key,text)))); else td.textContent=text;
+                if(dim==='client'&&r.profile) {const a=node('a',null,'stats-profile'); a.href=r.profile; a.title='Карточка пользователя';a.setAttribute('aria-label','Карточка пользователя · '+text); a.append(byId('statsProfileIcon').content.cloneNode(true));td.append(a);}
+                tr.append(td);
+            }
+            body.append(tr);
+        }
+        if(!result.total) {const td=node('td','За выбранный период команд нет.'); td.colSpan=7; const tr=node('tr');tr.append(td);body.append(tr);}
+        pager(byId('commandPages'),detailPage-1,Math.ceil(result.total/100),index=>{detailPage=index+1;return records();});
+    }
+    async function report() {
+        if (!form.reportValidity()) return;
+        const id=++generation, query=filters();
+        ++recordsGeneration;
+        const result=await request('/admin/api/statistics/query',query);
+        if(id!==generation) return;
+        lastReport=result;lastFilters=query;chartPage=0;detailPage=1;notice('');
+        summary(result); chart(); await records();
+    }
+    form.onsubmit=safe(event=>{event.preventDefault();return report();});
+    for(const b of form.querySelectorAll('[data-period]')) b.onclick=safe(()=>{range(b.dataset.period);return report();});
+    for(const b of document.querySelectorAll('[data-unit]')) b.onclick=safe(()=>{activeTrend=b.dataset.unit;setValues('group_by',[activeTrend]);return report();});
+    form.elements.from.onchange=({target})=>{
+        const date=target.value.slice(0,10);
+        if(date && date!==target.dataset.date) target.value=date+'T00:00';
+        target.dataset.date=date;
+    };
+    document.addEventListener('click',event=>{for(const menu of form.querySelectorAll('details[open]')) if(!menu.contains(event.target)) menu.open=false;});
+    byId('statisticsSave').onclick=safe(()=>{localStorage.setItem('gatebot-statistics-filters',JSON.stringify(filters()));notice('Фильтры сохранены в этом браузере');});
+    byId('statisticsExport').onclick=safe(async()=>{const blob=await request('/admin/api/statistics/export',filters(),true),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='gatebot-statistics.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+    safe(async()=>{
+        const catalog=await request('/admin/api/product/options');
+        for(const [dim,key] of Object.entries(fields)) {
+            const select=form.elements[key]; if(!select)continue;
+            for(const item of catalog[key]||[]) select.add(new Option(item.name+(item.branch_id?' · '+item.branch_id:''),item.id));
+            for(const opt of select.options) names.set(dim+':'+opt.value,opt.textContent);
+        }
+        range('month');
+        try {
+            const saved=JSON.parse(localStorage.getItem('gatebot-statistics-filters'));
+            for(const [k,v] of Object.entries(saved||{})) {
+                const field=form.elements[k]; if(!field)continue;
+                if(field.multiple&&Array.isArray(v))setValues(k,v);
+                else if(field.type==='checkbox')field.checked=v===true;
+                else if(['from','to'].includes(k))field.value=local(new Date(v));
+                else if(field.tagName==='SELECT')field.value=v;
+            }
+            if(timeUnits.includes(saved?.trend))activeTrend=saved.trend;
+        } catch {range('month');}
+        form.elements.from.dataset.date=form.elements.from.value.slice(0,10);
+        for(const field of form.querySelectorAll('select[multiple]')) enhance(field);
+        await report();
+    })();
 })();

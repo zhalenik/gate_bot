@@ -179,6 +179,7 @@ def create_blueprint(provider):
             return redirect(url_for('person.home'), code=303)
         return login_page(step='consent', documents=documents)
 
+    @bp.get('/person/home')
     @bp.get('/person')
     def home():
         phone = current_phone()
@@ -190,6 +191,22 @@ def create_blueprint(provider):
             discovery = progress(db, phone, identity.clock())
             person = identity.people.profile(phone)
         return render_template('person/home.html', client_page=True, person=person, discovery=discovery)
+
+    @bp.get('/person/manifest.webmanifest')
+    def manifest():
+        from branding import BrandingSettings
+        brand = BrandingSettings(_identity()).public_view()
+        return jsonify(id='/person/home', start_url='/person/home', scope='/', display='standalone',
+                       name='GateBot · Личный кабинет', short_name='GateBot', lang='ru',
+                       theme_color='#EFF0E8', background_color='#FFFFFF',
+                       icons=[{'src': brand[f'icon{size}_url'], 'sizes': f'{size}x{size}',
+                               'type': 'image/png', 'purpose': 'any'} for size in (192, 512)]), {
+                           'Content-Type': 'application/manifest+json'}
+
+    @bp.get('/person/sw.js')
+    def worker():
+        return current_app.send_static_file('pwa/person-sw.js'), {'Content-Type': 'application/javascript', 'Service-Worker-Allowed':'/person',
+                                                                 'Cache-Control': 'no-cache'}
 
     @bp.get('/person/discovery')
     def discovery_status():

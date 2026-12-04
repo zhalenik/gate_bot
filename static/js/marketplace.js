@@ -15,7 +15,8 @@
  const onboarding=branch=>state.auto_onboarding&&!(state.authenticated&&branch.accessible&&!branch.pending_verification);
  function tell(text){notice.hidden=false;notice.textContent=text;}
  async function post(url,body){
-  const response=await fetch(url+(window.marketplaceFrame?.query || ''),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(body)});
+  const proof=url==='/yclients/marketplace/code'?{'X-Registration-Proof':await window.registrationProof('marketplace_sms')}:{};
+  const response=await fetch(url+(window.marketplaceFrame?.query || ''),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',...proof,'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(body)});
   let data;
   try{data=await response.json();}catch(_){throw new Error('Не удалось получить ответ сервера. Обновите страницу, чтобы проверить состояние подключения.');}
   if(!response.ok){

@@ -45,6 +45,8 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
                     if remaining:
                         continue
                     label='🚧 '+label
+                    if platform == 'telegram' and button.get('index'):
+                        label = f"{label[:116]} ({button['index']})"
                 actions.append({'label':label,'callback':payload})
     pages=max(1,(len(actions)+19)//20)
     page=min(max(0,page),pages-1)
@@ -86,11 +88,25 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action):
         text+=f'\n⏱ Подождите {remaining} с'
     if pages>1:
         text+=f' Страница {page+1} из {pages}.'
+    if bot.workflows:
+        rows.sort(key=lambda row: any(action.get('callback','').startswith(('g:', 'b:')) for action in row))
     return text,rows,need_contact and not extras
 
 
 def fingerprint(text, keyboard):
     return hashlib.sha256(json.dumps([text, keyboard], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def is_current_menu(bot, user_id, message_id):
+    previous = bot.state.get_checkpoint(bot.namespace, 'menu:' + user_id, {})
+    return bool(message_id and previous.get('message_id') == message_id and not previous.get('workflow'))
+
+
+def access_rows(bot, platform, user_id):
+    """Keep the live branch selector or gate controls below the current task."""
+    _, rows, _ = gate_menu(bot, platform, str(user_id), 0, None,
+                           lambda kind, branch, button: f'{kind}:{branch}:{button}')
+    return [row for row in rows if any(action.get('callback', '').startswith(('g:', 'b:')) for action in row)]
 
 
 def next_refresh(service, platform, user_id):

@@ -5,8 +5,9 @@
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   let challenge, timer, resendAt = 0;
   async function post(action, payload) {
+    const proof = action === 'code' ? {'X-Registration-Proof':await window.registrationProof('join_sms')} : {};
     const response = await fetch(location.pathname + '/' + action, {method: 'POST', credentials: 'same-origin',
-      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf}, body: JSON.stringify(payload)});
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf, ...proof}, body: JSON.stringify(payload)});
     const result = await response.json();
     if (!response.ok) {
       if (result.retry_after) countdown(result.retry_after);

@@ -80,7 +80,9 @@ class LinkManager:
         has_removed = db is not None and db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='removed_guest_links'").fetchone()
         while True:
-            token = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(10))
+            # Keep URL and messenger payloads alphanumeric, with over 128 bits
+            # of randomness for newly issued bearer links.
+            token = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(22))
             if token in links:
                 continue
             if has_removed and db.execute('SELECT 1 FROM removed_guest_links WHERE digest=?',

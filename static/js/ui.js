@@ -10,7 +10,7 @@ document.addEventListener('keydown',event=>{
     }
     if(modal&&event.key==='Escape'&&!modal.dataset.dynamic){if(modal.id==='accessModal'&&typeof window.closeModal==='function')window.closeModal();else modal.style.display='none';}
 });
-document.querySelectorAll('th[onclick]').forEach(th=>{th.tabIndex=0;th.setAttribute('aria-sort','none');th.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();th.click();}});});
+document.querySelectorAll('th[data-client-sort]').forEach(th=>{th.tabIndex=0;th.setAttribute('aria-sort',th.getAttribute('aria-sort')||'none');th.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();th.click();}});});
 document.addEventListener('click',event=>{
     document.querySelectorAll('.account-menu[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});
 });

@@ -9,7 +9,7 @@ from password_recovery import PasswordRecovery
 from storage.sql_documents import read_document,write_document
 
 BROWSER='offline-browser-capability-1234567890'
-NEW_PASSWORD='new-offline-account-password'
+NEW_PASSWORD='New-offline-account-password-1'
 
 def request(state,phone=PHONE,browser=BROWSER):
     service=PasswordRecovery(state.service)

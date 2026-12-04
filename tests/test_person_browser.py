@@ -82,8 +82,8 @@ def test_sms_person_dashboard_and_returning_login(hours_web, browser_ui, monkeyp
     page.goto(origin + '/person')
     expect(page).to_have_url(origin + '/person/login')
     enter_sms()
-    expect(page.get_by_role('checkbox')).not_to_be_checked()
-    page.get_by_label('Даю согласие на обработку персональных данных').check()
+    assert all(not choice.is_checked() for choice in page.get_by_role('checkbox').all())
+    for choice in page.locator('[data-document-kind]').all(): choice.check()
     page.get_by_role('button', name='Создать личный кабинет').click()
     expect(page).to_have_url(origin + '/person')
     header = page.get_by_role('link', name=re.compile('Branch 12 '))
@@ -105,4 +105,4 @@ def test_sms_person_dashboard_and_returning_login(hours_web, browser_ui, monkeyp
     assert len(sent) == 2 and not site.calls and not errors
     with identity.product.connect() as db:
         assert db.execute("SELECT count(*) FROM registration_consent WHERE flow='person_registration' "
-                          "AND phone=? AND accepted IS NOT NULL", (phone,)).fetchone()[0] == 1
+                          "AND phone=? AND accepted IS NOT NULL", (phone,)).fetchone()[0] == 2

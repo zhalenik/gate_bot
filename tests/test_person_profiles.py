@@ -77,7 +77,7 @@ def test_web_consent_after_phone_proof_and_returning_login(identities):
     assert profile['id']==people.token_list()[0]['id']
     assert people.revoke_personal_token(phone) and people.authenticate(raw) is None
     with s.product.connect() as db:
-        assert db.execute('SELECT count(*) FROM registration_consent WHERE phone=? AND accepted IS NOT NULL',(phone,)).fetchone()[0]==1
+        assert db.execute('SELECT count(*) FROM registration_consent WHERE phone=? AND accepted IS NOT NULL',(phone,)).fetchone()[0]==2
 
 
 def test_directory_data_yields_to_person_fields_in_present_and_future_branches(identities):

@@ -1,5 +1,5 @@
 {
-  "catalog_version": "832dd2663a8b2cb79e83cfc4ee9dc806cf3bded9952a2499d38f1c518a829160",
+  "catalog_version": "bca906e3c991e531ee1d9fb166c870f9528422a79ace04e1af6c1d4dac8e79dd",
   "entries": [
     {
       "id": "theme-sidebar-0e4ee20f4ddc",
@@ -59,7 +59,7 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 109,
+          "line": 119,
           "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
           "property": "background",
           "context": ""
@@ -102,73 +102,87 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 13,
+          "line": 6,
+          "selector": ".profile-facts dt,.profile-facts small",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 19,
           "selector": "#branchOverview>label",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 17,
+          "line": 23,
           "selector": ".admin-content .sub-title",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".login-footer",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 57,
+          "line": 63,
           "selector": ".client-channel-empty",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 63,
+          "line": 73,
           "selector": ".client-branch-access-hint",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 83,
+          "line": 93,
           "selector": "#usersTableBody td::before",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 88,
+          "line": 98,
           "selector": "#clientDirectory .card-sort-controls",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 107,
+          "line": 117,
           "selector": ".admin-event-matrix thead th",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 117,
+          "line": 127,
           "selector": ".event-options small",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 151,
+          "line": 162,
           "selector": ".full-cabinet-bar .full-mobile-links>a,.full-cabinet-bar .account-menu>summary.icon-button",
           "property": "color",
           "context": "@media(max-width:759px)"
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 185,
+          "selector": ".branch-tour small",
+          "property": "color",
+          "context": ""
         },
         {
           "file": "static/css/appearance-editor.css",
@@ -633,6 +647,13 @@
           "context": ""
         },
         {
+          "file": "static/css/statistics.css",
+          "line": 26,
+          "selector": ".stats-label",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/support.css",
           "line": 4,
           "selector": ".support-dialog-heading p",
@@ -943,24 +964,31 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 48,
+          "line": 54,
           "selector": ".settings-workspace .btn-primary",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 49,
+          "line": 55,
           "selector": ".settings-workspace .btn-primary:hover",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 152,
+          "line": 163,
           "selector": ".full-cabinet-bar .full-mobile-links>a[aria-current],.full-cabinet-bar .account-menu[open]>summary.icon-button",
           "property": "background",
           "context": "@media(max-width:759px)"
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 187,
+          "selector": ".branch-tour-target",
+          "property": "outline",
+          "context": ""
         },
         {
           "file": "static/css/billing.css",
@@ -1026,6 +1054,13 @@
           "context": ""
         },
         {
+          "file": "static/css/branch-hours.css",
+          "line": 24,
+          "selector": "#settingsButtons .row-grip.moving",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/help.css",
           "line": 6,
           "selector": ".help-category[aria-pressed=true]",
@@ -1065,6 +1100,20 @@
           "line": 10,
           "selector": ".palette-usage-list li",
           "property": "border-left",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 11,
+          "selector": ".stats-chip[aria-pressed=true]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 20,
+          "selector": ".stats-current",
+          "property": "background",
           "context": ""
         },
         {
@@ -1196,21 +1245,14 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 56,
+          "line": 62,
           "selector": ".client-channel-mini",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 60,
-          "selector": ".client-role-badge",
-          "property": "background",
-          "context": ""
-        },
-        {
-          "file": "static/css/admin.css",
-          "line": 62,
+          "line": 72,
           "selector": ".client-role-details",
           "property": "background",
           "context": ""
@@ -1282,6 +1324,13 @@
           "file": "static/css/palette.css",
           "line": 6,
           "selector": ".palette-demo-field input",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 8,
+          "selector": ".stats-chip",
           "property": "background",
           "context": ""
         },
@@ -1435,122 +1484,136 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 2,
+          "selector": ".btn-pass-blocked",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 25,
           "selector": ".filter-section input,.filter-section select,.admin-form input:not([type=checkbox]):not([type=radio]),.admin-form select,.admin-form textarea,.form-group input:not([type=checkbox]):not([type=radio]),.form-group select,.form-group textarea,.modal input:not([type=checkbox]):not([type=radio]),.modal select,.link-box input,.panel input:not([type=checkbox]):not([type=radio]),.panel select",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 38,
+          "line": 44,
           "selector": "#modemCards legend",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 45,
+          "line": 51,
           "selector": ".settings-workspace",
           "property": "--muted",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 45,
+          "line": 51,
           "selector": ".settings-workspace",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 46,
+          "line": 52,
           "selector": ".settings-workspace :is(h1,h2,h3,p,small,label,legend,summary,strong,span,code,a,input,select,option,textarea,button,.alert)",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 47,
+          "line": 53,
           "selector": ".settings-workspace :is(input,textarea)::placeholder",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 48,
+          "line": 54,
           "selector": ".settings-workspace .btn-primary",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 55,
+          "line": 61,
           "selector": ".client-notifications-status",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 60,
-          "selector": ".client-role-badge",
-          "property": "color",
+          "line": 70,
+          "selector": "#clientDirectory td[data-label=\"Выбрать\"] input,#selectAllClients",
+          "property": "accent-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 101,
+          "line": 111,
           "selector": ".app-bar .brand-scope",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 104,
+          "line": 114,
           "selector": ".admin-event-matrix",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 111,
+          "line": 121,
           "selector": ".admin-event-matrix input:checked,.event-options input:checked",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 111,
+          "line": 121,
           "selector": ".admin-event-matrix input:checked,.event-options input:checked",
           "property": "border-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 115,
+          "line": 125,
           "selector": ".event-channel-dialog",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 134,
+          "line": 144,
           "selector": ".users-table .client-name-link",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 142,
+          "line": 152,
           "selector": ".event-mobile-title",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 152,
+          "line": 163,
           "selector": ".full-cabinet-bar .full-mobile-links>a[aria-current],.full-cabinet-bar .account-menu[open]>summary.icon-button",
           "property": "color",
           "context": "@media(max-width:759px)"
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 182,
+          "selector": ".branch-tour",
+          "property": "color",
+          "context": ""
         },
         {
           "file": "static/css/billing.css",
@@ -1676,6 +1739,13 @@
           "line": 7,
           "selector": ".branch-tabs button:focus-visible",
           "property": "outline",
+          "context": ""
+        },
+        {
+          "file": "static/css/branch-hours.css",
+          "line": 23,
+          "selector": "#settingsButtons td:first-child .row-grip",
+          "property": "color",
           "context": ""
         },
         {
@@ -1848,8 +1918,22 @@
         },
         {
           "file": "static/css/person.css",
-          "line": 11,
+          "line": 12,
           "selector": ".person-form>label input,.person-key",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 8,
+          "selector": ".stats-chip",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 31,
+          "selector": ".stats-profile",
           "property": "color",
           "context": ""
         },
@@ -2276,63 +2360,63 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".is-unread .notification-icon",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 12,
+          "line": 18,
           "selector": "#identityPage .panel>a,#identityPage .admin-content>p>a",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-primary,.btn-success",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-icon:hover",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": "input[type=checkbox],input[type=radio]",
           "property": "accent-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 20,
-          "selector": ".users-table th[onclick]:hover",
+          "line": 26,
+          "selector": ".users-table th[data-client-sort]:hover",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table input[type=checkbox]:checked",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-buttons button:last-child:not(.btn-deny)",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".login-footer a",
           "property": "color",
           "context": ""
@@ -2565,28 +2649,28 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-deny",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-buttons .btn-deny",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".password-match.error",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".password-strength.weak",
           "property": "color",
           "context": ""
@@ -2628,7 +2712,7 @@
         },
         {
           "file": "static/css/person.css",
-          "line": 18,
+          "line": 19,
           "selector": ".person-error",
           "property": "color",
           "context": ""
@@ -2720,59 +2804,66 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 37,
+          "line": 43,
           "selector": "#modemCards fieldset",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 51,
+          "line": 57,
           "selector": ".settings-toolbar",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 55,
+          "line": 61,
           "selector": ".client-notifications-status",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 81,
+          "line": 91,
           "selector": "#usersTableBody tr",
           "property": "background",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 110,
+          "line": 120,
           "selector": ".admin-event-matrix input[type=checkbox]::after,.event-options input[type=checkbox]::after",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 115,
+          "line": 125,
           "selector": ".event-channel-dialog",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 119,
+          "line": 129,
           "selector": ".admin-push-offer",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 148,
+          "line": 158,
           "selector": "body .full-cabinet-bar",
           "property": "background",
           "context": "@media(max-width:759px)"
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 182,
+          "selector": ".branch-tour",
+          "property": "background",
+          "context": ""
         },
         {
           "file": "static/css/appearance-editor.css",
@@ -2869,6 +2960,13 @@
           "file": "static/css/branch-hours.css",
           "line": 4,
           "selector": ".branch-tabs",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/branch-hours.css",
+          "line": 23,
+          "selector": "#settingsButtons td:first-child .row-grip",
           "property": "background",
           "context": ""
         },
@@ -3070,7 +3168,7 @@
         },
         {
           "file": "static/css/person.css",
-          "line": 11,
+          "line": 12,
           "selector": ".person-form>label input,.person-key",
           "property": "background",
           "context": ""
@@ -3176,150 +3274,157 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 6,
+          "selector": ".profile-facts div",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 11,
           "selector": ".notification-item",
           "property": "border-bottom",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 12,
+          "line": 18,
           "selector": "#identityContent>.admin-form+.admin-form",
           "property": "border-top",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 13,
+          "line": 19,
           "selector": "#creditForm",
           "property": "border-top",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table-container",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table th",
           "property": "border-bottom",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".log-item",
           "property": "border-bottom",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 26,
+          "line": 32,
           "selector": ".branch-logo-editor img",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 37,
+          "line": 43,
           "selector": "#modemCards fieldset",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 55,
+          "line": 61,
           "selector": ".client-notifications-status",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 60,
-          "selector": ".client-role-badge",
-          "property": "border",
-          "context": ""
-        },
-        {
-          "file": "static/css/admin.css",
-          "line": 62,
+          "line": 72,
           "selector": ".client-role-details",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 70,
+          "line": 80,
           "selector": ".settings-reset",
           "property": "border-top",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 81,
+          "line": 91,
           "selector": "#usersTableBody tr",
           "property": "border",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 85,
+          "line": 95,
           "selector": "#usersTableBody td[data-label=\"Действия\"]",
           "property": "border-top",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 105,
+          "line": 115,
           "selector": ".admin-event-matrix th,.admin-event-matrix td",
           "property": "border-bottom",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 109,
+          "line": 119,
           "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
-          "property": "border",
-          "context": ""
-        },
-        {
-          "file": "static/css/admin.css",
-          "line": 109,
-          "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
-          "property": "background",
-          "context": ""
-        },
-        {
-          "file": "static/css/admin.css",
-          "line": 115,
-          "selector": ".event-channel-dialog",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
           "line": 119,
+          "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 125,
+          "selector": ".event-channel-dialog",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 129,
           "selector": ".admin-push-offer",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 134,
+          "line": 144,
           "selector": ".users-table .client-name-link",
           "property": "text-decoration-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 148,
+          "line": 158,
           "selector": "body .full-cabinet-bar",
           "property": "border-top",
           "context": "@media(max-width:759px)"
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 182,
+          "selector": ".branch-tour",
+          "property": "border",
+          "context": ""
         },
         {
           "file": "static/css/appearance-editor.css",
@@ -3470,7 +3575,21 @@
         },
         {
           "file": "static/css/branch-hours.css",
-          "line": 22,
+          "line": 20,
+          "selector": ".branch-modem-row+.branch-modem-row,.branch-phone-list li+li",
+          "property": "border-top",
+          "context": ""
+        },
+        {
+          "file": "static/css/branch-hours.css",
+          "line": 23,
+          "selector": "#settingsButtons td:first-child .row-grip",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/branch-hours.css",
+          "line": 34,
           "selector": ".branch-hours-day",
           "property": "border",
           "context": ""
@@ -3757,16 +3876,30 @@
         },
         {
           "file": "static/css/person.css",
-          "line": 11,
+          "line": 12,
           "selector": ".person-form>label input,.person-key",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/person.css",
-          "line": 12,
+          "line": 13,
           "selector": ".person-section",
           "property": "border-top",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 8,
+          "selector": ".stats-chip",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 18,
+          "selector": ".stats-plot",
+          "property": "border-bottom",
           "context": ""
         },
         {
@@ -4052,7 +4185,7 @@
         },
         {
           "file": "static/css/person.css",
-          "line": 16,
+          "line": 17,
           "selector": ".person-branch",
           "property": "background",
           "context": ""
@@ -4179,63 +4312,63 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".is-unread .notification-icon",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 12,
+          "line": 18,
           "selector": "#identityPage .panel>a,#identityPage .admin-content>p>a",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-primary,.btn-success",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-icon:hover",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": "input[type=checkbox],input[type=radio]",
           "property": "accent-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 20,
-          "selector": ".users-table th[onclick]:hover",
+          "line": 26,
+          "selector": ".users-table th[data-client-sort]:hover",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table input[type=checkbox]:checked",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-buttons button:last-child:not(.btn-deny)",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".login-footer a",
           "property": "color",
           "context": ""
@@ -4432,21 +4565,21 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".password-requirements .valid,.password-match.success",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".password-strength.strong",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 56,
+          "line": 62,
           "selector": ".client-channel-mini",
           "property": "color",
           "context": ""
@@ -4840,6 +4973,116 @@
           "file": "static/css/office.css",
           "line": 18,
           "selector": ".office-page .segmented-control [aria-current]",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "statistics-color-d5d0fd792873",
+      "css_var": "--gb-color-statistics-color-d5d0fd792873",
+      "label": "Текст · .stats-delta",
+      "group": "statistics",
+      "source_value": "#132419",
+      "default": "#132419",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/statistics.css",
+          "line": 21,
+          "selector": ".stats-delta",
+          "property": "color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "statistics-color-679cf2962711",
+      "css_var": "--gb-color-statistics-color-679cf2962711",
+      "label": "Текст · .stats-delta.loss",
+      "group": "statistics",
+      "source_value": "#4f1411",
+      "default": "#4F1411",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/statistics.css",
+          "line": 23,
+          "selector": ".stats-delta.loss",
+          "property": "color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "statistics-background-74c3420bcc69",
+      "css_var": "--gb-color-statistics-background-74c3420bcc69",
+      "label": "Фон · .stats-current",
+      "group": "statistics",
+      "source_value": "#c1bcdc",
+      "default": "#C1BCDC",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/statistics.css",
+          "line": 20,
+          "selector": ".stats-current",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "statistics-background-fed058622701",
+      "css_var": "--gb-color-statistics-background-fed058622701",
+      "label": "Фон · .stats-delta.gain",
+      "group": "statistics",
+      "source_value": "#9cd8ac",
+      "default": "#9CD8AC",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/statistics.css",
+          "line": 22,
+          "selector": ".stats-delta.gain",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "statistics-background-018a23f0678f",
+      "css_var": "--gb-color-statistics-background-018a23f0678f",
+      "label": "Фон · .stats-delta.loss",
+      "group": "statistics",
+      "source_value": "#f4aaa3",
+      "default": "#F4AAA3",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/statistics.css",
+          "line": 23,
+          "selector": ".stats-delta.loss",
           "property": "background",
           "context": ""
         }
@@ -6972,7 +7215,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 45,
+          "line": 51,
           "selector": ".settings-workspace",
           "property": "--muted",
           "context": ""
@@ -6994,7 +7237,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".notification-item.is-unread",
           "property": "border-bottom-color",
           "context": ""
@@ -7016,7 +7259,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table td",
           "property": "border-bottom",
           "context": ""
@@ -7038,7 +7281,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 17,
+          "line": 23,
           "selector": ".admin-content",
           "property": "border",
           "context": ""
@@ -7060,7 +7303,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert",
           "property": "border",
           "context": ""
@@ -7082,7 +7325,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-error,.alert-danger",
           "property": "border-color",
           "context": ""
@@ -7104,7 +7347,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-success",
           "property": "border-color",
           "context": ""
@@ -7126,7 +7369,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 26,
+          "line": 32,
           "selector": ".branch-logo-editor img",
           "property": "border",
           "context": ""
@@ -7148,7 +7391,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-primary,.btn-success",
           "property": "border",
           "context": ""
@@ -7170,7 +7413,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".filter-section input,.filter-section select,.admin-form input:not([type=checkbox]):not([type=radio]),.admin-form select,.admin-form textarea,.form-group input:not([type=checkbox]):not([type=radio]),.form-group select,.form-group textarea,.modal input:not([type=checkbox]):not([type=radio]),.modal select,.link-box input,.panel input:not([type=checkbox]):not([type=radio]),.panel select",
           "property": "border",
           "context": ""
@@ -7192,7 +7435,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".filter-section input:focus,.filter-section select:focus,.form-group input:focus,.form-group select:focus,.form-group textarea:focus",
           "property": "border-color",
           "context": ""
@@ -7214,7 +7457,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".info-box",
           "property": "border",
           "context": ""
@@ -7236,7 +7479,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".link-result-sidebar",
           "property": "border",
           "context": ""
@@ -7258,7 +7501,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".login-card",
           "property": "border",
           "context": ""
@@ -7280,7 +7523,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-content",
           "property": "border",
           "context": ""
@@ -7302,7 +7545,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table td select,.users-table td input:not([type=checkbox])",
           "property": "border",
           "context": ""
@@ -7324,7 +7567,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 12,
+          "line": 18,
           "selector": "#identityContent .checkbox-label",
           "property": "color",
           "context": ""
@@ -7346,7 +7589,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 12,
+          "line": 18,
           "selector": "#identityContent p",
           "property": "color",
           "context": ""
@@ -7368,7 +7611,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 12,
+          "line": 18,
           "selector": "#identityPage .panel>p",
           "property": "color",
           "context": ""
@@ -7390,7 +7633,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": "#noLogs",
           "property": "color",
           "context": ""
@@ -7412,7 +7655,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 13,
+          "line": 19,
           "selector": "#planCards h3",
           "property": "color",
           "context": ""
@@ -7434,7 +7677,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 13,
+          "line": 19,
           "selector": "#planCards p",
           "property": "color",
           "context": ""
@@ -7456,7 +7699,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 13,
+          "line": 19,
           "selector": "#statisticsFilters .filter-section>label,#subscriptionPage .filter-section>label",
           "property": "color",
           "context": ""
@@ -7478,7 +7721,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert",
           "property": "color",
           "context": ""
@@ -7500,7 +7743,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-error,.alert-danger",
           "property": "color",
           "context": ""
@@ -7522,7 +7765,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-info",
           "property": "color",
           "context": ""
@@ -7544,7 +7787,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-success",
           "property": "color",
           "context": ""
@@ -7566,7 +7809,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 28,
+          "line": 34,
           "selector": ".branch-logo-editor input[type=file]::file-selector-button",
           "property": "color",
           "context": ""
@@ -7588,7 +7831,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-action",
           "property": "color",
           "context": ""
@@ -7610,8 +7853,30 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-icon",
+          "property": "color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-color-c563086a370b",
+      "css_var": "--gb-color-admin-color-c563086a370b",
+      "label": "Текст · .btn-pass-blocked",
+      "group": "Кабинет и таблицы",
+      "source_value": "white",
+      "default": "#FFFFFF",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 2,
+          "selector": ".btn-pass-blocked",
           "property": "color",
           "context": ""
         }
@@ -7632,7 +7897,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-denied",
           "property": "color",
           "context": ""
@@ -7654,7 +7919,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-multi",
           "property": "color",
           "context": ""
@@ -7676,7 +7941,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-one",
           "property": "color",
           "context": ""
@@ -7698,7 +7963,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-permanent",
           "property": "color",
           "context": ""
@@ -7720,8 +7985,96 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-primary,.btn-success",
+          "property": "color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-color-69d94e5b3ccb",
+      "css_var": "--gb-color-admin-color-69d94e5b3ccb",
+      "label": "Текст · .client-role-badge.role-admin",
+      "group": "Кабинет и таблицы",
+      "source_value": "#513e70",
+      "default": "#513E70",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 68,
+          "selector": ".client-role-badge.role-admin",
+          "property": "color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-color-bf9175a90502",
+      "css_var": "--gb-color-admin-color-bf9175a90502",
+      "label": "Текст · .client-role-badge.role-client",
+      "group": "Кабинет и таблицы",
+      "source_value": "#245673",
+      "default": "#245673",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 67,
+          "selector": ".client-role-badge.role-client",
+          "property": "color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-color-0594e76f4907",
+      "css_var": "--gb-color-admin-color-0594e76f4907",
+      "label": "Текст · .client-role-badge.role-employee",
+      "group": "Кабинет и таблицы",
+      "source_value": "#235a46",
+      "default": "#235A46",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 67,
+          "selector": ".client-role-badge.role-employee",
+          "property": "color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-color-d74f7ab5dcf8",
+      "css_var": "--gb-color-admin-color-d74f7ab5dcf8",
+      "label": "Текст · .client-role-badge.role-guest",
+      "group": "Кабинет и таблицы",
+      "source_value": "#79572c",
+      "default": "#79572C",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 68,
+          "selector": ".client-role-badge.role-guest",
           "property": "color",
           "context": ""
         }
@@ -7742,7 +8095,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".form-group label",
           "property": "color",
           "context": ""
@@ -7764,7 +8117,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".form-group small,.form-hint",
           "property": "color",
           "context": ""
@@ -7786,7 +8139,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".info-box",
           "property": "color",
           "context": ""
@@ -7808,7 +8161,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".log-details",
           "property": "color",
           "context": ""
@@ -7830,7 +8183,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".log-time",
           "property": "color",
           "context": ""
@@ -7852,7 +8205,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".log-type",
           "property": "color",
           "context": ""
@@ -7874,7 +8227,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".log-type.error",
           "property": "color",
           "context": ""
@@ -7896,7 +8249,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-buttons button",
           "property": "color",
           "context": ""
@@ -7918,7 +8271,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-buttons button:last-child:not(.btn-deny)",
           "property": "color",
           "context": ""
@@ -7940,7 +8293,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-form-content",
           "property": "color",
           "context": ""
@@ -7962,7 +8315,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".notification-heading time",
           "property": "color",
           "context": ""
@@ -7984,7 +8337,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".notification-icon",
           "property": "color",
           "context": ""
@@ -8006,7 +8359,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".notification-read",
           "property": "color",
           "context": ""
@@ -8028,7 +8381,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".notification-text",
           "property": "color",
           "context": ""
@@ -8050,7 +8403,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".password-requirements",
           "property": "color",
           "context": ""
@@ -8072,7 +8425,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 12,
+          "line": 18,
           "selector": ".product-filter-field",
           "property": "color",
           "context": ""
@@ -8094,7 +8447,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".segmented-control button",
           "property": "color",
           "context": ""
@@ -8116,7 +8469,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".segmented-control button[aria-pressed=true]",
           "property": "color",
           "context": ""
@@ -8138,7 +8491,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table td",
           "property": "color",
           "context": ""
@@ -8160,7 +8513,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table td select,.users-table td input:not([type=checkbox])",
           "property": "color",
           "context": ""
@@ -8182,7 +8535,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table td:first-child",
           "property": "color",
           "context": ""
@@ -8204,7 +8557,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table td[data-label=Боты]",
           "property": "color",
           "context": ""
@@ -8226,7 +8579,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table th",
           "property": "color",
           "context": ""
@@ -8248,7 +8601,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 17,
+          "line": 23,
           "selector": ".admin-content",
           "property": "box-shadow",
           "context": ""
@@ -8270,7 +8623,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 16,
+          "line": 22,
           "selector": ".admin-toast",
           "property": "box-shadow",
           "context": ""
@@ -8292,7 +8645,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".login-card",
           "property": "box-shadow",
           "context": ""
@@ -8314,7 +8667,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-content",
           "property": "box-shadow",
           "context": ""
@@ -8336,7 +8689,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".segmented-control button[aria-pressed=true]",
           "property": "box-shadow",
           "context": ""
@@ -8358,7 +8711,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table input[type=checkbox]::after",
           "property": "box-shadow",
           "context": ""
@@ -8380,7 +8733,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 77,
+          "line": 87,
           "selector": "#clientDirectory .users-table-container",
           "property": "background",
           "context": "@media(max-width:759px)"
@@ -8402,7 +8755,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 13,
+          "line": 19,
           "selector": "#planCards .stat-card",
           "property": "background",
           "context": ""
@@ -8424,7 +8777,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 13,
+          "line": 19,
           "selector": "#planCards .stat-card",
           "property": "background",
           "context": ""
@@ -8446,7 +8799,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 17,
+          "line": 23,
           "selector": ".admin-content",
           "property": "background",
           "context": ""
@@ -8468,7 +8821,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert",
           "property": "background",
           "context": ""
@@ -8490,7 +8843,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-error,.alert-danger",
           "property": "background",
           "context": ""
@@ -8512,7 +8865,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-info",
           "property": "background",
           "context": ""
@@ -8534,8 +8887,96 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".alert-success",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-ae3b14b867d9",
+      "css_var": "--gb-color-admin-background-ae3b14b867d9",
+      "label": "Фон · .bot-health :is([data-state=delayed],[data-state=queued]) i",
+      "group": "Кабинет и таблицы",
+      "source_value": "#b27612",
+      "default": "#B27612",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 5,
+          "selector": ".bot-health :is([data-state=delayed],[data-state=queued]) i",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-489b21ba1608",
+      "css_var": "--gb-color-admin-background-489b21ba1608",
+      "label": "Фон · .bot-health [data-state=error] i",
+      "group": "Кабинет и таблицы",
+      "source_value": "#c03336",
+      "default": "#C03336",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 5,
+          "selector": ".bot-health [data-state=error] i",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-5454e610f9e2",
+      "css_var": "--gb-color-admin-background-5454e610f9e2",
+      "label": "Фон · .bot-health [data-state=ok] i",
+      "group": "Кабинет и таблицы",
+      "source_value": "#21834c",
+      "default": "#21834C",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 5,
+          "selector": ".bot-health [data-state=ok] i",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-9ce4dcd32f35",
+      "css_var": "--gb-color-admin-background-9ce4dcd32f35",
+      "label": "Фон · .bot-health i",
+      "group": "Кабинет и таблицы",
+      "source_value": "#858991",
+      "default": "#858991",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 4,
+          "selector": ".bot-health i",
           "property": "background",
           "context": ""
         }
@@ -8556,7 +8997,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 26,
+          "line": 32,
           "selector": ".branch-logo-editor img",
           "property": "background",
           "context": ""
@@ -8578,8 +9019,30 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 28,
+          "line": 34,
           "selector": ".branch-logo-editor input[type=file]::file-selector-button",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-f6d765d2bc59",
+      "css_var": "--gb-color-admin-background-f6d765d2bc59",
+      "label": "Фон · .branch-tour::backdrop",
+      "group": "Кабинет и таблицы",
+      "source_value": "rgb(12 15 20 / 55%)",
+      "default": "#0C0F148C",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 183,
+          "selector": ".branch-tour::backdrop",
           "property": "background",
           "context": ""
         }
@@ -8600,7 +9063,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-action",
           "property": "background",
           "context": ""
@@ -8622,7 +9085,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-action:hover",
           "property": "background",
           "context": ""
@@ -8644,7 +9107,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-deny",
           "property": "background",
           "context": ""
@@ -8666,7 +9129,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-deny:hover",
           "property": "background",
           "context": ""
@@ -8688,8 +9151,30 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-icon:hover",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-5c7c82bbb5a6",
+      "css_var": "--gb-color-admin-background-5c7c82bbb5a6",
+      "label": "Фон · .btn-pass-blocked",
+      "group": "Кабинет и таблицы",
+      "source_value": "#252930",
+      "default": "#252930",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 2,
+          "selector": ".btn-pass-blocked",
           "property": "background",
           "context": ""
         }
@@ -8710,7 +9195,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-denied",
           "property": "background",
           "context": ""
@@ -8732,7 +9217,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-multi",
           "property": "background",
           "context": ""
@@ -8754,7 +9239,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-one",
           "property": "background",
           "context": ""
@@ -8776,7 +9261,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".btn-pass-permanent",
           "property": "background",
           "context": ""
@@ -8798,8 +9283,96 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 18,
+          "line": 24,
           "selector": ".btn-primary:hover,.btn-success:hover",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-e748f29d2b8e",
+      "css_var": "--gb-color-admin-background-e748f29d2b8e",
+      "label": "Фон · .client-role-badge.role-admin",
+      "group": "Кабинет и таблицы",
+      "source_value": "#e8e1f4",
+      "default": "#E8E1F4",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 68,
+          "selector": ".client-role-badge.role-admin",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-90c2452ec237",
+      "css_var": "--gb-color-admin-background-90c2452ec237",
+      "label": "Фон · .client-role-badge.role-client",
+      "group": "Кабинет и таблицы",
+      "source_value": "#e3f0f7",
+      "default": "#E3F0F7",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 67,
+          "selector": ".client-role-badge.role-client",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-b78602f835db",
+      "css_var": "--gb-color-admin-background-b78602f835db",
+      "label": "Фон · .client-role-badge.role-employee",
+      "group": "Кабинет и таблицы",
+      "source_value": "#dceee4",
+      "default": "#DCEEE4",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 67,
+          "selector": ".client-role-badge.role-employee",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "admin-background-20a23848cdc8",
+      "css_var": "--gb-color-admin-background-20a23848cdc8",
+      "label": "Фон · .client-role-badge.role-guest",
+      "group": "Кабинет и таблицы",
+      "source_value": "#f8ecd5",
+      "default": "#F8ECD5",
+      "editable": true,
+      "status_color": true,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/admin.css",
+          "line": 68,
+          "selector": ".client-role-badge.role-guest",
           "property": "background",
           "context": ""
         }
@@ -8820,7 +9393,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".filter-section input,.filter-section select,.admin-form input:not([type=checkbox]):not([type=radio]),.admin-form select,.admin-form textarea,.form-group input:not([type=checkbox]):not([type=radio]),.form-group select,.form-group textarea,.modal input:not([type=checkbox]):not([type=radio]),.modal select,.link-box input,.panel input:not([type=checkbox]):not([type=radio]),.panel select",
           "property": "background",
           "context": ""
@@ -8842,7 +9415,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".filter-section input:focus,.filter-section select:focus,.form-group input:focus,.form-group select:focus,.form-group textarea:focus",
           "property": "background",
           "context": ""
@@ -8864,7 +9437,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".info-box",
           "property": "background",
           "context": ""
@@ -8886,7 +9459,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".is-unread .notification-icon",
           "property": "background",
           "context": ""
@@ -8908,7 +9481,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 19,
+          "line": 25,
           "selector": ".link-result-sidebar",
           "property": "background",
           "context": ""
@@ -8930,7 +9503,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".log-type",
           "property": "background",
           "context": ""
@@ -8952,7 +9525,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".log-type.error",
           "property": "background",
           "context": ""
@@ -8974,7 +9547,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 22,
+          "line": 28,
           "selector": ".login-card",
           "property": "background",
           "context": ""
@@ -8996,7 +9569,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal",
           "property": "background",
           "context": ""
@@ -9018,7 +9591,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-buttons .btn-deny",
           "property": "background",
           "context": ""
@@ -9040,7 +9613,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-buttons button",
           "property": "background",
           "context": ""
@@ -9062,7 +9635,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 21,
+          "line": 27,
           "selector": ".modal-content",
           "property": "background",
           "context": ""
@@ -9084,7 +9657,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".notification-icon",
           "property": "background",
           "context": ""
@@ -9106,7 +9679,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".notification-item.is-unread",
           "property": "background",
           "context": ""
@@ -9128,7 +9701,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".segmented-control",
           "property": "background",
           "context": ""
@@ -9150,7 +9723,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 5,
+          "line": 11,
           "selector": ".segmented-control button[aria-pressed=true]",
           "property": "background",
           "context": ""
@@ -9172,7 +9745,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 134,
+          "line": 144,
           "selector": ".users-table .client-name-link",
           "property": "background",
           "context": ""
@@ -9194,7 +9767,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table input[type=checkbox]",
           "property": "background",
           "context": ""
@@ -9216,7 +9789,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table input[type=checkbox]::after",
           "property": "background",
           "context": ""
@@ -9238,7 +9811,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table tbody tr:hover",
           "property": "background",
           "context": ""
@@ -9260,7 +9833,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table td select,.users-table td input:not([type=checkbox])",
           "property": "background",
           "context": ""
@@ -9282,7 +9855,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 20,
+          "line": 26,
           "selector": ".users-table th",
           "property": "background",
           "context": ""

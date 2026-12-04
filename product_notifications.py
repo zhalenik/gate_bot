@@ -17,6 +17,7 @@ from storage.sql_documents import read_document
 
 
 TITLES = {
+    'transport_lost':'Соединение потеряно', 'transport_recovered':'Соединение восстановлено',
     'client_message': 'Сообщение клиента', 'pass_requested': 'Клиент запрашивает пропуск',
     'pass_request_auto_granted': 'Пропуск под запрос выдан автоматически',
     'gate_requested': 'Запрос открытия ворот', 'gate_denied': 'Доступ к воротам отклонён',
@@ -27,6 +28,7 @@ TITLES = {
     'delivery_failed': 'Уведомление не отправлено', 'subscription_expiring': 'Подписка скоро закончится',
     'subscription_expired': 'Подписка закончилась', 'quota_warning': 'Квота подходит к концу',
     'quota_exhausted': 'Квота исчерпана', 'sms_received': 'Входящая SMS', 'call_received': 'Входящий звонок',
+    'person_registered': 'Новый пользователь личного кабинета',
     'branch_registered': 'Зарегистрирован филиал', 'marketplace_disconnected': 'Подключение к YCLIENTS отключено',
 }
 
@@ -73,7 +75,18 @@ class ProductNotifications:
         key = hashlib.sha256(key.encode()).hexdigest()
         if audience in {'client', 'desk_reply'} and not client_event_enabled(db, event, branch or payload.get('beacon_branch')):
             return key
-        if channel == 'push' and event != 'ble_result':
+        if audience in ('client','desk_reply') and event in ('access_granted','ble_result','desk_reply'):
+            from message_templates import branch_message
+            token = payload.get('token')
+            card = read_document(db, 'links.json').get(token, {}) if token else {}
+            settings = read_document(db, 'branches.json').get(str(branch or payload.get('beacon_branch')), {})
+            url = config.BASE_URL.rstrip('/') + ('/opn/' + token if token else '/person')
+            content = payload['text']
+            if channel == 'push' and event == 'desk_reply':
+                from pwa_service import client_push_text
+                content = client_push_text(event)
+            payload = {**payload, 'text': branch_message(settings, channel, card, url, event=event, message=content)}
+        elif channel == 'push' and event != 'ble_result':
             from pwa_service import client_push_text
             payload = {**payload,'text':client_push_text(event)}
         db.execute('INSERT OR IGNORE INTO message_outbox VALUES(?,?,?,?,?,?,?,"pending",?,?,NULL)',
@@ -361,6 +374,14 @@ class ProductNotifications:
                     if not pending_otp:
                         return {'status':'skipped','code':'branch_deleted','confirmed':False}
             if audience == 'client':
+                if context.get('event') == 'manual_pass' and context.get('client_token'):
+                    from message_templates import branch_message
+                    token = context['client_token']
+                    card = read_document(db,'links.json').get(token, {})
+                    if str(card.get('branch_id')) != str(branch_id):
+                        return {'status':'skipped','code':'recipient_changed','confirmed':False}
+                    settings = read_document(db,'branches.json').get(str(branch_id), {})
+                    text = branch_message(settings, channel, card, config.BASE_URL.rstrip('/')+'/opn/'+token, event='manual_pass')
                 if not client_delivery_enabled(db,branch_id):
                     return {'status':'failed','code':'outbound_disabled','confirmed':False}
                 if not client_event_enabled(db,context.get('event'),branch_id):
@@ -404,7 +425,7 @@ class ProductNotifications:
                     sent = module.notify_text(str(target), text, actions=actions) if actions else module.notify_text(str(target), text)
                     result = {'status': 'accepted' if sent else 'unknown', 'confirmed': False}
             elif channel == 'push':
-                result = self.pwa.deliver(target,{**context,'ble_message':text} if context.get('event')=='ble_result' else context)
+                result = self.pwa.deliver(target,{**context,'ble_message':text,'notification_text':text})
             elif channel == 'office_push':
                 result = self.pwa.office.deliver(target,context)
             elif channel == 'email':

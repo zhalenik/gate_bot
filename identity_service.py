@@ -29,8 +29,10 @@ ADMIN_EVENTS = ('gate_requested', 'gate_denied', 'gate_error', 'admin_contact_re
                 'invitation_accepted', 'access_changed', 'crm_error', 'crm_recovered',
                 'modem_error', 'modem_recovered', 'delivery_failed', 'subscription_expiring',
                 'subscription_expired', 'quota_warning', 'quota_exhausted', 'sms_received', 'call_received',
-                'branch_registered', 'marketplace_disconnected','pass_request_auto_granted')
-GLOBAL_ADMIN_EVENTS = frozenset(('sms_received', 'call_received', 'branch_registered'))
+                'branch_registered', 'person_registered', 'marketplace_disconnected','pass_request_auto_granted')
+ADMIN_EVENTS += ('transport_lost','transport_recovered')
+GLOBAL_ADMIN_EVENTS = frozenset(('sms_received', 'call_received', 'branch_registered', 'person_registered',
+                                 'transport_lost','transport_recovered'))
 CHANNELS = ('email', 'telegram', 'max', 'chatpush', 'sms')
 CLIENT_CHANNELS = ('email', 'telegram', 'max', 'messengers', 'sms', 'push')
 ADMIN_CHANNELS = ('email', 'telegram', 'max')
@@ -576,7 +578,7 @@ class IdentityService:
                     if db.execute('SELECT 1 FROM web_accounts WHERE person_id=?',(person_id,)).fetchone():raise ValueError('Для телефона уже есть аккаунт. Используйте вход или восстановление пароля')
                     self._require_single_branch(db,person_id,invitation['branch_id'])
                     db.execute('UPDATE persons SET phone_verified=1,name=?,email=?,email_verified=0 WHERE id=?',(name,username,person_id))
-                    admins[username]={'name':name,'phone':otp['phone'],'person_id':person_id,'password_hash':AdminAuth.hash_password(password),'branch_id':int(invitation['branch_id']),'is_super':False,'disabled':False,'session_version':1,'grant_client_pass':bool(invitation['grant_client_pass'])}
+                    admins[username]={'name':name,'phone':otp['phone'],'person_id':person_id,'password_hash':AdminAuth.hash_password(password),'branch_id':int(invitation['branch_id']),'is_super':False,'disabled':False,'session_version':1,'grant_client_pass':bool(invitation['grant_client_pass']),'offer_setup_tour':True}
                     write_document(db,'admins.json',admins)
                     db.execute('INSERT INTO web_accounts(username,person_id) VALUES(?,?)',(username,person_id))
                 if invitation['client_token']:
@@ -1269,8 +1271,10 @@ class IdentityService:
                 db.execute('UPDATE persons SET email=? WHERE id=?',(username,person_id))
                 crm_enabled=bool(row['yclients_enabled'])
                 branches[row['branch_id']]={'branch_id':int(row['branch_id']),'name':row['name'],'timezone':'Europe/Moscow','enabled':True,'yclients_enabled':crm_enabled,'id_origin':'yclients' if crm_enabled else 'internal','onboarding_status':'active','hardware_routes_verified':False,'buttons':[]}
+                from modem_settings import default_routes
+                branches[row['branch_id']]['modem_routes'] = default_routes(db)
                 if crm_enabled:branches[row['branch_id']]['yclients_connection_mode']=row['connection_mode']
-                admins[username]={'name':row['person_name'],'phone':otp['phone'],'person_id':person_id,'password_hash':AdminAuth.hash_password(password),'branch_id':int(row['branch_id']),'is_super':False,'disabled':False,'session_version':1}
+                admins[username]={'name':row['person_name'],'phone':otp['phone'],'person_id':person_id,'password_hash':AdminAuth.hash_password(password),'branch_id':int(row['branch_id']),'is_super':False,'disabled':False,'session_version':1,'offer_setup_tour':True}
                 write_document(db,'branches.json',branches);write_document(db,'admins.json',admins)
                 db.execute('INSERT INTO web_accounts(username,person_id) VALUES(?,?)',(username,person_id));self._membership(db,person_id,row['branch_id'])
                 billing.activate_trial(row['branch_id'],timezone='Europe/Moscow',at=self.clock(),db=db,

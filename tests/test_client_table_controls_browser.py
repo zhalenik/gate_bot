@@ -37,7 +37,7 @@ def test_notification_status_icons_modal_scope_connections_and_mobile(table_stat
     identity.save_prefs_for_token(web.token_a,{'enabled':True,'channels':{'telegram':True}})
     sign_in(page,origin,'tenant-a');page.locator('#searchInput').fill('Client A')
     status=page.locator('#usersTableBody .client-notifications-status');expect(status).to_have_attribute('data-active-channels','telegram');expect(status.locator('svg')).to_have_count(1)
-    expect(page.locator('#usersTableBody input[type=checkbox]')).to_have_count(0)
+    expect(page.locator('#usersTableBody [data-label="Уведомления"] input[type=checkbox]')).to_have_count(0)
     status.click();modal=page.get_by_role('dialog',name='Уведомления клиента',exact=True)
     expect(modal.get_by_role('switch')).to_have_count(4)
     expect(modal.get_by_role('switch',name='Push',exact=True)).to_be_disabled()
@@ -98,3 +98,25 @@ def test_deleting_admin_warns_and_revokes_role_together(table_state,browser_ui):
     assert web.token_a not in web.links.load_links()
     assert not any(row['person_id']==person_id and row['status']=='active' for row in identity.list_admins('super','12'))
     assert web.calls==[] and state.sent==[] and not errors
+
+
+def test_selected_clients_and_role_filter(web,browser_ui):
+    page,origin,expect,errors=browser_ui
+    sign_in(page,origin)
+    rows=page.locator('#usersTableBody tr')
+    expect(rows).to_have_count(2)
+    rows.first.locator('.client-role-badge').click()
+    expect(page.locator('#filterRole')).to_have_value('client')
+    page.get_by_label('Выбрать всех клиентов в выборке').check()
+    rows.first.locator('.btn-pass').click()
+    dialog=page.get_by_role('dialog',name='Управление пропуском')
+    expect(dialog).to_contain_text('клиентам: 2')
+    dialog.get_by_role('button',name='Заблокировать',exact=True).click()
+    expect(page.locator('#usersTableBody .btn-pass-blocked')).to_have_count(2)
+    page.get_by_label('Выбрать всех клиентов в выборке').check()
+    rows.last.get_by_label('Удалить',exact=True).click()
+    dialog=page.get_by_role('dialog',name='Удалить выбранных клиентов?')
+    expect(dialog).to_contain_text('К удалению: 2')
+    dialog.get_by_role('button',name='Удалить',exact=True).click()
+    expect(rows).to_have_count(0)
+    assert not web.calls and not errors

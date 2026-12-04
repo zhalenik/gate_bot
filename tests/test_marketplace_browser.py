@@ -80,12 +80,12 @@ def test_auto_install_reconcile_and_password_completion(web, browser_ui, change_
     if change_phone:
         assert sent_code[1] == {**sent_code[0],'original_challenge':'original','original_code':'654321'}
     page.locator('#marketplaceCode').fill('123456')
-    page.locator('#marketplacePassword').fill('Offline-example-password')
+    page.locator('#marketplacePassword').fill('Offline-example-password-1')
     page.locator('#marketplacePasswordConfirm').fill('Different-example-password')
     page.locator('#marketplacePasswordSave').click()
-    expect(page.locator('#marketplaceNotice')).to_contain_text('Пароли не совпадают')
+    assert page.locator('#marketplacePasswordConfirm').evaluate('element => !element.validity.valid')
     assert passwords == []
-    page.locator('#marketplacePasswordConfirm').fill('Offline-example-password')
+    page.locator('#marketplacePasswordConfirm').fill('Offline-example-password-1')
     page.locator('#marketplacePasswordSave').click()
     page.wait_for_url('**/admin/integrations')
     assert len(passwords)==1 and passwords[0]['profile']['name']=='Updated name'

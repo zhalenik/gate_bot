@@ -1,5 +1,12 @@
 {% extends 'base.html' %}
 {% from 'person/macros.html' import csrf, bot_button, logout with context %}
+{% block pwa_head %}
+<link rel="manifest" href="/person/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GateBot">
+<link rel="stylesheet" href="/static/css/client-pwa.css">
+<script defer src="/static/js/person-install.js"></script>
+{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/person.css"><link rel="stylesheet" href="/static/css/legal.css"><script defer src="/static/js/person-pair.js"></script>{% endblock %}
 {% block content %}
 <main class="person-main"><section class="person-panel" aria-labelledby="personTitle">

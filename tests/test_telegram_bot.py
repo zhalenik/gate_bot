@@ -156,6 +156,50 @@ def test_legacy_phone_callback_is_rejected(bot):
     assert not any(call[0] == "open" for call in bot.service.calls)
 
 
+@pytest.mark.parametrize('workflow,action', [(False, 'g:10:gate1'), (True, 'g:10:gate1'), (False, 'b:10:0')])
+def test_gate_from_notification_or_admin_dialog_preserves_its_text(bot, workflow, action):
+    update = incoming(callback=action)
+    update.effective_message.message_id = 312
+    update.effective_message.reply_text.return_value = SimpleNamespace(message_id=314)
+    bot.bot = SimpleNamespace(delete_messages=AsyncMock(), edit_message_text=AsyncMock())
+    if workflow:
+        bot.state.set_checkpoint(bot.namespace, 'menu:77', {'message_id': 312, 'workflow': True})
+    asyncio.run(bot.on_callback(update, None))
+    update.callback_query.edit_message_text.assert_not_awaited()
+    bot.bot.delete_messages.assert_not_awaited()
+    bot.bot.edit_message_text.assert_not_awaited()
+    update.effective_message.reply_text.assert_awaited_once()
+    assert bot.state.get_checkpoint(bot.namespace, 'menu:77')['message_id'] == 314
+
+
+def test_persistent_reply_gate_requires_current_access_recent_original_message_and_internal_route(bot):
+    from datetime import UTC, datetime, timedelta
+    from unittest.mock import Mock
+    bot.workflows = SimpleNamespace(actions=Mock(return_value=[]), message=Mock(return_value=None))
+    button = bot.service.sections[0]['buttons'][0]
+    button['index'] = 'A9C'
+    menu = incoming().effective_message
+    asyncio.run(bot._send_menu(menu, '77'))
+    controls = menu.reply_text.await_args_list[0].kwargs['reply_markup']
+    label = controls.keyboard[-1][0].text
+    assert controls.is_persistent and label == '🚧 Въезд (A9C)'
+    def tap(mid, *, seconds=0, forwarded=False):
+        update = incoming(text=label)
+        update.effective_message.message_id = mid
+        update.effective_message.date = datetime.now(UTC) - timedelta(seconds=seconds)
+        if forwarded:
+            update.effective_message.forward_origin = object()
+        asyncio.run(bot.on_message(update, None))
+    tap(100)
+    tap(100)
+    tap(101, seconds=200)
+    tap(102, forwarded=True)
+    bot.service.sections[0]['active'] = False
+    tap(103)
+    assert [call for call in bot.service.calls if call[0] == 'open'] == [('open','telegram','77','10','gate1')]
+    assert not bot.state.get_checkpoint(bot.namespace,'keyboard:77')['gates']
+
+
 def test_inactive_branch_admin_callback_does_not_leak_phone(bot):
     update = incoming(callback="a:20:admin1")
     asyncio.run(bot.on_callback(update, None))

@@ -24,7 +24,8 @@ def test_recovery_http_csrf_limited_session_and_phone_proof(web,tmp_path,monkeyp
     assert client.get('/admin/api/users').status_code==401
     with client.session_transaction() as cookie:
         assert cookie.get('password_reset_token') and not cookie.get('admin_logged_in')
-    new='offline-reset-password-123'
+    assert post(client,token,'/admin/recover/complete',{'password':'only-lowercase1','confirmation':'only-lowercase1'}).status_code==400
+    new='Offline-reset-password-123'
     assert post(client,token,'/admin/recover/complete',{'password':new,'confirmation':new}).status_code==200
     assert client.get('/admin/api/users').status_code==401
     assert web.auth.verify_admin('tenant-a',new) and not web.auth.verify_admin('tenant-a',TEST_PASSWORD)

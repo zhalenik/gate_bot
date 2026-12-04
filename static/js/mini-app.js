@@ -13,6 +13,7 @@
   async function api(action, body = {}) {
     const headers = {'Content-Type': 'application/json'};
     if (token) headers.Authorization = 'Bearer ' + token;
+    if ((action==='contact' || action==='confirm-contact') && body.documents) headers['X-Registration-Proof']=await window.registrationProof('mini_register',token);
     const response = await fetch('/mini/' + platform + '/api/' + action, {
       method: 'POST', credentials: 'omit', headers, body: JSON.stringify(body)
     });
@@ -87,13 +88,20 @@
   }
   function consent(state) {
     actions.replaceChildren();
-    description.textContent = 'Для регистрации ознакомьтесь с согласием на обработку персональных данных.';
+    description.textContent = 'Для регистрации прочитайте документы и отметьте оба пункта.';
+    const choices=[];
     const versions = {};
     for (const doc of state.documents) {
       versions[doc.kind] = doc.version;
+      const label=document.createElement('label'), choice=document.createElement('input');
+      choice.type='checkbox'; choice.required=true; choices.push(choice);
+      label.append(choice, document.createTextNode(doc.kind==='terms'?' Я принимаю условия Пользовательского соглашения':' Я даю согласие на обработку персональных данных'));
+      actions.append(label);
       link(doc.title, new URL(doc.url, location.origin).href, true);
+      if(doc.policy) link(doc.policy.title,new URL(doc.policy.url,location.origin).href,true);
     }
-    button('Даю согласие', async () => {
+    button('Зарегистрироваться', async () => {
+      if (!choices.every(choice=>choice.reportValidity())) return;
       if (cachedContact) {
         const contact = cachedContact;
         cachedContact = null;

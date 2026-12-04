@@ -9,30 +9,26 @@ _sample = {}
 
 
 def _enabled(key):
-    return {'telegram':config.BOT_ENABLED, 'max':config.MAX_BOT_ENABLED, 'proxy':config.TELEGRAM_PROXY_URL}[key]
+    from telegram_proxies import effective_proxy
+    return {'telegram':config.BOT_ENABLED, 'max':config.MAX_BOT_ENABLED, 'proxy':effective_proxy()}[key]
 
 
 def _proxy():
-    if not config.TELEGRAM_PROXY_URL:
+    from telegram_proxies import effective_proxy, latency
+    route = effective_proxy()
+    if not route:
         return {'state':'off'}
-    import httpx
-    start = monotonic()
-    try:
-        with httpx.Client(proxy=config.TELEGRAM_PROXY_URL, timeout=5, trust_env=False) as transport:
-            response = transport.head('https://api.telegram.org/')
-        if not 200 <= response.status_code < 400:
-            return {'state':'error'}
-        return {'state':'ok', 'ms':round((monotonic()-start)*1000)}
-    except Exception:
-        return {'state':'error'}
+    ms = latency(route)
+    return {'state':'ok','ms':ms} if ms is not None else {'state':'error'}
 
 
-def _watch(key, stop):
+def _watch(key, stop, event_sink=None):
     from bot_diagnostics import check_bots
     import max_bot
     import telegram_bot
     last_pending = 0
     backlog_since = None
+    previous_health = None
     while not stop.is_set():
         try:
             if not _enabled(key):
@@ -63,16 +59,25 @@ def _watch(key, stop):
             return
         with _lock:
             _sample[key] = (monotonic(), result)
+        healthy = None if result['state']=='off' else result['state']=='ok'
+        if event_sink and healthy is not None and healthy != previous_health and (previous_health is not None or not healthy):
+            try:
+                event_sink('transport_recovered' if healthy else 'transport_lost', None,
+                           {'text':{'telegram':'Telegram Bot','max':'MAX Bot','proxy':'Прокси Telegram'}[key]})
+            except Exception:
+                import logger
+                logger.event('BOT_HEALTH_NOTICE_ERROR',level='WARNING',details={'platform':key})
+        previous_health = healthy
         stop.wait(60)
 
 
-def monitor(stop):
+def monitor(stop, event_sink=None):
     # DNS resolution can outlive an HTTP timeout. Each source owns at most one
     # read-only probe; a stalled source cannot delay another source or shutdown.
     with _lock:
         _sample.clear()
     for key in ('telegram','max','proxy'):
-        Thread(target=_watch, args=(key,stop), name='gatebot-probe-'+key, daemon=True).start()
+        Thread(target=_watch, args=(key,stop,event_sink), name='gatebot-probe-'+key, daemon=True).start()
     stop.wait()
 
 

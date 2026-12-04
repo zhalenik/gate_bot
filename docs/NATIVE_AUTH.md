@@ -6,7 +6,7 @@
 
 | Шаг | Запрос | Параметры и ответ |
 | --- | --- | --- |
-| 1. Показать документы | `GET /api/native/v1/auth/documents` | Массив `documents`. Для каждой редакции возвращаются `kind`, `title`, `version`, `media` и относительный `url`. Приложение предлагает прочитать и принять каждую редакцию. |
+| 1. Показать документы | `GET /api/native/v1/auth/documents` | Массив `documents` содержит согласие и пользовательское соглашение с полями `kind`, `title`, `version`, `media` и `url`. Клиент показывает две отдельные галочки. В согласии объект `policy` содержит ссылку на отдельную политику обработки данных. |
 | 2. Запросить SMS | `POST /api/native/v1/auth/code` | JSON с `phone` и объектом `documents`, где ключи — принятые `kind`, значения — целые `version`. HTTP 202 и `ready: true` означают, что транспорт принял запрос. Ответ также содержит `challenge_id`, `expires_at` (Unix, секунды) и `retry_after` (секунды). |
 | 3. Войти или перевыпустить ключ | `POST /api/native/v1/auth/token` | Тот же `phone` и `documents`, плюс `challenge_id` и `code` (строка из шести цифр). HTTP 200 возвращает JSON с `access_token` и `token_type: "Bearer"`. Каждый успешный вход заменяет предыдущий ключ этого номера на всех устройствах. |
 | 4. Выйти | `DELETE /api/native/v1/auth/token` | Заголовок `Authorization: Bearer <access_token>`. HTTP 204 означает, что ключ отозван. Повторное применение отозванного ключа возвращает HTTP 401. |

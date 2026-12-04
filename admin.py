@@ -255,7 +255,7 @@ def _main(argv=None):
                 raise ValueError('Administrator already exists. Use --reset-password --username LOGIN to change its password.')
         if not args.reset_password and not args.recover and not args.is_super and not args.phone:
             raise ValueError('New administrators require --phone with a personal telephone number and country code')
-        password = getpass('Password (at least 12 characters): ')
+        password = getpass('Password (8+ characters, upper and lower case, digit, symbol): ')
         if password != getpass('Repeat password: '):
             raise ValueError('Passwords do not match')
         if args.reset_password:

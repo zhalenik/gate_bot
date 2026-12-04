@@ -21,5 +21,11 @@
 {% endif %}
 </section>
 <div class="person-nav"><a href="{{ url_for('person.profile') }}" class="btn-primary">Настроить личный профиль</a>{{ logout() }}</div>
+<section class="client-install-card" id="personInstall" hidden>
+  <h2>Все пропуска на главном экране</h2>
+  <p>Открывайте личный кабинет и выбирайте филиал в одном приложении.</p>
+  <button type="button" class="btn-primary" data-install>Установить GateBot</button>
+  <p data-guide hidden role="status"></p>
+</section>
 {% endblock %}
 {% block scripts %}{% if discovery.delay %}<script src="/static/js/person-discovery.js"></script>{% endif %}{% endblock %}

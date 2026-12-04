@@ -27,6 +27,8 @@ def proof(token, uid, stamp):
 def submit_contact(auth, platform, uid, phone):
     view = auth.own_contact(platform, uid, phone)
     payload = view['actions'][-1]['callback']
+    second = auth.callback(platform, uid, payload)
+    payload = second['actions'][-1]['callback']
     assert auth.callback(platform, uid, payload).get('message')
     return payload
 
@@ -38,6 +40,8 @@ def test_consent_only_for_verified_contact_current_actor_and_document(identities
     view = auth.own_contact('max', '52', phone)
     callback = view['actions'][-1]['callback']
     assert not service.people.contacts(phone) and not service.people.is_registered(phone)
+    auth.callback('max', '52', callback.replace('person:agree:', 'person:terms:'))
+    assert not service.people.is_registered(phone)
     auth.callback('max', '53', callback)
     assert not service.people.is_registered(phone)
     with service.product.connect() as db:
@@ -49,7 +53,7 @@ def test_consent_only_for_verified_contact_current_actor_and_document(identities
     assert 'устарел' in auth.callback('max','52',payload)['message']
     assert 'actions' not in auth.own_contact('telegram','56',phone)
     with service.product.connect() as db:
-        assert db.execute('SELECT count(*) FROM registration_consent WHERE phone=? AND flow="person_registration"',(phone,)).fetchone()[0] == 1
+        assert db.execute('SELECT count(*) FROM registration_consent WHERE phone=? AND flow="person_registration"',(phone,)).fetchone()[0] == 2
 
 
 def test_browser_pair_needs_own_contact_consent_and_actor_approval(hours_web):
@@ -72,6 +76,8 @@ def test_browser_pair_needs_own_contact_consent_and_actor_approval(hours_web):
         auth.own_contact('max','72','+15550100951')
     ask = auth.own_contact('max','72',phone)
     view = auth.callback('max','72',ask['actions'][-1]['callback'])
+    assert not auth.registered_phone('max','72')
+    view = auth.callback('max','72',view['actions'][-1]['callback'])
     ticket = view['actions'][0]['url'].split('#')[1]
     poll = lambda: first.post('/person/bot/wait', data={'csrf_token':xsrf})
     assert poll().status_code == 202
@@ -115,7 +121,9 @@ def test_mini_launch_proofs_are_fresh_actor_scoped_and_single_use(hours_web,monk
     headers = {'Authorization':'Bearer '+response.json['session']}
     assert client.post(path+'/api/launch',json={'init_data':raw}).status_code == 400
     def call(action, **data):
-        return client.post(path+'/api/'+action,headers=headers,json=data)
+        from registration_samples import registration_proof
+        proof_headers = registration_proof(client,'mini_register',headers) if data.get('documents') else {}
+        return client.post(path+'/api/'+action,headers={**headers,**proof_headers},json=data)
     state=call('state').json
     assert not state['registered'] and call('web').status_code == 403
     phone = '+15550100862'

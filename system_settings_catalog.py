@@ -49,10 +49,15 @@ FIELDS = [
     item('GATEBOT_LOG_DIR','Каталог диагностических журналов','service','./data/logs','path'),
     item('CLIENT_OUTBOUND_ENABLED','Уведомления клиентам','delivery',False,'bool'),
     item('ADMIN_OUTBOUND_ENABLED','Уведомления администраторам','delivery',False,'bool'),
-    item('PASS_LINK_TEMPLATE','Сообщение со ссылкой на пропуск','delivery',PASS_TEMPLATE,'template',placeholder='link',help='Параметр {link} подставляет персональную ссылку.'),
     item('VERIFICATION_CODE_TEMPLATE','Сообщение с кодом подтверждения','delivery',CODE_TEMPLATE,'template',placeholder='code',help='Параметр {code} подставляет код.'),
     item('BOT_ENABLED','Запускать Telegram Bot','telegram',False,'bool'),
     item('BOT_TOKEN','Токен Telegram Bot','telegram','','secret',secret=True),
+    item('TELEGRAM_API_BASE_URL','Адрес Telegram Bot API','telegram','https://api.telegram.org','https_url'),
+    item('TELEGRAM_PROXY_ENABLED','Использовать прокси','telegram',True,'bool'),
+    item('TELEGRAM_PROXY_FAILOVER','Переключать профиль при потере связи','telegram',True,'bool'),
+    item('TELEGRAM_PROXY_PERIODIC','Периодически выбирать самый быстрый профиль','telegram',False,'bool'),
+    item('TELEGRAM_PROXY_INTERVAL','Интервал сравнения, минут','telegram',60,'int',minimum=1,maximum=10080),
+    item('TELEGRAM_PROXY_PRUNE','Удалять недоступные при периодической проверке','telegram',False,'bool'),
     item('TELEGRAM_PROXY_URL','Прокси Telegram Bot','telegram','','proxy',help='HTTP(S) или SOCKS5 прокси VPN-контейнера. Используется для подключения к Telegram.'),
     item('BOT_USERNAME','Имя Telegram Bot','telegram'),
     item('BOT_MODE','Режим Telegram Bot','telegram','polling','select',options=['polling','webhook']),
@@ -98,6 +103,9 @@ MODEM_SEEDS = [
     item('SIM800_COMMAND_TIMEOUT','Исходный таймаут AT-команды','hardware',5,'float',minimum=0.1,maximum=300),
 ]
 BY_KEY = {field['key']: field for field in (*FIELDS,*MODEM_SEEDS)}
+# Existing encrypted settings and backups may supply the fallback for branches
+# which have never edited their own templates.
+BY_KEY['PASS_LINK_TEMPLATE'] = item('PASS_LINK_TEMPLATE','Шаблон прежней версии','delivery',PASS_TEMPLATE,'template',placeholder='link')
 SMTP_ENV_KEYS = {'SMTP_ENABLED','MAILING_SMTP_SERVER','MAILING_SMTP_PORT','MAILING_SMTP_SECURITY',
                  'MAILING_SMTP_USER','MAILING_SMTP_PASSWORD','MAILING_SMTP_FROM','MAILING_SMTP_FROM_EMAIL'}
 

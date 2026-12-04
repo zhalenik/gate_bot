@@ -26,7 +26,7 @@
   </section>
   <section class="panel"><h2>Назначить роль в филиале</h2>
     {% for message in get_flashed_messages(category_filter=['person-role']) %}<p role="status">{{ message }}</p>{% endfor %}
-    <form method="post" class="admin-form" action="{{ url_for('person.assign_role',person_id=person.id) }}">{{ csrf() }}
+    <form method="post" class="admin-form branch-role-form" action="{{ url_for('person.assign_role',person_id=person.id) }}">{{ csrf() }}
       <label>Филиал<select name="branch_id" required>{% for key,branch in branches|dictsort %}<option value="{{ key }}">{{ branch.name }}</option>{% endfor %}</select></label>
       <label>Роль<select name="role"><option value="client">Клиент</option><option value="employee">Сотрудник</option><option value="guest">Гость с разовым пропуском</option><option value="admin">Администратор · приглашение по SMS</option></select></label>
       <button class="btn-action" type="submit">Назначить</button>

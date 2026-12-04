@@ -2,6 +2,8 @@
 'use strict';
 
 let usersCache = [];
+const selectedClients = new Set();
+let visibleClients = [], accessTargets = [], bulkBusy = false;
 let branchesCache = [];
 let sortState = { key: 'pass_changed_at', asc: false };
 
@@ -138,9 +140,11 @@ const roleNames = {client:'Клиент', employee:'Сотрудник', guest:'
 function passInfo(user) {
     if (user.admin_blocked) return { category: 'Заблокирован', text: 'Заблокирован', className: 'btn-pass-blocked' };
     if (!user.gate_access) return { category: 'Нет доступа', text: 'Нет доступа', className: 'btn-pass-denied' };
-    if (user.admin_role_active || user.admin_role?.is_admin || user.admin_role?.is_super || !user.access_expires) return { category: 'Постоянный', text: 'Постоянный', className: 'btn-pass-permanent' };
+    if (user.admin_role_active || user.admin_role?.is_admin || user.admin_role?.is_super) return { category: 'Постоянный', text: 'Постоянный', className: 'btn-pass-permanent' };
     const days = Number(user.access_expires_days);
-    if (days <= 1) return { category: 'Разовый', text: 'Разовый', className: 'btn-pass-one' };
+    if (user.is_temporary || user.directory_role==='guest') return { category: 'Разовый', text: 'Разовый', className: 'btn-pass-one' };
+    if (!user.access_expires) return { category: 'Постоянный', text: 'Постоянный', className: 'btn-pass-permanent' };
+    if (days <= 1) return { category: 'Временный', text: 'Временный', className: 'btn-pass-multi' };
     const last = days % 10;
     const lastTwo = days % 100;
     const word = lastTwo >= 11 && lastTwo <= 19 ? 'дней' : (last === 1 ? 'день' : (last >= 2 && last <= 4 ? 'дня' : 'дней'));
@@ -181,6 +185,10 @@ function refreshPassAges(){
 }
 
 function displayUsers(users) {
+    visibleClients = users;
+    const visibleTokens = new Set(users.map(u=>u.token));
+    for (const token of selectedClients) if (!visibleTokens.has(token)) selectedClients.delete(token);
+    updateClientSelection();
     const tbody = document.getElementById('usersTableBody');
     tbody.replaceChildren();
     const counter=document.getElementById('clientCount');if(counter)counter.textContent=`${users.length} из ${usersCache.length}`;
@@ -188,7 +196,7 @@ function displayUsers(users) {
     const selectedBranch=branchesCache.find(branch=>String(branch.id)===String(selectedId));
     const contextUsers=selectedId?usersCache.filter(user=>String(user.branch_id)===String(selectedId)):usersCache;
     const hideCrm=selectedBranch?.yclients_enabled===false||(!selectedBranch&&contextUsers.length>0&&contextUsers.every(user=>user.yclients_enabled===false));
-    const crmHeader=tbody.closest('table').querySelector('th[onclick*="has_yclients"]');if(crmHeader)crmHeader.hidden=hideCrm;
+    const crmHeader=tbody.closest('table').querySelector('th[data-client-sort="has_yclients"]');if(crmHeader)crmHeader.hidden=hideCrm;
     const crmSort=document.querySelector('#mobileClientSort option[value=has_yclients]');if(crmSort)crmSort.hidden=hideCrm;
     users.forEach(user => {
         const row = element('tr');
@@ -200,12 +208,19 @@ function displayUsers(users) {
             row.append(td);
             return td;
         }
+        const check=element('input'); check.type='checkbox'; check.checked=selectedClients.has(user.token);
+        check.setAttribute('aria-label','Выбрать клиента · '+(user.user_name||'Без имени'));
+        check.onchange=()=>{if(check.checked)selectedClients.add(user.token);else selectedClients.delete(user.token);updateClientSelection();};
+        cell('Выбрать').append(check);
         const nameCell=cell('Имя');
         const openCard=button(user.user_name||'Без имени',()=>openEditUserModal(user.token),'client-name-link');
         openCard.title='Открыть карточку клиента';
         const role=user.admin_role||{};
         const badge=role.is_super?'Администрация сервиса GateBot':role.last_admin?'Администратор · единственный':roleNames[user.directory_role];
-        nameCell.append(openCard,element('br'),element('span','client-role-badge',badge||'Клиент'));
+        const roleKey=user.directory_role||'client';
+        const roleButton=button(badge||'Клиент',()=>{document.getElementById('filterRole').value=roleKey;filterUsers();},'client-role-badge role-'+roleKey);
+        roleButton.title='Показать клиентов с этой ролью';
+        nameCell.append(openCard,element('br'),roleButton);
         cell('Телефон', user.phone || '—');
         cell('Email', user.email || '—');
         cell('Филиал', user.branch_name || '—').classList.add('client-branch');
@@ -243,9 +258,11 @@ function filterUsers() {
     const search = (document.getElementById('searchInput')?.value || '').toLowerCase();
     const branchId = document.getElementById('filterBranch')?.value || '';
     const status = document.getElementById('filterStatus')?.value || '';
+    const role = document.getElementById('filterRole')?.value || '';
     let users = usersCache.filter(user => {
         return (!search || String(user.user_name || '').toLowerCase().includes(search) || String(user.phone || '').includes(search) || String(user.email || '').toLowerCase().includes(search)) &&
-            (!branchId || String(user.branch_id) === branchId) && (!status || passInfo(user).category === status);
+            (!branchId || String(user.branch_id) === branchId) && (!status || passInfo(user).category === status) &&
+            (!role || role === (user.directory_role||'client'));
     });
     if (sortState.key) {
         users = [...users].sort((a, b) => {
@@ -268,7 +285,7 @@ function sortUsersBy(key) {
     const mobile=document.getElementById('mobileClientSort'),direction=document.getElementById('mobileSortDirection');
     if(mobile&&direction){mobile.value=key;direction.textContent=sortState.asc?'↑':'↓';direction.title=sortState.asc?'По возрастанию':'По убыванию';direction.setAttribute('aria-label',direction.title+' · изменить');}
     filterUsers();
-    document.querySelectorAll('.users-table th[onclick]').forEach(th=>th.setAttribute('aria-sort',th.getAttribute('onclick').includes("'"+key+"'")?(sortState.asc?'ascending':'descending'):'none'));
+    document.querySelectorAll('.users-table th[data-client-sort]').forEach(th=>th.setAttribute('aria-sort',th.dataset.clientSort===key?(sortState.asc?'ascending':'descending'):'none'));
 }
 
 function inviteAdministrator(user) {
@@ -420,37 +437,71 @@ function openEditUserModal(token) {
     view.actions.append(button('Отмена', view.close), save);
 }
 
-async function toggleAccess(token, enable, block) {
+function updateClientSelection() {
+    const n=selectedClients.size, all=document.getElementById('selectAllClients');
+    all.checked=!!n && n===visibleClients.length;
+    all.indeterminate=n>0 && n<visibleClients.length;
+    document.getElementById('clientSelection').hidden=!n;
+    document.getElementById('clientSelectedCount').textContent='Выбрано: '+n;
+}
+
+function actionClients(user) {
+    if (selectedClients.size) return visibleClients.filter(u=>selectedClients.has(u.token));
+    return user?[user]:[];
+}
+
+async function applyToClients(targets, path, values, success) {
+    if (bulkBusy || !targets.length) return;
+    bulkBusy=true;
+    let done=0; const failures=[];
     try {
-        await post('/admin/api/toggle-access', { token, enable, block });
-        showAlert('Доступ обновлен', 'success');
+        for(const target of targets) {
+            try {
+                await post(path,{token:target.token,...values(target)});
+                done++; selectedClients.delete(target.token);
+            } catch(error) {
+                failures.push((target.user_name||'Без имени')+' — '+error.message);
+                if(targets.length===1)break;
+            }
+        }
         await loadUsers();
-    } catch (error) { showAlert(error.message, 'error'); }
+        if(failures.length) showAlert((targets.length>1?'Применено: '+done+' из '+targets.length+'. ':'')+failures.slice(0,3).join(' · '),'error');
+        else showAlert(success+(targets.length>1?' · '+done:''),'success');
+    } finally {bulkBusy=false;}
 }
 
 function onPassButtonClick(user) {
-    const token = user.token;
+    if (bulkBusy) return;
+    const targets=actionClients(user);
+    if(!targets.length)return;
     const view = createModal('Управление пропуском');
     const change = (label, enable, block, style) => button(label, () => {
-        view.close(); toggleAccess(token, enable, block);
+        view.close();
+        applyToClients(targets,'/admin/api/toggle-access',u=>({enable:enable==='restore'?!!u.admin_role_active:enable,block}),'Доступ обновлён');
     }, style);
-    view.body.append(element('p', '', user.admin_blocked
+    if(targets.length>1) view.body.append(element('strong','','Изменение применяется к клиентам: '+targets.length));
+    const blocked=targets.every(u=>u.admin_blocked);
+    view.body.append(element('p', '', blocked
         ? 'Автоматическая выдача приостановлена до снятия блокировки.'
         : 'При отключении пропуск можно снова получить по записи. Блокировка сохраняется до её снятия.'));
-    view.actions.append(button('Отмена', view.close), button('Выдать пропуск', () => { view.close(); showAccessModal(token); }));
-    if (user.admin_blocked)
-        view.actions.append(change('Снять блокировку', !!user.admin_role_active, false, 'btn-action'));
+    view.actions.append(button('Отмена', view.close), button('Выдать пропуск', () => { view.close(); showAccessModal(targets); }));
+    if (blocked)
+        view.actions.append(change('Снять блокировку', 'restore', false, 'btn-action'));
     else {
-        if (user.gate_access && !user.admin_role_active)
+        if (targets.some(u=>u.gate_access) && targets.every(u=>!u.admin_role_active))
             view.actions.append(change('Отключить пропуск', false, false, 'btn-action'));
         view.actions.append(change('Заблокировать', false, true, 'btn-action btn-deny'));
     }
 }
 
 let accessModalTrigger=null;
-function showAccessModal(token) {
+function showAccessModal(targets) {
+    accessTargets=targets;
     accessModalTrigger=document.activeElement;
-    document.getElementById('tokenField').value = token;
+    document.getElementById('accessModalTitle').textContent=targets.length>1?'Установить срок доступа · '+targets.length:'Установить срок доступа';
+    const permanent=document.querySelector('[name=accessType][value=permanent]'), temp=document.querySelector('[name=accessType][value=temporary]');
+    permanent.disabled=targets.some(u=>u.is_temporary);
+    if(permanent.disabled){temp.checked=true;temp.dispatchEvent(new Event('change'));}
     document.getElementById('accessModal').style.display = 'block';
     document.querySelector('#accessModal input[name="accessType"]:checked')?.focus();
 }
@@ -461,20 +512,24 @@ function closeModal() {
 }
 
 async function onDeleteUser(token) {
-    const user=usersCache.find(item=>item.token===token);let role=user?.admin_role||{};
-    try{if(user?.admin_role)role=(await api('/admin/api/client-role?token='+encodeURIComponent(token))).admin_role;}catch(error){showAlert(error.message,'error');return;}
-    if(role.can_delete===false){showAlert(role.reason||'Удаление недоступно','error');return;}
-    const view = createModal('Удалить пользователя?');
-    view.body.append(element('p', '', role.is_admin?'Это администратор филиала. Удаление клиента также отзовёт его права администратора, доступ к кабинету и административным функциям ботов. Пропуск и клиентские привязки будут удалены.':'Пропуск и привязки мессенджеров будут удалены.'));
+    if(bulkBusy)return;
+    const targets=actionClients(usersCache.find(item=>item.token===token));
+    if(!targets.length)return;
+    const roles=new Map(targets.map(u=>[u.token,u.admin_role||{}]));
+    if(targets.length===1 && targets[0].admin_role){
+        try {roles.set(targets[0].token,(await api('/admin/api/client-role?token='+encodeURIComponent(targets[0].token))).admin_role);}
+        catch(error){showAlert(error.message,'error');return;}
+    }
+    const protectedRole=[...roles.values()].find(r=>r.can_delete===false);
+    if(protectedRole){showAlert(protectedRole.reason||'Среди выбранных клиентов есть защищённая учётная запись','error');return;}
+    const view = createModal(targets.length===1?'Удалить пользователя?':'Удалить выбранных клиентов?');
+    if(targets.length>1)view.body.append(element('strong','','К удалению: '+targets.length));
+    const adminWarning=targets.length===1?'Это администратор филиала. ':'Среди выбранных клиентов есть администратор филиала. ';
+    view.body.append(element('p', '', [...roles.values()].some(r=>r.is_admin)?adminWarning+'Удаление клиента также отзовёт его права администратора, доступ к кабинету и административным функциям ботов. Пропуск и клиентские привязки будут удалены.':'Пропуск и привязки мессенджеров будут удалены.'));
     const confirm = button('Удалить', async () => {
         confirm.disabled = true;
-        try {
-            await post('/admin/api/delete-user', { token,confirm_admin:role.is_admin===true });
-            view.close();
-            await loadUsers();
-            showAlert('Пользователь удален', 'success');
-        } catch (error) { showAlert(error.message, 'error'); }
-        finally { confirm.disabled = false; }
+        view.close();
+        await applyToClients(targets,'/admin/api/delete-user',u=>({confirm_admin:roles.get(u.token).is_admin===true}),'Удалено');
     }, 'btn-action btn-deny');
     view.actions.append(button('Отмена', view.close), confirm);
 }
@@ -561,11 +616,6 @@ function setupPassDelivery(send,channel,hint,branchSelector,emailInput) {
 }
 
 function checkPasswordStrength() {
-    const password = document.getElementById('newPassword').value;
-    const valid = password.length >= 12 && password.length <= 1024;
-    const requirement = document.getElementById('length');
-    requirement.classList.toggle('valid', valid);
-    requirement.classList.toggle('invalid', !valid);
     checkPasswordMatch();
 }
 
@@ -573,7 +623,7 @@ function checkPasswordMatch() {
     const password = document.getElementById('newPassword').value;
     const confirmation = document.getElementById('confirmPassword').value;
     const match = document.getElementById('passwordMatch');
-    const equal = password === confirmation && password.length >= 12 && password.length <= 1024;
+    const equal = password === confirmation && document.getElementById('newPassword').validity.valid;
     match.textContent = confirmation ? (password === confirmation ? 'Пароли совпадают' : 'Пароли не совпадают') : '';
     match.className = 'password-match ' + (equal ? 'valid' : 'invalid');
     document.getElementById('submitBtn').disabled = !equal;
@@ -636,7 +686,7 @@ async function initializeBranchSettings() {
             tab.tabIndex = tab === current ? 0 : -1;
         }
         for (const panel of panels) panel.hidden = panel.dataset.branchPanel !== current.dataset.branchTab;
-        save.hidden = !creating && ['notifications','appearance'].includes(current.dataset.branchTab);
+        save.hidden = !creating && ['notifications','appearance','phones'].includes(current.dataset.branchTab);
     }
     function selectTab(tab) {
         history.replaceState(history.state, '', '#' + tab.dataset.branchTab);
@@ -781,7 +831,12 @@ async function initializeBranchSettings() {
     logoCrop.addEventListener('input',previewLogo);
     logoApply.addEventListener('click',()=>changeLogo(false));
     logoRemove.addEventListener('click',()=>changeLogo(true));
-    function addRow(value = { type: 'gate', label: 'Въезд', phone: '' }) {
+    function placeInGroup(row) {
+        const firstAdmin = Array.from(rows.children).find(other =>
+            other !== row && other.querySelector('[data-field=type]').value === 'admin');
+        rows.insertBefore(row, row.querySelector('[data-field=type]').value === 'gate' ? firstAdmin || null : null);
+    }
+    function addRow(value = { type: 'gate', label: 'Ворота', phone: '' }) {
         if (rows.children.length >= 12) { showAlert('Можно добавить до 12 кнопок', 'info'); return; }
         const row = element('tr');
         if(value.stable_id)row.dataset.stableId=value.stable_id;
@@ -799,7 +854,12 @@ async function initializeBranchSettings() {
             type.append(option);
         });
         type.value = value.type;
-        type.addEventListener('change',()=>{delete row.dataset.stableId;});
+        type.addEventListener('change',()=>{
+            delete row.dataset.stableId;
+            if (!label.value.trim() || ['Администратор','Ворота','Въезд'].includes(label.value.trim()))
+                label.value = type.value === 'admin' ? 'Администратор' : 'Ворота';
+            placeInGroup(row);
+        });
         const label = element('input');
         label.dataset.field = 'label';
         label.value = value.label;
@@ -817,6 +877,49 @@ async function initializeBranchSettings() {
             control.style.padding = '8px';
         });
         cell('Действие', type);
+        const handle = element('button', 'row-grip', '⠿');
+        handle.type = 'button';
+        handle.title = 'Перетащите для изменения порядка или используйте стрелки вверх и вниз';
+        handle.setAttribute('aria-label', 'Переместить кнопку');
+        type.before(handle);
+        handle.addEventListener('keydown', event => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            const up = event.key === 'ArrowUp';
+            const neighbor = up ? row.previousElementSibling : row.nextElementSibling;
+            if (neighbor?.querySelector('[data-field=type]').value === type.value) {
+                rows.insertBefore(row, up ? neighbor : neighbor.nextElementSibling);
+                handle.focus();
+            }
+        });
+        handle.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || !event.isPrimary) return;
+            event.preventDefault();
+            const pointer = event.pointerId;
+            handle.classList.add('moving');
+            handle.setPointerCapture(pointer);
+            function move(e) {
+                if (e.pointerId !== pointer) return;
+                const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('tr');
+                if (!target || target === row || target.parentElement !== rows ||
+                    target.querySelector('[data-field=type]').value !== type.value) return;
+                const box = target.getBoundingClientRect();
+                if (e.clientY < box.top + box.height / 2) rows.insertBefore(row, target);
+                else rows.insertBefore(row, target.nextElementSibling);
+                // Reparenting can release pointer capture on touch devices.
+                handle.setPointerCapture(pointer);
+            }
+            function finish(e) {
+                if (e.pointerId !== pointer) return;
+                handle.classList.remove('moving');
+                handle.removeEventListener('pointermove', move);
+                handle.removeEventListener('pointerup', finish);
+                handle.removeEventListener('pointercancel', finish);
+            }
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('pointerup', finish);
+            handle.addEventListener('pointercancel', finish);
+        });
         cell('Название кнопки', label);
         if (value.index) {
             const index = element('small', 'form-hint', 'Индекс · ' + value.index);
@@ -825,7 +928,7 @@ async function initializeBranchSettings() {
         }
         cell('Телефон', phone);
         cell('Удалить', iconButton('Удалить кнопку', 'delete', () => row.remove()));
-        rows.append(row);
+        placeInGroup(row);
     }
     function fill(value, personalization = false) {
         branchId.value = value.branch_id || '';
@@ -840,8 +943,18 @@ async function initializeBranchSettings() {
         logoUpload.disabled = creating;
         logoStatus.textContent = creating ? 'Сначала сохраните новый филиал, затем загрузите логотип.' : '';
         for (const input of form.querySelectorAll('#branchModems input')) {
-            input.checked = !Array.isArray(value.modem_ids) || value.modem_ids.includes(input.value);
+            input.checked = !input.disabled && (creating ? input.dataset.default === '1' :
+                (value.modem_routes?.[input.value] || []).includes(input.dataset.kind));
         }
+        const phones = document.getElementById('branchPhoneList');
+        phones.replaceChildren();
+        for (const modem of value.modem_phones || []) {
+            const item = element('li');
+            item.append(element('strong', '', modem.phone),
+                element('span', '', modem.uses.map(use => use === 'call' ? 'Звонки на ворота' : 'SMS-уведомления').join(' · ')));
+            phones.append(item);
+        }
+        if (!phones.children.length) phones.append(element('li', '', 'Назначенных номеров пока нет.'));
         document.getElementById('settingsEnabled').checked = value.enabled === true;
         document.getElementById('settingsClientNotifications').checked = value.client_notifications_enabled !== false;
         document.getElementById('settingsSmsNotifications').checked = value.sms_notifications_enabled === true;
@@ -918,8 +1031,12 @@ async function initializeBranchSettings() {
                 phone: row.querySelector('[data-field="phone"]').value,
                 ...(row.dataset.stableId?{stable_id:row.dataset.stableId}:{})
             }));
+            const routes = {};
+            for (const input of form.querySelectorAll('#branchModems input:checked:not(:disabled)')) {
+                (routes[input.value] ||= []).push(input.dataset.kind);
+            }
             const result = await post('/admin/api/branch-settings', {
-                ...(window.IS_SUPER ? {modem_ids: Array.from(form.querySelectorAll('#branchModems input:checked'), input => input.value)} : {}),
+                ...(window.IS_SUPER ? {modem_routes: routes} : {}),
                 ...(!(creating&&crmMode.value==='false')?{branch_id:Number(branchId.value)}:{}), create: creating,
                 yclients_enabled:crmMode.value==='true',
                 name: document.getElementById('settingsName').value,
@@ -966,9 +1083,16 @@ function initialize() {
             const token = new URLSearchParams(location.hash.slice(1)).get('client');
             if (token && usersCache.some(user => user.token === token)) openEditUserModal(token);
         });
-        ['searchInput', 'filterBranch', 'filterStatus'].forEach(id => {
+        ['searchInput', 'filterBranch', 'filterStatus', 'filterRole'].forEach(id => {
             document.getElementById(id).addEventListener(id === 'searchInput' ? 'input' : 'change', filterUsers);
         });
+        document.getElementById('selectAllClients').onchange=event=>{
+            selectedClients.clear(); if(event.target.checked)visibleClients.forEach(u=>selectedClients.add(u.token));
+            displayUsers(visibleClients);
+        };
+        document.getElementById('clientDeselect').onclick=()=>{selectedClients.clear();displayUsers(visibleClients);};
+        document.getElementById('clientBulkPass').onclick=()=>onPassButtonClick();
+        document.getElementById('clientBulkDelete').onclick=()=>onDeleteUser();
         document.getElementById('exportCsvBtn').addEventListener('click', () => { window.location.href = '/admin/api/export-csv'; });
     }
     const accessForm = document.getElementById('accessForm');
@@ -981,12 +1105,8 @@ function initialize() {
             const temporary = document.querySelector('input[name="accessType"]:checked').value === 'temporary';
             const days = temporary ? Number(document.getElementById('daysInput').value) : null;
             if (temporary && (!Number.isInteger(days) || days < 1 || days > 365)) { showAlert('Введите срок от 1 до 365 дней', 'error'); return; }
-            try {
-                await post('/admin/api/set-expires', { token: document.getElementById('tokenField').value, days });
-                closeModal();
-                await loadUsers();
-                showAlert('Срок доступа установлен', 'success');
-            } catch (error) { showAlert(error.message, 'error'); }
+            closeModal();
+            await applyToClients(accessTargets,'/admin/api/set-expires',()=>({days}),'Срок доступа установлен');
         });
     }
     const createForm = document.getElementById('createLinkForm');
@@ -1066,7 +1186,8 @@ function initialize() {
             try {
                 await post('/admin/api/change-password', {
                     old_password: document.getElementById('oldPassword').value,
-                    new_password: document.getElementById('newPassword').value
+                    new_password: document.getElementById('newPassword').value,
+                    confirmation: document.getElementById('confirmPassword').value
                 });
                 result.className = 'result-message success';
                 result.textContent = 'Пароль изменен. Другие сеансы завершены.';
@@ -1083,3 +1204,12 @@ function initialize() {
     initializeBranchSettings();
 }
 initialize();
+
+for (const heading of document.querySelectorAll('th[data-client-sort]')) {
+    heading.addEventListener('click', () => sortUsersBy(heading.dataset.clientSort));
+}
+const mobileSort = document.getElementById('mobileClientSort');
+mobileSort?.addEventListener('change', () => sortUsersBy(mobileSort.value));
+document.getElementById('mobileSortDirection')?.addEventListener('click', () => sortUsersBy(mobileSort.value));
+document.querySelector('[data-client-close]')?.addEventListener('click', closeModal);
+document.querySelector('[data-copy-link]')?.addEventListener('click', copyLink);

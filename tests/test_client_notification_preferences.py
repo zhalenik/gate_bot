@@ -113,13 +113,13 @@ def test_guest_cannot_open_or_change_preferences_or_obtain_connection_links(iden
     with pytest.raises(PermissionError):state.service.preferences_link_for_token('example-client')
 
 
-def test_guest_bot_menu_omits_settings_but_retains_regular_client_settings(identities):
+def test_bot_menus_leave_per_branch_notification_settings_in_personal_account(identities):
     state=identities
     clients=[('guest',{'branch_id':11,'is_temporary':True}),('regular',{'branch_id':12,'is_temporary':False})]
     access=SimpleNamespace(identity=state.service,branches=state.branches,_identity_records=lambda *args:clients)
     storage=SimpleNamespace(get_checkpoint=lambda *args:{})
     actions=BotWorkflows(access,storage).actions('telegram','71001')
-    assert [a['url'].rsplit('/',1)[-1] for a in actions]==['regular']
+    assert not any('/preferences/' in a.get('url', '') for a in actions)
 
 
 def test_expired_regular_client_can_keep_preferences(identities):

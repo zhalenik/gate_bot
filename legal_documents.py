@@ -8,18 +8,21 @@ import time
 
 TITLES = {
     'admin-privacy': 'Согласие администратора на обработку персональных данных',
-    'terms': 'Правила использования GateBot',
+    'terms': 'Пользовательское соглашение GateBot',
+    'policy': 'Политика обработки персональных данных',
     'client-privacy': 'Согласие клиента на обработку персональных данных',
     'person-privacy': 'Согласие на обработку данных в личном кабинете GateBot',
 }
 ADMIN_DOCS = ('admin-privacy', 'terms')
-CLIENT_DOCS = ('client-privacy',)
-PERSON_DOCS = ('person-privacy',)
+CLIENT_DOCS = ('client-privacy', 'terms')
+PERSON_DOCS = ('person-privacy', 'terms')
 MAX_SIZE = 5 * 1024 * 1024
 
 # Public beta.3 defaults in Linux and Windows checkouts. Only these bundled
 # editions are superseded automatically, never a document uploaded by its owner.
 PREVIOUS_DEFAULTS = {
+    'terms': {'7cd439fed858e6471f55225c65fa8cabf669f20374a24a85c9100210a069651e',
+              '2f514602c6552484c7ebcbc27bfd2b1b0765a09f63769e7c3e7c92aecda5b8e2'},
     'admin-privacy': {'442b76f9b7ae3f1e3fd8bc518901943c016897553136d640f55c91532a828775',
                       'ba7d2d5e72f8084abc72500005d667eb49f145e42768cfd0758781aa1aeb928e'},
     'client-privacy': {'9e50c5267bd1a7c17920415fa9eefc380c5baca03687d60e31156f3a244addfc',
@@ -83,6 +86,9 @@ def current(db, kinds):
         row = db.execute('SELECT id,media FROM registration_documents WHERE kind=? ORDER BY id DESC LIMIT 1', (kind,)).fetchone()
         result.append({'kind': kind, 'title': TITLES[kind], 'version': row['id'], 'media': row['media'],
                        'url': f"/documents/{kind}/{row['id']}"})
+    for item in result:
+        if item['kind'].endswith('-privacy'):
+            item['policy'] = current(db, ('policy',))[0]
     return result
 
 

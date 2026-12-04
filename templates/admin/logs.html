@@ -39,7 +39,7 @@
     </div>
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ g.script_nonce }}">
         window.BASE_URL = {{ (BASE_URL or "") | tojson }};
     </script>
 <script src="/static/js/admin.js"></script>

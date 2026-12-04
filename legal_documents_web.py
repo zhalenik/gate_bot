@@ -10,6 +10,9 @@ from legal_pdf import bundled_pdf, bundled_text_hashes
 def create_blueprint(provider):
     bp = Blueprint('legal', __name__)
 
+    from registration_captcha import install
+    install(bp, provider)
+
     @bp.app_template_global()
     def registration_documents(audience):
         with provider()['service'].product.connect() as db:
@@ -23,6 +26,12 @@ def create_blueprint(provider):
         if not actor.get('is_super'):
             abort(403)
         return services
+
+    @bp.get('/documents/policy')
+    def privacy_policy():
+        with provider()['service'].product.connect() as db:
+            policy = current(db, ('policy',))[0]
+        return redirect(policy['url'])
 
     @bp.get('/documents/<kind>/<int:edition>')
     def edition(kind, edition):

@@ -10,8 +10,8 @@ from admin_auth import AdminAuth
 from storage.json_store import JsonStore
 
 
-PASSWORD = 'test-only-strong-password'
-NEW_PASSWORD = 'another-test-only-password'
+PASSWORD = 'Test-only-strong-password-1'
+NEW_PASSWORD = 'Another-test-only-password-1'
 
 
 @pytest.fixture

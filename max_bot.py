@@ -236,17 +236,22 @@ class MaxBot:
             rows.append([{'type':'request_contact','text':'Поделиться номером'}])
         from storage import config
         if self.workflows and config.BASE_URL.startswith('https://') and config.MAX_BOT_USERNAME:
-            rows.append([{'type':'open_app','text':'Мини приложение GateBot','web_app':config.MAX_BOT_USERNAME.lstrip('@')}])
+            rows.insert(0,[{'type':'open_app','text':'Мини приложение GateBot','web_app':config.MAX_BOT_USERNAME.lstrip('@')}])
         return {'text':((prefix+'\n\n' if prefix else '')+text)[:4000],'attachments':_keyboard(rows) if rows else []}
 
-    def _send(self, update: IncomingUpdate, text: str, *, attachments: Any = None) -> None:
+    def _send(self, update: IncomingUpdate, text: str, *, attachments: Any = None):
+        if attachments is None:
+            from bot_menu import access_rows
+            rows = access_rows(self, 'max', update.user_id)
+            if rows:
+                attachments = _keyboard([[{'type':'callback','text':a['label'],'payload':a['callback']} for a in row] for row in rows])
         target = {"chat_id": update.chat_id} if update.chat_id is not None else {"user_id": int(update.user_id)}
-        self.api.send_message(text=text[:4000], attachments=attachments, **target)
+        return self.api.send_message(text=text[:4000], attachments=attachments, **target)
 
-    def _send_menu(self, update: IncomingUpdate, *, prefix: str = "", branch_id=None, fresh=False) -> None:
-        menu = self.menu(update.user_id, prefix=prefix, branch_id=branch_id)
+    def _send_menu(self, update: IncomingUpdate, *, prefix: str = "", branch_id=None, fresh=False, page=0) -> None:
+        menu = self.menu(update.user_id, prefix=prefix, branch_id=branch_id, page=page)
         previous = self.state.get_checkpoint(self.namespace, 'menu:' + update.user_id, {})
-        if not fresh and previous.get('message_id') and hasattr(self.api, 'edit_message'):
+        if not fresh and previous.get('message_id') and not previous.get('workflow') and hasattr(self.api, 'edit_message'):
             try:
                 self.api.edit_message(previous['message_id'], **menu)
                 self._remember_menu(update.user_id, previous['message_id'], menu)
@@ -260,7 +265,7 @@ class MaxBot:
         if isinstance(mid, str) and mid:
             self._remember_menu(update.user_id, mid, menu)
             old = previous.get('message_id')
-            if fresh and old and old != mid and hasattr(self.api, 'delete_message'):
+            if fresh and not previous.get('workflow') and old and old != mid and hasattr(self.api, 'delete_message'):
                 try:
                     self.api.delete_message(old)
                 except MaxApiError as error:
@@ -272,18 +277,35 @@ class MaxBot:
             'message_id': message_id, 'fingerprint': fingerprint(menu['text'], menu.get('attachments')),
             'refresh_at': next_refresh(self.service, 'max', user_id)}, expected=expected)
 
-    @staticmethod
-    def _workflow_menu(view):
+    def _workflow_menu(self, view, user_id=None):
         rows = [[{'type': 'link', 'text': a['label'], 'url': a['url']} if a.get('url') else
                  {'type': 'callback', 'text': a['label'], 'payload': a['callback']}] for a in view.get('actions', [])]
         rows.append([{'type': 'callback', 'text': 'Главное меню', 'payload': 'm:0'}])
+        if user_id:
+            from bot_menu import access_rows
+            rows.extend([{'type':'callback','text':a['label'],'payload':a['callback']} for a in row]
+                        for row in access_rows(self, 'max', user_id))
         return {'text': view['text'][:4000], 'attachments': _keyboard(rows)}
+
+    def _workflow_answer(self, update, menu):
+        key = 'menu:' + update.user_id
+        previous = self.state.get_checkpoint(self.namespace, key, {})
+        mid = update.message_id
+        target = {'chat_id': update.chat_id or update.user_id}
+        if mid and mid == previous.get('message_id'):
+            self.api.answer_callback(update.callback_id, message=menu, **target)
+        else:
+            self.api.answer_callback(update.callback_id, **target)
+            sent = self._send(update, **menu)
+            mid = sent.get('message', {}).get('body', {}).get('mid') if isinstance(sent, dict) else None
+        if mid:
+            self.state.set_checkpoint(self.namespace, key, {'message_id': mid, 'workflow': True})
 
     def refresh_menus(self):
         from bot_menu import fingerprint
         count = 0
         for key, previous in self.state.checkpoints(self.namespace, 'menu:'):
-            if not previous.get('message_id') or previous.get('refresh_at', 0) > time.time():
+            if not previous.get('message_id') or previous.get('workflow') or previous.get('refresh_at', 0) > time.time():
                 continue
             user_id = key[5:]
             menu = self.menu(user_id)
@@ -360,7 +382,7 @@ class MaxBot:
                             self._send(update, view['text'], attachments=_keyboard([
                                 [{'type': 'request_contact', 'text': 'Поделиться номером'}]]))
                         else:
-                            self._send(update, **self._workflow_menu(view))
+                            self._send(update, **self._workflow_menu(view, update.user_id))
                         return
                     except ValueError as error:
                         prefix = str(error)
@@ -381,7 +403,7 @@ class MaxBot:
                 except ValueError as error:
                     result = {'message': str(error)}
                 if 'actions' in result:
-                    self._send(update, **self._workflow_menu(result))
+                    self._send(update, **self._workflow_menu(result, update.user_id))
                 else:
                     self._send_menu(update, prefix=result.get("message", ""))
         elif update.text.strip().lower() in {'/menu', '/help', 'меню', 'помощь', 'обновить доступ'}:
@@ -396,10 +418,12 @@ class MaxBot:
                 except (ValueError, PermissionError) as error:
                     view = {'text': str(error), 'actions': []}
                 if view:
-                    menu = self._workflow_menu(view)
+                    menu = self._workflow_menu(view, update.user_id)
                     previous = self.state.get_checkpoint(self.namespace, 'menu:' + update.user_id, {})
                     if previous.get('message_id'):
                         self.api.edit_message(previous['message_id'], **menu)
+                        self.state.set_checkpoint(self.namespace, 'menu:' + update.user_id,
+                                                  {'message_id': previous['message_id'], 'workflow': True})
                     else:
                         self._send(update, **menu)
                     return
@@ -412,8 +436,8 @@ class MaxBot:
         value = update.callback_payload
         if value.startswith('person:') and self.workflows:
             view = self.service.identity.person_bots.callback('max', update.user_id, value)
-            menu = self._workflow_menu(view) if 'actions' in view else self.menu(update.user_id, prefix=view['message'])
-            self.api.answer_callback(update.callback_id, message=menu, **answer)
+            menu = self._workflow_menu(view, update.user_id) if 'actions' in view else self.menu(update.user_id, prefix=view['message'])
+            self._workflow_answer(update, menu)
             return
         if value=='contact:own':
             self.api.answer_callback(update.callback_id, **answer)
@@ -425,23 +449,18 @@ class MaxBot:
                 view = self.workflows.action('max', update.user_id, value)
             except (ValueError, PermissionError) as error:
                 view = {'text': str(error), 'actions': []}
-            self.api.answer_callback(update.callback_id, message=self._workflow_menu(view), **answer)
-            previous = self.state.get_checkpoint(self.namespace, 'menu:' + update.user_id, {})
-            if previous:
-                previous['refresh_at'] = time.time() + 300
-                self.state.set_checkpoint(self.namespace, 'menu:' + update.user_id, previous)
+            self._workflow_answer(update, self._workflow_menu(view, update.user_id))
             return
-        from bot_menu import navigation
+        from bot_menu import is_current_menu, navigation
         destination=navigation(value)
         if destination:
-            menu = self.menu(update.user_id,branch_id=destination[0],page=destination[1])
-            if update.has_message:
+            if is_current_menu(self, update.user_id, update.message_id):
+                menu = self.menu(update.user_id,branch_id=destination[0],page=destination[1])
                 self.api.answer_callback(update.callback_id, message=menu, **answer)
-                if update.message_id:
-                    self._remember_menu(update.user_id, update.message_id, menu)
+                self._remember_menu(update.user_id, update.message_id, menu)
             else:
                 self.api.answer_callback(update.callback_id, notification="Меню обновлено", **answer)
-                self._send(update, **menu)
+                self._send_menu(update, branch_id=destination[0], page=destination[1], fresh=True)
             return
         match = re.fullmatch(r"([ga]):([A-Za-z0-9_-]{1,24}):([A-Za-z0-9_-]{1,32})", value)
         if match is None or not update.has_message or (match.group(1) == 'g' and not update.message_id):
@@ -474,13 +493,13 @@ class MaxBot:
             raise _Stopping()
         result = self.service.open_for_identity("max", update.user_id, branch_id, button_id)
         _audit("BOT_GATE_RESULT", branch_id=branch_id, status=result.get("status", "unknown"), command_id=result.get("command_id"))
-        menu = self.menu(update.user_id, prefix=result.get('message') or 'Команда обработана')
-        if update.message_id and hasattr(self.api, 'edit_message'):
+        prefix = result.get('message') or 'Команда обработана'
+        if is_current_menu(self, update.user_id, update.message_id) and hasattr(self.api, 'edit_message'):
+            menu = self.menu(update.user_id, prefix=prefix)
             self.api.edit_message(update.message_id, **menu)
-        else:
-            self._send(update, **menu)
-        if update.message_id:
             self._remember_menu(update.user_id, update.message_id, menu)
+        else:
+            self._send_menu(update, prefix=prefix, fresh=True)
 
     def notify_access(self, payload: dict[str, Any]) -> bool:
         """Called by the durable outbox; failures propagate as delivery evidence."""
@@ -686,8 +705,11 @@ def notify_text(user_id, text, *, actions=None):
     try:
         for start in range(0, len(text), 3500):
             options = {}
-            if actions and start+3500 >= len(text):
-                options['attachments'] = _keyboard([[{'type':'callback','text':a['label'],'payload':a['callback']}] for a in actions])
+            if start+3500 >= len(text):
+                from bot_menu import access_rows
+                rows = [[a] for a in actions or []] + access_rows(_RUNTIME, 'max', user_id)
+                if rows:
+                    options['attachments'] = _keyboard([[{'type':'callback','text':a['label'],'payload':a['callback']} for a in row] for row in rows])
             _RUNTIME.api.send_message(user_id=int(user_id), text=text[start:start+3500], **options)
     except MaxApiError as exc:
         # Recipient IDs and message bodies never belong in operational logs.

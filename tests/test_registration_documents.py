@@ -13,6 +13,55 @@ from test_ui_browser import browser_ui
 from test_web_security import web, login
 
 
+def test_registration_challenge_is_single_use_and_bound_to_browser_and_action(web, tmp_path, monkeypatch):
+    from registration_samples import registration_proof
+    from storage.sql_documents import DocumentStore, migrate_legacy
+    from test_web_security import csrf
+    migrate_legacy(tmp_path, activate=True)
+    monkeypatch.setattr(web.auth, 'store', DocumentStore(tmp_path/'admins.json'))
+    svc = web.module.product_services().identity
+    data = {'branch_name':'Demo', 'name':'Demo owner', 'phone':PHONE, 'yclients_enabled':False,
+            'documents':agreements(svc)}
+    browser, other = web.app.test_client(), web.app.test_client()
+    xsrf = csrf(browser, '/register-branch')
+    proof = registration_proof(browser, 'branch')
+    def post(client, token, headers):
+        return client.post('/register-branch', json=data, headers={'X-CSRF-Token':token, **headers})
+    assert post(browser, xsrf, {}).status_code == 400
+    assert post(other, csrf(other,'/register-branch'), proof).status_code == 400
+    assert post(browser, xsrf, registration_proof(browser, 'person_sms')).status_code == 400
+    assert post(browser, xsrf, proof).status_code == 200
+    assert post(browser, xsrf, proof).status_code == 400
+
+
+def test_new_password_policy_and_historical_login():
+    from admin_auth import AdminAuth
+    from werkzeug.security import generate_password_hash
+    AdminAuth.validate_new_password('Пример1!')
+    for bad in ('Qq1!', 'example1!', 'EXAMPLE1!', 'Example!!', 'Example12', 'Example1 '):
+        with pytest.raises(ValueError):
+            AdminAuth.validate_new_password(bad)
+    assert AdminAuth.verify_password('legacy', generate_password_hash('legacy'))
+
+
+def test_new_person_emits_one_owner_notice_across_messengers(identities):
+    from product_notifications import ProductNotifications
+    state = identities
+    service = state.service
+    owner = service.web_admin('owner')['person_id']
+    notices = ProductNotifications(service, state.links, state.branches, state.billing)
+    service.event_sink = notices.event
+    service.bind_ticket('max', '80999', service.issue_bind_ticket('owner','max'))
+    service.save_admin_preferences('owner', {'events':{'person_registered':{'max':True}}})
+    with state.product.connect() as db:
+        docs = {d['kind']:d['version'] for d in legal.current(db, legal.PERSON_DOCS)}
+    service.people.register_contact('telegram', '70888', PHONE, docs)
+    service.people.register_contact('max', '70889', PHONE, None)
+    with state.product.connect() as db:
+        assert [r[0] for r in db.execute("SELECT person_id FROM notification_inbox WHERE event='person_registered'")] == [owner]
+        assert [r[0] for r in db.execute("SELECT channel FROM message_outbox WHERE event='person_registered'")] == ['max']
+
+
 def test_updated_defaults_preserve_uploaded_editions_and_old_proofs(identities, monkeypatch):
     with identities.product.connect() as db:
         old = publish(db,'client-privacy','client-privacy.txt',b'Previous bundled edition','GateBot')
@@ -77,7 +126,7 @@ def test_document_library_is_owner_only_and_archives_public_editions(web, tmp_pa
     owner = web.app.test_client()
     token = login(owner,'super')
     assert 'Договор оферты' in owner.get('/admin/documents').text
-    assert owner.get('/admin/documents').text.count('Скачать PDF') == 5
+    assert owner.get('/admin/documents').text.count('Скачать PDF') == 6
     service = web.module.product_services().identity
     with service.product.connect() as db:
         global_document = legal.current(db, legal.PERSON_DOCS)[0]
@@ -117,8 +166,8 @@ def test_client_qr_has_one_unchecked_choice_and_displays_the_document(web, brows
     raw = web.module.product_provider()['branch_join'].admin_view('tenant-a',12,'create')['url'].rsplit('/',1)[1]
     page,origin,expect,errors = browser_ui
     page.goto(origin+'/join/'+raw)
-    expect(page.get_by_role('checkbox')).to_have_count(1)
-    expect(page.get_by_role('checkbox')).not_to_be_checked()
+    expect(page.get_by_role('checkbox')).to_have_count(2)
+    assert all(not choice.is_checked() for choice in page.get_by_role('checkbox').all())
     page.get_by_role('link',name='Прочитать согласие').click()
     dialog = page.get_by_role('dialog')
     expect(dialog).to_contain_text('ОГРНИП')
@@ -126,7 +175,7 @@ def test_client_qr_has_one_unchecked_choice_and_displays_the_document(web, brows
     page.locator('#phone').fill('+15550100221')
     page.get_by_role('button',name='Получить код').click()
     assert not sent
-    page.get_by_role('checkbox').check()
+    for choice in page.get_by_role('checkbox').all(): choice.check()
     page.get_by_role('button',name='Получить код').click()
     expect(page.locator('#code')).to_be_visible()
     code = re.search(r'\b\d{6}\b', sent[-1][2]).group()
@@ -138,4 +187,4 @@ def test_client_qr_has_one_unchecked_choice_and_displays_the_document(web, brows
     with services.identity.product.connect() as db:
         row = db.execute('SELECT d.kind,c.branch_id,c.verification_channel FROM registration_consent c '
                          'JOIN registration_documents d ON c.document_id=d.id WHERE accepted IS NOT NULL').fetchall()
-    assert [tuple(item) for item in row] == [('client-privacy','12','sms')]
+    assert {tuple(item) for item in row} == {('client-privacy','12','sms'),('terms','12','sms')}

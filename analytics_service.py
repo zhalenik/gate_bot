@@ -8,7 +8,35 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from billing_service import BillingService, epoch, iso, identifier
 
 
-DIMENSIONS = {'branch','person','client','gate','role','pass_type','source','status','hour','day','week','month'}
+TIME_DIMENSIONS = {'hour','day','week','month','year'}
+DIMENSIONS = {'branch','person','client','gate','role','pass_type','source','status'} | TIME_DIMENSIONS
+
+
+def intervals(start, end, zone, unit):
+    """Calendar boundaries clipped to the selected half-open report period."""
+    cursor = datetime.fromtimestamp(start, zone).replace(minute=0, second=0, microsecond=0)
+    if unit != 'hour':
+        cursor = cursor.replace(hour=0)
+    if unit == 'week':
+        cursor -= timedelta(days=cursor.weekday())
+    if unit in {'month','year'}:
+        cursor = cursor.replace(day=1, month=1 if unit == 'year' else cursor.month)
+    for _ in range(20000):
+        if cursor.timestamp() >= end:
+            return
+        if unit == 'hour':
+            following = datetime.fromtimestamp(cursor.timestamp()+3600, zone)
+        elif unit == 'month':
+            y,m = divmod(cursor.year*12+cursor.month,12)
+            following = cursor.replace(year=y,month=m+1)
+        elif unit == 'year':
+            following = cursor.replace(year=cursor.year+1)
+        else:
+            following = cursor + timedelta(days=7 if unit=='week' else 1)
+        yield cursor.timestamp(), max(start,cursor.timestamp()), min(end,following.timestamp())
+        cursor = following
+    if cursor.timestamp() < end:
+        raise ValueError('Для этого периода выберите более крупную группировку')
 
 
 def selected(values, label):
@@ -55,7 +83,7 @@ class AnalyticsService:
             if values is not None:
                 clauses.append(column+' IN ('+','.join('?' for _ in values)+')' if values else '0')
                 args.extend(values)
-        if not filters.get('include_simulated',False):clauses.append('status<>"simulated"')
+        clauses.append("status<>'simulated'")
         return start,end,zone,grouping,clauses,args,fields
 
     @staticmethod
@@ -66,14 +94,22 @@ class AnalyticsService:
         if dimension=='hour':return local.replace(minute=0,second=0,microsecond=0).isoformat()
         if dimension=='day':return local.date().isoformat()
         if dimension=='month':return local.strftime('%Y-%m')
+        if dimension=='year':return str(local.year)
         return (local.date()-timedelta(days=local.weekday())).isoformat()
 
-    def query(self, filters, *, allowed_branches):
+    def query(self, filters, *, allowed_branches, _align=0):
         start,end,zone,grouping,clauses,args,fields=self._filter(filters,allowed_branches)
+        trend=filters.get('trend')
+        if trend is not None and (not isinstance(trend,str) or trend not in TIME_DIMENSIONS):
+            raise ValueError('Некорректная группировка графика')
+        trend_counts=defaultdict(int)
         groups={};total=0;statuses=defaultdict(int);commands=set();people=set();active_days=set();coalesced=0
         with self.store.connect() as db:
             for row in db.execute('SELECT * FROM gate_requests WHERE '+' AND '.join(clauses)+' ORDER BY happened_at,id',args):
                 total+=1;statuses[row['status']]+=1;people.add(row['person_id'])
+                if trend:
+                    key=self._key({'happened_at':row['happened_at']+_align},trend,zone)
+                    trend_counts[key]+=1
                 if row['command_id']:commands.add(row['command_id'])
                 active_days.add(datetime.fromtimestamp(row['happened_at'],zone).date())
                 coalesced+=row['coalesced']
@@ -99,25 +135,13 @@ class AnalyticsService:
         for key,group in sorted(groups.items()):
             output.append({'dimensions':dict(zip(grouping,key)),'requests':group['requests'],'commands':len(group['commands']),
                 'charged_commands':len(group['commands']&charged),'unique_people':len(group['people']),'denied':group['denied']})
-        # Fill time-only day/hour/month buckets, including zero-activity intervals.
-        if len(grouping)==1 and grouping[0] in {'day','hour','month','week'}:
+        if len(grouping)==1 and grouping[0] in TIME_DIMENSIONS:
             dimension=grouping[0];known={r['dimensions'][dimension]:r for r in output}
-            cursor=datetime.fromtimestamp(start,zone)
-            cursor=cursor.replace(minute=0,second=0,microsecond=0) if dimension=='hour' else cursor.replace(hour=0,minute=0,second=0,microsecond=0)
-            if dimension=='month':cursor=cursor.replace(day=1)
-            if dimension=='week':cursor-=timedelta(days=cursor.weekday())
-            # UTC stepping retains both repeated local hours across DST fallback.
-            count=0
-            while cursor.timestamp()<end:
-                key=self._key({'happened_at':cursor.timestamp()},dimension,zone)
-                known.setdefault(key,{'dimensions':{dimension:key},'requests':0,'commands':0,'charged_commands':0,'unique_people':0,'denied':0})
-                count+=1
-                if count>20000:raise ValueError('Для этого периода выберите более крупную группировку')
-                if dimension=='month':
-                    y,m=divmod(cursor.year*12+cursor.month,12);cursor=cursor.replace(year=y,month=m+1,day=1,hour=0,minute=0,second=0,microsecond=0)
-                elif dimension=='hour':cursor=datetime.fromtimestamp(cursor.timestamp()+3600,zone)
-                else:cursor+=timedelta(days=7 if dimension=='week' else 1)
-            output=[known[k] for k in sorted(known)]
+            output=[]
+            for timestamp,lo,hi in intervals(start,end,zone,dimension):
+                key=self._key({'happened_at':timestamp},dimension,zone)
+                item=known.get(key,{'dimensions':{dimension:key},'requests':0,'commands':0,'charged_commands':0,'unique_people':0,'denied':0})
+                output.append({**item,'period':[lo,hi]})
         if len(output)>20000:raise ValueError('Слишком много групп: сузьте выборку')
         result={'from':iso(start),'to':iso(end),'timezone':str(zone),'group_by':grouping,'groups':output,
             'summary':{'requests':total,'commands':len(commands),'charged_commands':len(charged),'coalesced_requests':coalesced,
@@ -126,18 +150,59 @@ class AnalyticsService:
                 'average_commands_per_hour':round(len(charged)/hours,6),'average_commands_per_day':round(len(charged)/days,6),
                 'average_per_active_day':round(total/len(active_days),6) if active_days else 0,'statuses':dict(statuses)},
             'coverage_from':iso(first),'notes':['Физическое положение ворот не измеряется.','Новые клиенты считаются по филиалам и людям; фильтры ворот, канала и результата к этой метрике не применяются.','Команды, общие для нескольких клиентов, могут входить в несколько групп; общий итог считает их один раз.']}
+        if trend:
+            result['trend']=[]
+            for timestamp,lo,hi in intervals(start+_align,end+_align,zone,trend):
+                key=self._key({'happened_at':timestamp},trend,zone)
+                result['trend'].append({'key':key,'period':[lo-_align,hi-_align],'requests':trend_counts[key]})
         if filters.get('compare_previous') is True:
-            previous=self.query({**filters,'from':start-(end-start),'to':start,'compare_previous':False},allowed_branches=allowed_branches)
+            span=end-start
+            previous=self.query({**filters,'from':start-span,'to':start,'compare_previous':False},allowed_branches=allowed_branches,_align=span)
             result['comparison']={'from':previous['from'],'to':previous['to'],'summary':previous['summary'],
                 'changes':{key:result['summary'][key]-previous['summary'][key] for key in ('requests','commands','charged_commands','new_branch_clients','unique_people')}}
+            if trend:
+                for current,prior in zip(result['trend'],previous['trend']):
+                    current['previous']=prior['requests']
+                    current['previous_period']=prior['period']
         return result
 
-    def records(self, filters, *, allowed_branches, page=1):
+    def records(self, filters, *, allowed_branches, page=1, catalog=None):
         *_,clauses,args,fields=self._filter(filters,allowed_branches)
-        if type(page) is not int or page<1:raise ValueError('Некорректная страница')
+        if type(page) is not int or not 1<=page<=1000000000:raise ValueError('Некорректная страница')
+        commands_only=filters.get('commands_only') is True
+        if commands_only:
+            clauses.append('command_id IS NOT NULL')
+        sort=filters.get('sort','time')
+        columns={'time':'r.happened_at','user':'client_name(r.branch_id,r.branch_client_id,d.client_name)','branch':'branch_name(r.branch_id)',
+                 'gate':'gate_name(r.branch_id,r.gate_id,d.gate_name)','role':'r.client_role','channel':'r.source','status':'r.status'}
+        direction=filters.get('direction','desc')
+        if not isinstance(sort,str) or sort not in columns or direction not in ('asc','desc'):
+            raise ValueError('Некорректная сортировка')
+        catalog=catalog or {}
+        clients=catalog.get('clients',{})
+        branches=catalog.get('branches',{})
+        gates=catalog.get('gates',{})
         with self.store.connect() as db:
-            total=db.execute('SELECT COUNT(*) n FROM gate_requests WHERE '+' AND '.join(clauses),args).fetchone()['n']
-            rows=[dict(r) for r in db.execute('SELECT * FROM gate_requests WHERE '+' AND '.join(clauses)+' ORDER BY happened_at DESC,id LIMIT 100 OFFSET ?',args+[(page-1)*100])]
+            db.create_function('client_name',3,lambda b,c,s:(clients.get((b,c),{}).get('name') or s or '').casefold())
+            db.create_function('branch_name',1,lambda b:branches.get(b,b).casefold())
+            db.create_function('gate_name',3,lambda b,g,s:(gates.get((b,g)) or s or g).casefold())
+            filtered='SELECT * FROM gate_requests WHERE '+' AND '.join(clauses)
+            if commands_only:
+                # One physical command can cover two simultaneous requests. Attribute
+                # it to the first matching request, including under a client filter.
+                filtered=('SELECT * FROM (SELECT e.*,row_number() OVER (PARTITION BY command_id '
+                          'ORDER BY happened_at,coalesced,id) seq FROM ('+filtered+') e) WHERE seq=1')
+            total=db.execute('SELECT COUNT(*) n FROM ('+filtered+')',args).fetchone()['n']
+            sql=('SELECT r.branch_id,r.branch_client_id,r.gate_id,r.happened_at,r.source,r.client_role,r.status,'
+                 'd.client_name,d.gate_name FROM ('+filtered+') r '
+                 'LEFT JOIN billing_request_details d ON d.request_id=r.id ORDER BY '+columns[sort]+' '+direction+',r.id LIMIT 100 OFFSET ?')
+            rows=[dict(r) for r in db.execute(sql,args+[(page-1)*100])]
+        for r in rows:
+            b,c,g=r['branch_id'],r['branch_client_id'],r['gate_id']
+            card=clients.get((b,c),{})
+            old_name=r.pop('client_name')
+            r.update(user_name=card.get('name') or old_name or 'Без имени',profile=card.get('profile'),branch_name=branches.get(b,b),
+                     gate_name=gates.get((b,g)) or r['gate_name'] or 'Ворота из архива')
         return {'records':rows,'total':total,'page':page}
 
     @staticmethod

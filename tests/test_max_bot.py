@@ -197,6 +197,19 @@ def test_callback_never_redials_if_reply_failed_after_call(bot):
     assert len([c for c in bot.service.calls if c[0] == "open"]) == 1
 
 
+@pytest.mark.parametrize('action', ['g:10:gate1', 'b:10:0'])
+def test_notification_button_keeps_message_and_opens_separate_menu(bot, action):
+    from unittest.mock import Mock
+    bot.api.edit_message = Mock()
+    bot.api.delete_message = Mock()
+    bot.process_update(raw_callback(action))
+    bot.api.edit_message.assert_not_called()
+    bot.api.delete_message.assert_not_called()
+    assert 'message' not in bot.api.answers[-1][1]
+    assert bot.api.sent[-1]['attachments']
+    assert bot.state.get_checkpoint(bot.namespace, 'menu:77')['message_id'] == 'response'
+
+
 @pytest.mark.parametrize("payload", ["gate:10:+79990000000", "g:10:+79990000000", "g:10:gate1:extra", "unknown"])
 def test_legacy_or_phone_bearing_callback_does_not_dial(bot, payload):
     bot.process_update(raw_callback(payload))

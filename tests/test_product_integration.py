@@ -192,7 +192,9 @@ def test_max_menu_command_replaces_previous_menu_and_gate_edits_in_place(tmp_pat
     api=EditableAPI();bot=MaxBot(api,Service(),BotStateStore(tmp_path/'max-menu.sqlite3'),token=TOKEN,clock=lambda:NOW)
     bot.process_update(raw_message(mid='first'))
     bot.process_update(raw_message(mid='second'))
-    bot.process_update(raw_callback())
+    tap = raw_callback()
+    tap['message']['body']['mid'] = '2'
+    bot.process_update(tap)
     assert len(api.sent)==2 and len(api.edited)==1 and api.deleted==['1']
 
 

@@ -63,6 +63,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.value }}
           tags: |
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,prefix=sha-
@@ -88,12 +90,15 @@ jobs:
         shell: bash
         env:
           IMAGE: ghcr.io/${{ github.repository }}@${{ steps.image.outputs.digest }}
+          EXPECTED_VERSION: ${{ steps.version.outputs.value }}
         run: |
           export SECRET_KEY="$(openssl rand -hex 32)"
           container=$(docker run -d --network none --env SECRET_KEY --env GATEBOT_ENV=production \
             --tmpfs /state:uid=568,gid=568,mode=0700 --tmpfs /app/private/system-config:uid=568,gid=568,mode=0700 \
             --health-interval=2s --health-start-period=2s --health-retries=15 "$IMAGE")
           trap 'docker rm -f "$container" >/dev/null' EXIT
+          [[ "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$container")" == "$EXPECTED_VERSION" ]]
+          [[ "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$container")" == "$GITHUB_SHA" ]]
           for attempt in {1..30}; do
             state=$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' "$container")
             if [[ "$state" == "running/healthy" ]]; then

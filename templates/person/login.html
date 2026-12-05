@@ -1,5 +1,7 @@
 {% extends 'person/layout.html' %}
 {% block title %}Вход для клиентов · GateBot{% endblock %}
+{% macro feedback() %}{% if error %}<p class="person-error field-feedback" role="alert">{{ error }}</p>{% endif %}{% endmacro %}
+{% block page_error %}{% if step=='choose' %}{{ feedback() }}{% endif %}{% endblock %}
 {% block panel %}
 {% if step=='choose' %}
   <h1 id="personTitle">{{ ('Регистрация' if registering else 'Вход в личный кабинет') if entry_phone else 'Вход или регистрация' }}</h1>
@@ -13,6 +15,7 @@
   <form data-proof-action="person_sms" class="person-form" action="{{ url_for('person.send_code') }}" method="post">{{ csrf() }}
     {% if entry_phone %}<p>Отправим код на номер ••• {{ entry_phone[-4:] }}.</p>
     {% else %}<label>Номер телефона<input name="phone" type="tel" autocomplete="tel" maxlength="40" required value="{{ request.form.get('phone','') }}"></label>{% endif %}
+    {{ feedback() }}
     <button class="btn-primary" disabled data-wait-for-check {% if retry %}data-retry="{{ retry }}"{% endif %}>Получить код</button>
   </form>
   <p class="form-hint"><a href="/documents/policy" target="_blank" rel="noopener">Политика обработки персональных данных</a></p>
@@ -21,6 +24,7 @@
   <h1 id="personTitle">Введите код</h1><p>SMS отправлено на {{ pending.phone }}.</p>
   <form class="person-form" method="post">{{ csrf() }}
     <label>Код из SMS<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus></label>
+    {{ feedback() }}
     <button class="btn-primary">Продолжить</button>
   </form>
   <div class="person-nav"><form data-proof-action="person_sms" method="post" action="{{ url_for('person.send_code') }}">{{ csrf() }}
@@ -30,6 +34,7 @@
   <h1 id="personTitle">Регистрация</h1><p>Номер подтверждён. Завершите создание личного кабинета.</p>
   <form method="post" class="person-form">{{ csrf() }}
   {% include 'components/registration_documents.html' %}
+    {{ feedback() }}
     <button class="btn-primary">Создать личный кабинет</button>
   </form><a href="{{ url_for('person.login') }}">Вернуться ко входу</a>
 {% endif %}

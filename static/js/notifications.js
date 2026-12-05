@@ -30,7 +30,7 @@
                         allow.disabled=true;
                         try{
                             const url='/admin/api/desk/threads/'+encodeURIComponent(item.thread_id)+'/approve/'+encodeURIComponent(item.desk_message_id);
-                            const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:'{}'});
+                            const response=await GateBotForms.fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:'{}'});
                             if(!response.ok)throw Error((await response.json()).message||'Не удалось разрешить пропуск');
                             allow.textContent='Пропуск разрешён';
                         }catch(error){fail(error.message);allow.disabled=false;}
@@ -38,16 +38,16 @@
                 }
             }
             article.append(mark,content);
-            if(!item.read){const button=element('button','icon-button notification-read');button.type='button';button.title='Отметить прочитанным';button.setAttribute('aria-label','Отметить прочитанным: '+title);button.append(icon('read'));button.onclick=async()=>{button.disabled=true;try{const response=await fetch('/admin/api/notification-inbox/'+encodeURIComponent(item.id)+'/read',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:'{}'});if(!response.ok)throw new Error('Не удалось обновить уведомление');item.read=true;unreadTotal=Math.max(0,unreadTotal-1);render();}catch(error){fail(error.message);button.disabled=false;}};article.append(button);}
+            if(!item.read){const button=element('button','icon-button notification-read');button.type='button';button.title='Отметить прочитанным';button.setAttribute('aria-label','Отметить прочитанным: '+title);button.append(icon('read'));button.onclick=async()=>{button.disabled=true;try{const response=await GateBotForms.fetch('/admin/api/notification-inbox/'+encodeURIComponent(item.id)+'/read',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:'{}'});if(!response.ok)throw new Error('Не удалось обновить уведомление');item.read=true;unreadTotal=Math.max(0,unreadTotal-1);render();}catch(error){fail(error.message);button.disabled=false;}};article.append(button);}
             list.append(article);
         }
     }
-    async function refresh(){if(busy)return;busy=true;list.setAttribute('aria-busy','true');$('refreshNotifications').disabled=true;try{const response=await fetch('/admin/api/notification-inbox',{credentials:'same-origin'});const value=await response.json();if(!response.ok)throw new Error(value.message||'Не удалось загрузить уведомления');items=value.items||[];unreadTotal=value.unread??items.filter(item=>!item.read).length;$('notificationError').hidden=true;render();}catch(error){fail(error.message);}finally{busy=false;list.setAttribute('aria-busy','false');$('refreshNotifications').disabled=false;}}
+    async function refresh(){if(busy)return;busy=true;list.setAttribute('aria-busy','true');$('refreshNotifications').disabled=true;try{const response=await GateBotForms.fetch('/admin/api/notification-inbox',{credentials:'same-origin'});const value=await response.json();if(!response.ok)throw new Error(value.message||'Не удалось загрузить уведомления');items=value.items||[];unreadTotal=value.unread??items.filter(item=>!item.read).length;$('notificationError').hidden=true;render();}catch(error){fail(error.message);}finally{busy=false;list.setAttribute('aria-busy','false');$('refreshNotifications').disabled=false;}}
     $('showAllNotifications').onclick=()=>{unreadOnly=false;render();};$('showUnreadNotifications').onclick=()=>{unreadOnly=true;render();};$('refreshNotifications').onclick=refresh;
     $('readAllNotifications').onclick=async()=>{
         const button=$('readAllNotifications');button.disabled=true;
         try{
-            const result=await fetch('/admin/api/notification-inbox/read-all',{method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content}});
+            const result=await GateBotForms.fetch('/admin/api/notification-inbox/read-all',{method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content}});
             if(!result.ok)throw Error('Не удалось обновить уведомления');
             await refresh();
         }catch(error){fail(error.message);}finally{button.disabled=!unreadTotal;}

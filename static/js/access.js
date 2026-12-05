@@ -6,7 +6,7 @@
     let hours=config.access_hours||{open:true};
     const text=(node,value)=>{node.textContent=value;};
     async function request(path,payload){
-        let response;try{response=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(payload)});}catch(error){window.GateBotPWA?.networkLost();throw error;}
+        let response;try{response=await GateBotForms.fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(payload)});}catch(error){window.GateBotPWA?.networkLost();throw error;}
         let data;try{data=await response.json();}catch{throw new Error('Нет ответа сервера');}
         return {response,data};
     }

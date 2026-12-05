@@ -14,7 +14,7 @@
       options.headers = {'Content-Type':'application/json', 'X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content};
       options.body = JSON.stringify(data);
     }
-    const response = await fetch(path, options);
+    const response = await GateBotForms.fetch(path, options);
     const result = await response.json();
     if (!response.ok) throw Error(result.message || 'Не удалось прочитать настройки модемов');
     return result;

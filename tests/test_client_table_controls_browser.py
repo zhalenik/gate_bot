@@ -102,12 +102,25 @@ def test_deleting_admin_warns_and_revokes_role_together(table_state,browser_ui):
 
 def test_selected_clients_and_role_filter(web,browser_ui):
     page,origin,expect,errors=browser_ui
+    web.links.set_access_expires(web.token_a, 1)
     sign_in(page,origin)
     rows=page.locator('#usersTableBody tr')
     expect(rows).to_have_count(2)
+    temp = rows.get_by_role('button',name='Временный',exact=True)
+    expect(temp).to_be_visible()
+    assert temp.evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(218, 239, 255)'
+    choose = rows.first.locator('.client-pick input')
+    assert choose.evaluate('el => getComputedStyle(el).appearance') == 'auto'
+    assert rows.first.locator('.client-pick').bounding_box()['width'] < 50
     rows.first.locator('.client-role-badge').click()
     expect(page.locator('#filterRole')).to_have_value('client')
     page.get_by_label('Выбрать всех клиентов в выборке').check()
+    toolbar = page.locator('#clientSelection')
+    for width in (1100, 390):
+        page.set_viewport_size({'width':width,'height':840})
+        left, right = toolbar.locator('#clientBulkPass').bounding_box(), toolbar.locator('#clientBulkDelete').bounding_box()
+        assert right['x'] >= left['x'] + left['width'] + 8 or right['y'] >= left['y'] + left['height'] + 8
+    page.set_viewport_size({'width':1100,'height':840})
     rows.first.locator('.btn-pass').click()
     dialog=page.get_by_role('dialog',name='Управление пропуском')
     expect(dialog).to_contain_text('клиентам: 2')

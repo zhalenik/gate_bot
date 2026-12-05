@@ -1,5 +1,5 @@
 {
-  "catalog_version": "bca906e3c991e531ee1d9fb166c870f9528422a79ace04e1af6c1d4dac8e79dd",
+  "catalog_version": "353dfc827b466ff537725b06afc555e90c9f0612fc56d646d7b9a4b54cd48309",
   "entries": [
     {
       "id": "theme-sidebar-0e4ee20f4ddc",
@@ -59,7 +59,7 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 119,
+          "line": 126,
           "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
           "property": "background",
           "context": ""
@@ -137,49 +137,49 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 73,
+          "line": 78,
           "selector": ".client-branch-access-hint",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 93,
+          "line": 98,
           "selector": "#usersTableBody td::before",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 98,
+          "line": 105,
           "selector": "#clientDirectory .card-sort-controls",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 117,
+          "line": 124,
           "selector": ".admin-event-matrix thead th",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 127,
+          "line": 134,
           "selector": ".event-options small",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 162,
+          "line": 169,
           "selector": ".full-cabinet-bar .full-mobile-links>a,.full-cabinet-bar .account-menu>summary.icon-button",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 185,
+          "line": 192,
           "selector": ".branch-tour small",
           "property": "color",
           "context": ""
@@ -344,6 +344,13 @@
           "selector": ".branch-tabs button",
           "property": "color",
           "context": ""
+        },
+        {
+          "file": "static/css/branch-hours.css",
+          "line": 38,
+          "selector": "#settingsButtons td:is([data-label=\"Название кнопки\"],[data-label=\"Телефон\"])::before",
+          "property": "color",
+          "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/branding.css",
@@ -647,8 +654,22 @@
           "context": ""
         },
         {
+          "file": "static/css/proxy-profiles.css",
+          "line": 28,
+          "selector": ".proxy-editor small",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/statistics.css",
-          "line": 26,
+          "line": 19,
+          "selector": ".stats-date-fields>label",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 49,
           "selector": ".stats-label",
           "property": "color",
           "context": ""
@@ -978,14 +999,14 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 163,
+          "line": 170,
           "selector": ".full-cabinet-bar .full-mobile-links>a[aria-current],.full-cabinet-bar .account-menu[open]>summary.icon-button",
           "property": "background",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 187,
+          "line": 194,
           "selector": ".branch-tour-target",
           "property": "outline",
           "context": ""
@@ -1054,13 +1075,6 @@
           "context": ""
         },
         {
-          "file": "static/css/branch-hours.css",
-          "line": 24,
-          "selector": "#settingsButtons .row-grip.moving",
-          "property": "background",
-          "context": ""
-        },
-        {
           "file": "static/css/help.css",
           "line": 6,
           "selector": ".help-category[aria-pressed=true]",
@@ -1111,7 +1125,14 @@
         },
         {
           "file": "static/css/statistics.css",
-          "line": 20,
+          "line": 28,
+          "selector": "#statisticsFilters .stats-clock input:checked",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 43,
           "selector": ".stats-current",
           "property": "background",
           "context": ""
@@ -1252,7 +1273,14 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 72,
+          "line": 69,
+          "selector": ".client-selection",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 77,
           "selector": ".client-role-details",
           "property": "background",
           "context": ""
@@ -1328,9 +1356,30 @@
           "context": ""
         },
         {
+          "file": "static/css/proxy-profiles.css",
+          "line": 13,
+          "selector": ".proxy-table th",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/statistics.css",
           "line": 8,
           "selector": ".stats-chip",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 20,
+          "selector": ".stats-date-fields input[type=datetime-local]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 25,
+          "selector": "#statisticsFilters .stats-clock input[type=checkbox]",
           "property": "background",
           "context": ""
         },
@@ -1547,70 +1596,70 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 70,
-          "selector": "#clientDirectory td[data-label=\"Выбрать\"] input,#selectAllClients",
+          "line": 73,
+          "selector": "#clientDirectory .client-pick input",
           "property": "accent-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 111,
+          "line": 118,
           "selector": ".app-bar .brand-scope",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 114,
+          "line": 121,
           "selector": ".admin-event-matrix",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 121,
+          "line": 128,
           "selector": ".admin-event-matrix input:checked,.event-options input:checked",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 121,
+          "line": 128,
           "selector": ".admin-event-matrix input:checked,.event-options input:checked",
           "property": "border-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 125,
+          "line": 132,
           "selector": ".event-channel-dialog",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 144,
+          "line": 151,
           "selector": ".users-table .client-name-link",
           "property": "color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 152,
+          "line": 159,
           "selector": ".event-mobile-title",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 163,
+          "line": 170,
           "selector": ".full-cabinet-bar .full-mobile-links>a[aria-current],.full-cabinet-bar .account-menu[open]>summary.icon-button",
           "property": "color",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 182,
+          "line": 189,
           "selector": ".branch-tour",
           "property": "color",
           "context": ""
@@ -1743,8 +1792,8 @@
         },
         {
           "file": "static/css/branch-hours.css",
-          "line": 23,
-          "selector": "#settingsButtons td:first-child .row-grip",
+          "line": 24,
+          "selector": ".gate-row-move",
           "property": "color",
           "context": ""
         },
@@ -1924,6 +1973,20 @@
           "context": ""
         },
         {
+          "file": "static/css/proxy-profiles.css",
+          "line": 17,
+          "selector": ".proxy-row-actions [aria-current=true]",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 21,
+          "selector": "#proxyProfiles dialog",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/statistics.css",
           "line": 8,
           "selector": ".stats-chip",
@@ -1932,7 +1995,35 @@
         },
         {
           "file": "static/css/statistics.css",
-          "line": 31,
+          "line": 20,
+          "selector": ".stats-date-fields input[type=datetime-local]",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 22,
+          "selector": ".stats-clock-control",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 27,
+          "selector": ".stats-clock input::before",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 39,
+          "selector": "#chartScroll",
+          "property": "accent-color",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 54,
           "selector": ".stats-profile",
           "property": "color",
           "context": ""
@@ -2779,6 +2870,13 @@
           "selector": ".branch-switch p",
           "property": "color",
           "context": ""
+        },
+        {
+          "file": "static/css/ui.css",
+          "line": 14,
+          "selector": ".field-feedback",
+          "property": "color",
+          "context": ""
         }
       ]
     },
@@ -2825,42 +2923,42 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 91,
+          "line": 96,
           "selector": "#usersTableBody tr",
           "property": "background",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 120,
+          "line": 127,
           "selector": ".admin-event-matrix input[type=checkbox]::after,.event-options input[type=checkbox]::after",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 125,
+          "line": 132,
           "selector": ".event-channel-dialog",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 129,
+          "line": 136,
           "selector": ".admin-push-offer",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 158,
+          "line": 165,
           "selector": "body .full-cabinet-bar",
           "property": "background",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 182,
+          "line": 189,
           "selector": ".branch-tour",
           "property": "background",
           "context": ""
@@ -2965,8 +3063,8 @@
         },
         {
           "file": "static/css/branch-hours.css",
-          "line": 23,
-          "selector": "#settingsButtons td:first-child .row-grip",
+          "line": 24,
+          "selector": ".gate-row-move",
           "property": "background",
           "context": ""
         },
@@ -3174,6 +3272,13 @@
           "context": ""
         },
         {
+          "file": "static/css/proxy-profiles.css",
+          "line": 21,
+          "selector": "#proxyProfiles dialog",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/support.css",
           "line": 1,
           "selector": ".support-launcher",
@@ -3344,84 +3449,91 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 72,
+          "line": 69,
+          "selector": ".client-selection",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/admin.css",
+          "line": 77,
           "selector": ".client-role-details",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 80,
+          "line": 85,
           "selector": ".settings-reset",
           "property": "border-top",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 91,
+          "line": 96,
           "selector": "#usersTableBody tr",
           "property": "border",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 95,
+          "line": 102,
           "selector": "#usersTableBody td[data-label=\"Действия\"]",
           "property": "border-top",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 115,
+          "line": 122,
           "selector": ".admin-event-matrix th,.admin-event-matrix td",
           "property": "border-bottom",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 119,
+          "line": 126,
           "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 119,
+          "line": 126,
           "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
           "property": "background",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 125,
+          "line": 132,
           "selector": ".event-channel-dialog",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 129,
+          "line": 136,
           "selector": ".admin-push-offer",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 144,
+          "line": 151,
           "selector": ".users-table .client-name-link",
           "property": "text-decoration-color",
           "context": ""
         },
         {
           "file": "static/css/admin.css",
-          "line": 158,
+          "line": 165,
           "selector": "body .full-cabinet-bar",
           "property": "border-top",
           "context": "@media(max-width:759px)"
         },
         {
           "file": "static/css/admin.css",
-          "line": 182,
+          "line": 189,
           "selector": ".branch-tour",
           "property": "border",
           "context": ""
@@ -3582,14 +3694,21 @@
         },
         {
           "file": "static/css/branch-hours.css",
-          "line": 23,
-          "selector": "#settingsButtons td:first-child .row-grip",
+          "line": 24,
+          "selector": ".gate-row-move",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/branch-hours.css",
-          "line": 34,
+          "line": 36,
+          "selector": "#settingsButtons tr",
+          "property": "border",
+          "context": "@media(max-width:759px)"
+        },
+        {
+          "file": "static/css/branch-hours.css",
+          "line": 51,
           "selector": ".branch-hours-day",
           "property": "border",
           "context": ""
@@ -3889,6 +4008,34 @@
           "context": ""
         },
         {
+          "file": "static/css/proxy-profiles.css",
+          "line": 10,
+          "selector": ".proxy-scroll",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 14,
+          "selector": ".proxy-table td",
+          "property": "border-top",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 20,
+          "selector": "#proxyProfiles dialog",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 35,
+          "selector": ".proxy-table tbody tr + tr",
+          "property": "border-top",
+          "context": "@media (max-width: 640px)"
+        },
+        {
           "file": "static/css/statistics.css",
           "line": 8,
           "selector": ".stats-chip",
@@ -3897,7 +4044,28 @@
         },
         {
           "file": "static/css/statistics.css",
-          "line": 18,
+          "line": 20,
+          "selector": ".stats-date-fields input[type=datetime-local]",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 25,
+          "selector": "#statisticsFilters .stats-clock input[type=checkbox]",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 31,
+          "selector": ".stats-actions",
+          "property": "border-top",
+          "context": ""
+        },
+        {
+          "file": "static/css/statistics.css",
+          "line": 38,
           "selector": ".stats-plot",
           "property": "border-bottom",
           "context": ""
@@ -4180,6 +4348,13 @@
           "file": "static/css/billing.css",
           "line": 1,
           "selector": ".billing-purchase-summary",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/branch-hours.css",
+          "line": 25,
+          "selector": ".gate-row-move:enabled:hover",
           "property": "background",
           "context": ""
         },
@@ -4993,7 +5168,7 @@
       "locations": [
         {
           "file": "static/css/statistics.css",
-          "line": 21,
+          "line": 44,
           "selector": ".stats-delta",
           "property": "color",
           "context": ""
@@ -5015,7 +5190,7 @@
       "locations": [
         {
           "file": "static/css/statistics.css",
-          "line": 23,
+          "line": 46,
           "selector": ".stats-delta.loss",
           "property": "color",
           "context": ""
@@ -5037,7 +5212,7 @@
       "locations": [
         {
           "file": "static/css/statistics.css",
-          "line": 20,
+          "line": 43,
           "selector": ".stats-current",
           "property": "background",
           "context": ""
@@ -5059,7 +5234,7 @@
       "locations": [
         {
           "file": "static/css/statistics.css",
-          "line": 22,
+          "line": 45,
           "selector": ".stats-delta.gain",
           "property": "background",
           "context": ""
@@ -5081,7 +5256,7 @@
       "locations": [
         {
           "file": "static/css/statistics.css",
-          "line": 23,
+          "line": 46,
           "selector": ".stats-delta.loss",
           "property": "background",
           "context": ""
@@ -7909,8 +8084,8 @@
       "css_var": "--gb-color-admin-color-837b2c097f8f",
       "label": "Текст · .btn-pass-multi",
       "group": "Кабинет и таблицы",
-      "source_value": "#9c7c3d",
-      "default": "#9C7C3D",
+      "source_value": "#175b86",
+      "default": "#175B86",
       "editable": true,
       "status_color": false,
       "active": true,
@@ -8733,7 +8908,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 87,
+          "line": 92,
           "selector": "#clientDirectory .users-table-container",
           "property": "background",
           "context": "@media(max-width:759px)"
@@ -9041,7 +9216,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 183,
+          "line": 190,
           "selector": ".branch-tour::backdrop",
           "property": "background",
           "context": ""
@@ -9207,8 +9382,8 @@
       "css_var": "--gb-color-admin-background-d7c6110b15b2",
       "label": "Фон · .btn-pass-multi",
       "group": "Кабинет и таблицы",
-      "source_value": "#fff5e5",
-      "default": "#FFF5E5",
+      "source_value": "#daefff",
+      "default": "#DAEFFF",
       "editable": true,
       "status_color": false,
       "active": true,
@@ -9745,7 +9920,7 @@
       "locations": [
         {
           "file": "static/css/admin.css",
-          "line": 144,
+          "line": 151,
           "selector": ".users-table .client-name-link",
           "property": "background",
           "context": ""

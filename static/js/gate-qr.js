@@ -12,7 +12,7 @@
   }
   async function post(path, data = {}) {
     const choice = path==='/open' && config.shared ? config.branch_id : new URLSearchParams(location.search).get('branch');
-    const response = await fetch(endpoint + path + (choice?'?branch='+encodeURIComponent(choice):''), {method: 'POST', credentials: 'same-origin',
+    const response = await GateBotForms.fetch(endpoint + path + (choice?'?branch='+encodeURIComponent(choice):''), {method: 'POST', credentials: 'same-origin',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content},
       body: JSON.stringify(data)});
     let result;

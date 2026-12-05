@@ -21,14 +21,15 @@ def test_sms_recovery_requires_two_passwords_before_login(web,browser_ui,tmp_pat
     page.get_by_role('button',name='Подтвердить телефон').click()
     expect(page.locator('#recoveryPassword')).to_be_visible()
     assert page.request.get(origin+'/admin/api/users').status==401
-    page.locator('#newPassword').fill('new-offline-browser-password')
-    page.locator('#confirmPassword').fill('different-offline-password')
+    password = 'New-offline-browser-password-1!'
+    page.locator('#newPassword').fill(password)
+    page.locator('#confirmPassword').fill('Another-offline-password-2!')
     page.get_by_role('button',name='Сохранить новый пароль').click()
-    expect(page.locator('#recoveryNotice')).to_contain_text('не совпадают')
-    page.locator('#confirmPassword').fill('new-offline-browser-password')
+    expect(page.locator('#recoveryPassword .field-feedback')).to_contain_text('не совпадают')
+    page.locator('#confirmPassword').fill(password)
     with page.expect_response('**/admin/recover/complete') as completed:page.get_by_role('button',name='Сохранить новый пароль').click()
     assert completed.value.status==200
     expect(page.locator('#recoveryNotice')).to_contain_text('Пароль изменён')
     assert page.request.get(origin+'/admin/api/users').status==401
-    assert web.auth.verify_admin('tenant-a','new-offline-browser-password')
+    assert web.auth.verify_admin('tenant-a',password)
     assert web.calls==[]

@@ -205,13 +205,15 @@ def test_new_product_and_identity_pages_share_layout_and_remain_usable(web,brows
             expect(page.locator('#giftForm')).to_be_visible()
             page.locator('#giftDialog [data-dismiss]').first.click()
         if name=='statistics':
-            expect(page.locator('#statisticsSummary .stat-card')).to_have_count(6)
-            grouping=page.locator('.product-filter-field').filter(has=page.locator('select[name=group_by]'))
-            grouping.locator('summary').click();grouping.get_by_label('По филиалу',exact=True).check()
-            grouping.locator('summary').click()
-            with page.expect_response('**/admin/api/statistics/query') as report:page.get_by_role('button',name='Построить отчёт').click()
+            expect(page.locator('#statisticsSummary .stat-card')).to_have_count(4)
+            expect(page.locator('select[name=group_by]')).to_have_count(0)
+            expect(page.locator('.stats-summary-table')).not_to_have_attribute('open','')
+            expect(page.get_by_role('switch',name='Местное время')).to_be_checked()
+            with page.expect_response('**/admin/api/statistics/query') as report:page.locator('[data-unit=week]').click()
             assert report.value.status==200
-            assert report.value.request.post_data_json['group_by']==['day','branch']
+            assert report.value.request.post_data_json['group_by']==['week']
+            with page.expect_response('**/admin/api/statistics/query') as moscow:page.get_by_role('switch',name='Местное время').uncheck()
+            assert moscow.value.request.post_data_json['time_mode']=='moscow'
             with page.expect_download() as downloaded:page.locator('#statisticsExport').click()
             assert downloaded.value.suggested_filename.endswith('.csv')
         if name=='registration':

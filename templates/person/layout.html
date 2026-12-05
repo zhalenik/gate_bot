@@ -11,7 +11,7 @@
 {% block content %}
 <main class="person-main"><section class="person-panel" aria-labelledby="personTitle">
 {% block panel %}{% endblock %}
-{% if error %}<p role="alert" class="person-error">{{ error }}</p>{% endif %}
+{% block page_error %}{% if error %}<p role="alert" class="person-error">{{ error }}</p>{% endif %}{% endblock %}
 {% for message in get_flashed_messages(category_filter=['person']) %}<p role="status">{{ message }}</p>{% endfor %}
 </section></main>
 {% endblock %}

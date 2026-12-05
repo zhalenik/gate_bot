@@ -25,7 +25,7 @@
     const headers = {'X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content};
     const multipart = body instanceof FormData;
     if (body && !multipart) headers['Content-Type'] = 'application/json';
-    const response = await fetch(path,{method:body ? 'POST' : 'GET',credentials:'same-origin',headers,body:body ? multipart ? body : JSON.stringify(body) : undefined});
+    const response = await GateBotForms.fetch(path,{method:body ? 'POST' : 'GET',credentials:'same-origin',headers,body:body ? multipart ? body : JSON.stringify(body) : undefined});
     let data; try {data = await response.json();} catch {throw Error('Не удалось сохранить изображение. Обновите страницу.');}
     if (!response.ok) throw Error(data.message || 'Не удалось сохранить изображение');
     return data;

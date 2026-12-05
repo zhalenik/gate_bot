@@ -17,7 +17,7 @@
   async function request(path, data) {
     const form = data instanceof FormData, headers = {'X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content};
     if (data !== undefined && !form) headers['Content-Type'] = 'application/json';
-    const response = await fetch(path, {method:data === undefined ? 'GET' : 'POST',credentials:'same-origin',headers,body:data === undefined ? undefined : form ? data : JSON.stringify(data)});
+    const response = await GateBotForms.fetch(path, {method:data === undefined ? 'GET' : 'POST',credentials:'same-origin',headers,body:data === undefined ? undefined : form ? data : JSON.stringify(data)});
     let result; try {result = await response.json();} catch {throw Error('Не удалось прочитать ответ. Обновите страницу.');}
     if (!response.ok || result.status === 'error') throw Error(result.message || 'Не удалось выполнить действие');
     return result;

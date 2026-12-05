@@ -239,7 +239,7 @@ def create_blueprint(provider):
                                       last_name=request.form.get('last_name', ''), email=request.form.get('email', ''))
             except ValueError as error:
                 return render_template('person/profile.html', person=people.profile(phone), error=str(error),
-                                       form=request.form, client_page=True), 400
+                                       field=getattr(error,'field',None),form=request.form, client_page=True), 400
             flash('Профиль сохранён.', 'person')
             return redirect(url_for('person.profile'), code=303)
         return render_template('person/profile.html', person=people.profile(phone), client_page=True)

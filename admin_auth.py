@@ -173,7 +173,7 @@ class AdminAuth:
             return None
         expected = self._session_fingerprint(admin)
         supplied = session.get("admin_auth_version", "")
-        if not isinstance(supplied, str) or not hmac.compare_digest(expected, supplied):
+        if not isinstance(supplied, str) or not supplied.isascii() or not hmac.compare_digest(expected, supplied):
             session.clear()
             return None
         if not admin.get('is_super') and admin.get('branch_ids'):

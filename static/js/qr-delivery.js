@@ -12,7 +12,7 @@
     const selected = branch.value, seq = ++version;
     if (selected !== current) { panel.hidden = true; status.textContent = ''; current = selected; }
     try {
-      const response = await fetch(url()), state = await response.json();
+      const response = await GateBotForms.fetch(url()), state = await response.json();
       if (seq !== version || branch.value !== selected || saving) return;
       panel.hidden = !response.ok || !state.available;
       if (state.available) form.elements.channel.value = state.channel;
@@ -22,7 +22,7 @@
     event.preventDefault(); saving = true;
     const button = event.submitter, selected = branch.value; button.disabled = true;
     try {
-      const response = await fetch(url(), {method: 'POST', headers: {'Content-Type': 'application/json',
+      const response = await GateBotForms.fetch(url(), {method: 'POST', headers: {'Content-Type': 'application/json',
         'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content}, body: JSON.stringify({channel: form.elements.channel.value})});
       const data = await response.json();
       if (selected === branch.value) status.textContent = response.ok ? 'Канал сохранён.' : data.message || 'Не удалось сохранить канал.';

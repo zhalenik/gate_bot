@@ -13,7 +13,7 @@
     });
   }
   async function api(url, action) {
-    const response = await fetch(url, {credentials: 'same-origin', ...(action ? {method: 'POST',
+    const response = await GateBotForms.fetch(url, {credentials: 'same-origin', ...(action ? {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content}, body: JSON.stringify({action})} : {})});
     let result;
     try { result = await response.json(); } catch { throw new Error('Обновите страницу и войдите в систему.'); }

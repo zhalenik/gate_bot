@@ -6,7 +6,7 @@
  const fields=new Map();let snapshot=null,busy=false,watchId=0,appendField=null,loadingDevelopment=null;
  const node=(tag,text='',className='')=>{const value=document.createElement(tag);value.textContent=text;value.className=className;return value;};
  function tell(message,error=false){notice.hidden=false;notice.className='alert '+(error?'alert-error':'alert-success');notice.textContent=message;}
- async function api(data){const options={credentials:'same-origin',cache:'no-store'};if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content};options.body=JSON.stringify(data);}const response=await fetch('/admin/api/system-settings',options);let result;try{result=await response.json();}catch{throw Error('Не удалось прочитать настройки');}if(!response.ok)throw Error(result.message||'Не удалось сохранить настройки');return result.settings;}
+ async function api(data){const options={credentials:'same-origin',cache:'no-store'};if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content};options.body=JSON.stringify(data);}const response=await GateBotForms.fetch('/admin/api/system-settings',options);let result;try{result=await response.json();}catch{throw Error('Не удалось прочитать настройки');}if(!response.ok)throw Object.assign(Error(result.message||'Не удалось сохранить настройки'),{field:result.field});return result.settings;}
  function display(value){return typeof value==='boolean'?(value?'Включено':'Выключено'):String(value??'')||'Не задано';}
  function paint(settings){
   snapshot=settings;fields.clear();
@@ -104,7 +104,7 @@
   if((env.resetPending?env.field.environment_value:env.input.value)!=='development'||loadingDevelopment===current||fields.has('DEV_REGISTRATION_SMS_REDIRECT_ENABLED'))return;
   loadingDevelopment=current;
   try{
-   const response=await fetch('/admin/api/system-settings?edit_environment=development',{credentials:'same-origin',cache:'no-store'});
+   const response=await GateBotForms.fetch('/admin/api/system-settings?edit_environment=development',{credentials:'same-origin',cache:'no-store'});
    if(!response.ok)throw Error('Не удалось загрузить настройки тестовой переадресации.');
    const {settings}=await response.json();
    if(snapshot!==current)return;
@@ -143,25 +143,29 @@
    const payload=changes();
    for(const list of ['reset','clear'])payload[list]=payload[list].filter(key=>key!==field.key);
    delete payload.values[field.key];
-   const response=await fetch('/admin/api/system-settings/rotate/'+target,{method:'POST',credentials:'same-origin',cache:'no-store',
+   const response=await GateBotForms.fetch('/admin/api/system-settings/rotate/'+target,{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify(payload)});
    const result=await response.json();
-   if(!response.ok)throw Error(result.message||'Не удалось обновить секрет');
+   if(!response.ok)throw Object.assign(Error(result.message||'Не удалось обновить секрет'),{field:result.field});
    paint(result.settings);tell(result.message);
    if(result.restarting)watchRestart(target,result.settings.revision);
   });
  }
- async function watchRestart(target,revision){
+ async function watchRestart(target,revision,previousInstance=snapshot.instance_id){
   const id=++watchId;
   let lastState='';
-  for(let attempt=0;attempt<30;attempt++){
+  for(let attempt=0;attempt<90;attempt++){
    await new Promise(resolve=>setTimeout(resolve,2000));
    if(id!==watchId||snapshot.revision!==revision)return;
    try{
-    const response=await fetch('/admin/api/system-settings',{credentials:'same-origin',cache:'no-store'});
+    const response=await GateBotForms.fetch('/admin/api/system-settings',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000)});
     if(response.status===401||response.redirected){location.assign('/admin/login');return;}
     if(!response.ok)continue;
     const {settings}=await response.json();
+    if(settings.instance_id===previousInstance)continue;
+    if(target==='runtime'){
+     paint(settings);tell('GateBot перезапущен.');return;
+    }
     if(settings.revision!==revision)return;
     if(target==='session')continue;
     const status=settings.webhooks[target];
@@ -175,12 +179,21 @@
     }
    }catch{/* The HTTP listener may be briefly unavailable during restart. */}
   }
+  if(target==='runtime'){tell('Не удалось подтвердить перезапуск. Проверьте доступность GateBot по настроенному адресу и порту.',true);return;}
   if(lastState!=='error')tell(target==='session'
    ?'Ключ сохранён. Проверьте перезапуск сервиса и войдите в кабинет заново.'
    :'Секрет сохранён. Подтверждение регистрации ещё не получено. Проверьте состояние бота после перезапуска.',true);
  }
  function changes(){const payload={revision:snapshot.revision,values:{},reset:[],clear:[]};for(const [key,model] of fields){if(model.dormant)continue;if(model.resetPending){payload.reset.push(key);continue;}if(model.clear?.checked){payload.clear.push(key);continue;}const value=model.input.type==='checkbox'?model.input.checked:model.input.type==='number'?Number(model.input.value):model.input.value;if(model.field.secret){if(value)payload.values[key]=value;}else if(value!==model.field.value)payload.values[key]=value;}return payload;}
- async function perform(callback){if(busy)return;busy=true;save.disabled=true;resetAll.disabled=true;try{await callback();}catch(error){tell(error.message,true);}finally{busy=false;if(snapshot){save.disabled=false;resetAll.disabled=!snapshot.overridden_keys.length;}}}
+ async function perform(callback){
+  if(busy)return;
+  busy=true;save.disabled=restart.disabled=resetAll.disabled=true;
+  try{await callback();}catch(error){
+   const field=fields.get(error.field);
+   if(field){search.value='';filter();GateBotForms.show(field.input,error.message);field.input.focus({preventScroll:true});}
+   else tell(error.message,true);
+  }finally{busy=false;if(snapshot){save.disabled=restart.disabled=false;resetAll.disabled=!snapshot.overridden_keys.length;}}
+ }
  form.addEventListener('submit',event=>{
   event.preventDefault();const reboot=event.submitter===restart;
   if(reboot&&!smtpReadyForRestart())return;
@@ -188,10 +201,19 @@
   perform(async()=>{
    const modemsSaved=await document.getElementById('modemSettingsForm')?.saveChanges?.();
    try{paint(await api(changes()));}
-   catch(error){if(modemsSaved)throw Error('Список модемов сохранён. '+error.message);throw error;}
+   catch(error){if(modemsSaved)error.message='Список модемов сохранён. '+error.message;throw error;}
    if(!reboot){tell(snapshot.restart_required?'Настройки сохранены. Изменения применятся после перезапуска сервиса.':'Настройки сохранены.');return;}
-   const result=await fetch('/admin/api/system-settings/restart',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify({revision:snapshot.revision})});
-   const reply=await result.json();tell(reply.message,!result.ok);
+   const before=snapshot.instance_id, revision=snapshot.revision;
+   save.disabled=restart.disabled=true;
+   let result;
+   try {
+    result=await GateBotForms.fetch('/admin/api/system-settings/restart',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:JSON.stringify({revision})});
+   } catch { /* A restarting listener can close before the response reaches the browser. */ }
+   if(result && !result.ok && result.status<500){
+    const reply=await result.json();throw Error(reply.message||'Не удалось перезапустить GateBot');
+   }
+   tell('Ожидаем запуска GateBot…');notice.scrollIntoView({block:'nearest'});
+   await watchRestart('runtime',revision,before);
   });
  });
  resetAll.addEventListener('click',()=>{if(!confirm('Вернуть все системные параметры к значениям окружения / .env после перезапуска? Настройки SMTP сохранятся.'))return;perform(async()=>{paint(await api({revision:snapshot.revision,reset:snapshot.overridden_keys}));tell('Возврат к окружению сохранён. Перезапустите сервис для применения.');});});
@@ -199,14 +221,14 @@
  compose.addEventListener('submit',event=>{
   event.preventDefault();
   perform(async()=>{
-   const response=await fetch(compose.action+'?'+new URLSearchParams(new FormData(compose)),{cache:'no-store'});
+   const response=await GateBotForms.fetch(compose.action+'?'+new URLSearchParams(new FormData(compose)),{cache:'no-store'});
    if(!response.ok){output.value='';output.parentElement.hidden=true;throw Error((await response.json()).message||'Не удалось сформировать YAML');}
    output.value=await response.text();output.parentElement.hidden=false;
   });
  });
  const password=document.getElementById('transferPassword'),file=document.getElementById('settingsImportFile'),restore=document.getElementById('settingsImport');
  async function transfer(operation,data){
-  const response=await fetch('/admin/api/system-settings/'+operation,{method:'POST',cache:'no-store',
+  const response=await GateBotForms.fetch('/admin/api/system-settings/'+operation,{method:'POST',cache:'no-store',
    headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},
    body:JSON.stringify({...data,password:password.value})});
   if(!response.ok)throw Error((await response.json()).message||'Не удалось обработать файл настроек');

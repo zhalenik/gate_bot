@@ -20,8 +20,25 @@
 .branch-modem-row+.branch-modem-row,.branch-phone-list li+li{border-top:1px solid var(--line)}
 .branch-modem-row strong,.branch-phone-list strong{margin-inline-end:auto}
 .branch-phone-list{margin:0;padding:0;list-style:none}
-#settingsButtons td:first-child .row-grip{display:inline-grid;place-content:center;min-height:36px;min-width:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:1.35rem;cursor:grab;touch-action:none;user-select:none;margin:0 6px 6px 0}
-#settingsButtons .row-grip.moving{cursor:grabbing;background:var(--lavender)}
+.gate-row-action{display:grid;grid-template-columns:34px 34px minmax(0,1fr);align-items:center;gap:4px}
+.gate-row-move{display:grid;place-items:center;height:36px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:18px;cursor:pointer}
+.gate-row-move:enabled:hover{background:var(--soft-lavender)}
+.gate-row-move:disabled{opacity:.35;cursor:default}
+#settingsButtons td{vertical-align:top}
+#settingsButtons [data-field]{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:6px 8px}
+#settingsButtons td:first-child{min-width:205px}
+#settingsButtons td .form-hint{display:block;margin-top:4px}
+@media(max-width:759px){
+  .branch-settings-gates .users-table-container{border:0;overflow:visible}
+  .branch-settings-gates .users-table,.branch-settings-gates tbody{display:block;min-width:0;width:100%}
+  .branch-settings-gates thead{display:none}
+  #settingsButtons{display:grid;gap:12px}
+  #settingsButtons tr{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px}
+  #settingsButtons tr td{min-width:0;max-width:none;padding:0;border:0;white-space:normal}
+  #settingsButtons td:is([data-label="Название кнопки"],[data-label="Телефон"])::before{display:block;content:attr(data-label);font-size:12px;color:var(--muted);margin-bottom:4px}
+  .gate-row-action{grid-template-columns:40px 40px minmax(0,1fr)}
+  #settingsButtons [data-field],.gate-row-move{height:40px}
+}
 #startBranchTour{margin:16px 0}
 #branchBlePanel,[data-ble-control] .form-group,[data-ble-control] .action-buttons{display:grid;gap:10px;min-width:0}
 [data-ble-control]{padding:10px 0;min-width:0}

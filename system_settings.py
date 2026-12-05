@@ -2,7 +2,8 @@
 import secrets
 from storage import config
 from system_config_bootstrap import SystemConfigStore
-from system_settings_catalog import BLOCKS, BLOCK_GROUPS, BY_KEY, FIELDS, GROUPS, MODEM_SEEDS, decode, default_values, encode, validate_effective
+from system_settings_catalog import BLOCKS, BLOCK_GROUPS, BY_KEY, FIELDS, GROUPS, MODEM_SEEDS, decode, default_values, encode, encode_setting, validate_effective
+from form_validation import FieldError
 
 
 def _inspect_value(descriptor, value):
@@ -90,12 +91,12 @@ class SystemSettings:
         for key,value in updates.items():
             # Empty password fields mean retain; clearing requires the explicit action.
             if BY_KEY[key]['secret'] and value=='':continue
-            values[key]=encode(BY_KEY[key],value)
+            values[key]=encode_setting(key,value)
         redirect='DEV_REGISTRATION_SMS_REDIRECT_ENABLED'
         # The runtime deliberately requires explicit development for this option.
         if redirect in updates and values[redirect]=='true' and 'GATEBOT_ENV' not in values and 'GATEBOT_ENV' not in config.SYSTEM_BASE_ENVIRONMENT:
             if 'GATEBOT_ENV' in reset:
-                raise ValueError('Для тестовой переадресации выберите окружение development')
+                raise FieldError('GATEBOT_ENV','Для тестовой переадресации выберите окружение development')
             values['GATEBOT_ENV']='development'
             keys.add('GATEBOT_ENV')
         effective=default_values({**config.SYSTEM_BASE_ENVIRONMENT,**values})

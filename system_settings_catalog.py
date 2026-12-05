@@ -2,9 +2,10 @@
 import ipaddress
 import math
 import re
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from yclients_urls import normalize_yclients_base_url
+from form_validation import FieldError
 from message_templates import PASS_TEMPLATE, CODE_TEMPLATE, validate_template
 
 
@@ -43,6 +44,7 @@ FIELDS = [
     item('BASE_URL','Публичный адрес GateBot','service','http://127.0.0.1:5000','url',help='Адрес персональных ссылок и интеграций, например https://gatebot.example.com.'),
     item('HOST','Адрес прослушивания веб-сервера','service','127.0.0.1','host',help='В контейнере обычно 0.0.0.0. Это не публичный домен.'),
     item('PORT','Порт веб-сервера','service',5000,'int',minimum=1,maximum=65535),
+    item('TRUSTED_REVERSE_PROXY_IP','IP доверенного обратного прокси','service','','ip',help='Для Nginx Proxy Manager укажите адрес, с которого он подключается к GateBot. Это позволяет различать клиентов при ограничении попыток входа.'),
     item('SECRET_KEY','Ключ сессий','service','','secret',secret=True,minimum_length=32,rotation='session',help='После смены потребуется снова войти в кабинет и запросить новый код для незавершённого подтверждения.'),
     item('SESSION_COOKIE_SECURE','Cookie только через HTTPS','service',False,'bool'),
     item('GATEBOT_DATA_DIR','Каталог данных приложения','service','./data','path',help='Изменение не переносит файлы. Перед перезапуском подготовьте согласованную копию SQLite, журналов и ключей в новом каталоге.'),
@@ -58,7 +60,7 @@ FIELDS = [
     item('TELEGRAM_PROXY_PERIODIC','Периодически выбирать самый быстрый профиль','telegram',False,'bool'),
     item('TELEGRAM_PROXY_INTERVAL','Интервал сравнения, минут','telegram',60,'int',minimum=1,maximum=10080),
     item('TELEGRAM_PROXY_PRUNE','Удалять недоступные при периодической проверке','telegram',False,'bool'),
-    item('TELEGRAM_PROXY_URL','Прокси Telegram Bot','telegram','','proxy',help='HTTP(S) или SOCKS5 прокси VPN-контейнера. Используется для подключения к Telegram.'),
+    item('TELEGRAM_PROXY_URL','Прокси Telegram Bot','telegram','','proxy',help='SOCKS5 или HTTP(S). Форматы: протокол://логин:пароль@сервер:порт и сервер:порт:логин:пароль. Без протокола используется SOCKS5.'),
     item('BOT_USERNAME','Имя Telegram Bot','telegram'),
     item('BOT_MODE','Режим Telegram Bot','telegram','polling','select',options=['polling','webhook']),
     item('TELEGRAM_WEBHOOK_URL','Webhook URL Telegram','telegram','','url',optional=True,
@@ -124,6 +126,36 @@ def default_values(environment=None):
     return values
 
 
+def normalize_proxy_url(value, default_scheme='socks5'):
+    """Accept URL and host:port:user:password notation without echoing credentials."""
+    invalid = 'Проверьте адрес и порт прокси. Для авторизации укажите логин и пароль.'
+    if not isinstance(value, str) or not value or len(value) > 1024 or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in value):
+        raise ValueError(invalid)
+    if '://' in value:
+        scheme, authority = value.split('://', 1)
+        scheme = scheme.lower()
+    else:
+        scheme, authority = default_scheme, value
+    if scheme == 'sock5':
+        scheme = 'socks5'
+    if scheme not in ('http', 'https', 'socks5'):
+        raise ValueError('Выберите тип прокси HTTP, HTTPS или SOCKS5')
+    # Brackets keep IPv6 colons separate from the port and login delimiters.
+    compact = re.fullmatch(r'(\[[^\]]+\]|[^:@/]+):([0-9]+):([^:]+):(.+)', authority)
+    if compact:
+        host, port, user, password = compact.groups()
+        authority = f'{quote(user, safe="")}:{quote(password, safe="")}@{host}:{port}'
+    try:
+        parsed = urlsplit(scheme + '://' + authority)
+        host = parsed.hostname
+        if (not host or not parsed.port or parsed.path not in ('', '/') or parsed.query or parsed.fragment
+                or not re.fullmatch(r'[\w.:%-]+', host) or (parsed.username is not None and not parsed.username)):
+            raise ValueError
+    except ValueError:
+        raise ValueError(invalid) from None
+    return scheme + '://' + parsed.netloc
+
+
 def encode(field, value):
     kind=field['kind'];key=field['key']
     if kind == 'template':
@@ -148,13 +180,10 @@ def encode(field, value):
         if value and (not value.isascii() or any(c.isspace() for c in value) or len(value)<field.get('minimum_length',1)):
             raise ValueError('Некорректный секрет: '+key)
     elif kind=='proxy' and value:
-        try:
-            proxy=urlsplit(value)
-            valid=proxy.scheme in {'http','https','socks5'} and proxy.hostname and proxy.port and proxy.path in {'','/'} and not proxy.query and not proxy.fragment
-        except ValueError:
-            valid=False
-        if not valid or any(c.isspace() for c in value):
-            raise ValueError('Укажите полный адрес прокси и порт')
+        return normalize_proxy_url(value)
+    elif kind=='ip' and value:
+        try:return str(ipaddress.ip_address(value))
+        except ValueError:raise ValueError('Укажите один IPv4- или IPv6-адрес') from None
     elif kind=='select' and value not in field['options']:
         raise ValueError('Неизвестный вариант: '+key)
     elif kind=='timezone':
@@ -191,15 +220,29 @@ def decode(field, value):
     return value
 
 
+def encode_setting(key, value):
+    try:
+        return encode(BY_KEY[key], value)
+    except ValueError as exc:
+        raise FieldError(key, str(exc)) from exc
+
+
 def validate_effective(values):
-    normalized={key:encode(field,values.get(key,field['default'])) for key,field in BY_KEY.items()}
+    normalized={key:encode_setting(key,values.get(key,field['default'])) for key,field in BY_KEY.items()}
     if normalized['GATEBOT_ENV']=='production' and len(normalized['SECRET_KEY'])<32:
-        raise ValueError('Для production сначала задайте SECRET_KEY длиной не менее 32 символов')
+        raise FieldError('SECRET_KEY','Для production сначала задайте SECRET_KEY длиной не менее 32 символов')
     from bot_webhooks import webhook_url,validate_secret
     for platform,prefix,key in [('telegram','BOT','TELEGRAM_WEBHOOK_SECRET'),('max','MAX_BOT','MAX_WEBHOOK_SECRET')]:
         if normalized[prefix+'_ENABLED']=='true' and normalized[prefix+'_MODE']=='webhook':
-            webhook_url(platform,normalized['BASE_URL'],normalized['TELEGRAM_WEBHOOK_URL'] if platform=='telegram' else '')
-            validate_secret(platform,normalized[key])
+            override = normalized['TELEGRAM_WEBHOOK_URL'] if platform=='telegram' else ''
+            try:
+                webhook_url(platform,normalized['BASE_URL'],override)
+            except ValueError as exc:
+                raise FieldError('TELEGRAM_WEBHOOK_URL' if override else 'BASE_URL', str(exc)) from exc
+            try:
+                validate_secret(platform,normalized[key])
+            except ValueError as exc:
+                raise FieldError(key,str(exc)) from exc
             if not normalized[prefix+'_TOKEN']:
-                raise ValueError('Укажите токен для регистрации webhook '+platform)
+                raise FieldError(prefix+'_TOKEN','Укажите токен для регистрации webhook '+platform)
     return normalized

@@ -27,11 +27,20 @@ def create_blueprint(provider):
             abort(403)
         return services
 
+    def current_document(kind):
+        with provider()['service'].product.connect() as db:
+            document = current(db, (kind,))[0]
+        download = request.args.get('download')
+        suffix = '?download='+download if download in ('pdf','original') else ''
+        return redirect(document['url']+suffix)
+
     @bp.get('/documents/policy')
     def privacy_policy():
-        with provider()['service'].product.connect() as db:
-            policy = current(db, ('policy',))[0]
-        return redirect(policy['url'])
+        return current_document('policy')
+
+    @bp.get('/documents/terms')
+    def user_agreement():
+        return current_document('terms')
 
     @bp.get('/documents/<kind>/<int:edition>')
     def edition(kind, edition):
@@ -71,7 +80,7 @@ def create_blueprint(provider):
             with services['service'].product.connect() as db:
                 publish(db,kind,file.filename,file.stream.read(MAX_SIZE+1),session['admin_username'])
         except ValueError as error:
-            flash(str(error),'error')
+            flash(str(error),'document-error-'+kind if kind in TITLES else 'error')
         else:
             flash('Редакция документа опубликована.','success')
         return redirect('/admin/documents',code=303)

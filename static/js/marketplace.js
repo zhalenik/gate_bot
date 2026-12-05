@@ -16,7 +16,7 @@
  function tell(text){notice.hidden=false;notice.textContent=text;}
  async function post(url,body){
   const proof=url==='/yclients/marketplace/code'?{'X-Registration-Proof':await window.registrationProof('marketplace_sms')}:{};
-  const response=await fetch(url+(window.marketplaceFrame?.query || ''),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',...proof,'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(body)});
+  const response=await GateBotForms.fetch(url+(window.marketplaceFrame?.query || ''),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',...proof,'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(body)});
   let data;
   try{data=await response.json();}catch(_){throw new Error('Не удалось получить ответ сервера. Обновите страницу, чтобы проверить состояние подключения.');}
   if(!response.ok){
@@ -138,7 +138,7 @@
   event.preventDefault();
   if(save.disabled||passwordForm.hidden||!passwordForm.reportValidity())return;
   const password=document.getElementById('marketplacePassword'),confirm=document.getElementById('marketplacePasswordConfirm');
-  if(password.value!==confirm.value){tell('Пароли не совпадают. Повторите пароль ещё раз.');confirm.focus();return;}
+  if(password.value!==confirm.value){GateBotForms.show(confirm,'Пароли не совпадают. Повторите пароль ещё раз.');confirm.focus();return;}
   const button=document.getElementById('marketplacePasswordSave');
   busy=true;button.disabled=true;updateActions();
   try{

@@ -5,6 +5,7 @@ import time
 import uuid
 
 from identity_service import valid_email, valid_phone
+from form_validation import FieldError
 from link_manager import access_is_active, normalize_phone
 from storage.client_roles import directory_role
 from storage.sql_documents import read_document, write_document
@@ -305,11 +306,11 @@ class PersonDirectory:
                                                  'WHERE token_hash IS NOT NULL ORDER BY token_issued_at DESC,phone')]
 
     def update_profile(self,phone,*,first_name,last_name,email):
-        def name(raw):
+        def name(key, raw):
             if not isinstance(raw,str) or len(raw)>100 or any(ord(c)<32 for c in raw):
-                raise ValueError('Укажите имя и фамилию длиной до 100 символов каждое')
+                raise FieldError(key,'Укажите до 100 символов без переносов строк')
             return raw.strip()
-        changes={'first_name':name(first_name),'last_name':name(last_name),'email':valid_email(email)}
+        changes={'first_name':name('first_name',first_name),'last_name':name('last_name',last_name),'email':valid_email(email)}
         with self.store.connect() as db:
             current=self.profile(phone)
             if not current or current['registered_at'] is None:

@@ -9,11 +9,13 @@ from storage import config
 import logger
 
 _unfinished_runtime_locks = []
+WINDOWS_RESTART_EXIT = 75
 
-def main():
+def main(*, supervised=False):
     from link_manager import set_notify_hook
     from scheduler import Scheduler
     from waitress import create_server
+    from branch_appearance_web import MAX_APPEARANCE_REQUEST_BYTES
     import sim800c
 
     lock = FileLock(str(Path(config.DATA_DIR) / 'runtime.lock'), timeout=0)
@@ -41,6 +43,7 @@ def main():
                          credential_provider=lambda branch: products.identity.integration_credentials(branch, 'yclients')) if config.YCLIENTS_ENABLED else None
     scheduler = Scheduler(link_manager, branch_manager, crm=crm, event_sink=products.notifications.event)
     server = None
+    web = None
     dispatcher = None
 
     def on_signal(*_):
@@ -129,7 +132,13 @@ def main():
                                         name='gatebot-sim800-status', daemon=True))
         dispatcher.start()
         # Bound locally by default. No Flask debugger or reloader, even on Windows.
-        server = create_server(app, host=config.HOST, port=config.PORT, threads=4, clear_untrusted_proxy_headers=True)
+        # Waitress buffers requests before Flask can apply each route's smaller
+        # limit. Its parser rejects lengths equal to its ceiling as well.
+        proxy_headers = ({'trusted_proxy':config.TRUSTED_REVERSE_PROXY_IP, 'trusted_proxy_count':1,
+                          'trusted_proxy_headers':{'x-forwarded-for'}} if config.TRUSTED_REVERSE_PROXY_IP else {})
+        server = create_server(app, host=config.HOST, port=config.PORT, threads=4, clear_untrusted_proxy_headers=True, **proxy_headers,
+                               max_request_body_size=MAX_APPEARANCE_REQUEST_BYTES + 1,
+                               max_request_header_size=32 * 1024)
         web = threading.Thread(target=server.run, name='gatebot-web', daemon=True)
         web.start()
         for thread in threads:
@@ -180,6 +189,20 @@ def main():
             finish('web_requests', lambda: dispatcher_pool.shutdown(timeout=35))
             if dispatcher_pool.threads:
                 shutdown_errors.append('web_requests_unconfirmed')
+        if web is not None:
+            # A single Waitress listener leaves its keep-alive channels open
+            # when close() is called. Let the I/O thread send the final HTTP
+            # response before closing idle sockets and handing off the port.
+            channels = getattr(server, 'active_channels', {})
+            for channel in list(channels.values()):
+                channel.close_when_flushed = True
+            web.join(timeout=3)
+            if web.is_alive():
+                for channel in list(channels.values()):
+                    finish('web_connection', channel.handle_close)
+                web.join(timeout=2)
+            if web.is_alive():
+                shutdown_errors.append('web_listener_unconfirmed')
         finish('scheduler', scheduler.stop)
         if finish('yclients_client_ids', products.yclients_client_jobs.stop) is False:
             shutdown_errors.append('yclients_client_ids_unconfirmed')
@@ -209,8 +232,34 @@ def main():
             else:
                 lock.release()
     if restart.is_set() and not shutdown_errors and not alive:
-        os.execve(sys.executable, [sys.executable, str(Path(__file__).resolve())], config.PROCESS_ENVIRONMENT)
+        logger.event('RUNTIME_RESTARTING')
+        if supervised:
+            return WINDOWS_RESTART_EXIT
+        try:
+            os.execve(sys.executable, [sys.executable, str(Path(__file__).resolve())], config.PROCESS_ENVIRONMENT)
+        except OSError as error:
+            logger.event('RUNTIME_RESTART_FAILED', level='ERROR', details={'error_type':type(error).__name__, 'errno':error.errno})
+            raise
+
+
+def supervise_windows():
+    """Wait for the old runtime to exit before starting its replacement."""
+    import subprocess
+    command = [sys.executable, str(Path(__file__).resolve()), '--runtime-worker']
+    while True:
+        # Forward the original process environment. Each worker reads the latest
+        # private overrides and .env independently, just as on its first start.
+        with subprocess.Popen(command, env=config.PROCESS_ENVIRONMENT) as child:
+            try:
+                status = child.wait()
+            except KeyboardInterrupt:
+                # Windows delivers Ctrl+C to both processes sharing the console.
+                return child.wait()
+        if status != WINDOWS_RESTART_EXIT:
+            return status
 
 
 if __name__ == '__main__':
-    main()
+    if sys.platform == 'win32' and '--runtime-worker' not in sys.argv[1:]:
+        sys.exit(supervise_windows())
+    sys.exit(main(supervised=sys.platform == 'win32'))

@@ -25,7 +25,7 @@ document.addEventListener('click', async event => {
   } else {
     content.textContent='Загрузка…';
     try {
-      const response=await fetch(link.href);if (!response.ok) throw Error();
+      const response=await GateBotForms.fetch(link.href);if (!response.ok) throw Error();
       content.textContent=await response.text();
     } catch {content.textContent='Не удалось загрузить документ.';}
   }
@@ -34,7 +34,7 @@ document.getElementById('offerUploadForm')?.addEventListener('submit', async eve
   event.preventDefault();const form=event.currentTarget,button=form.querySelector('button');
   button.disabled=true;
   try {
-    const response=await fetch(form.action,{method:'POST',headers:{'X-CSRF-Token':form.elements.csrf_token.value},body:new FormData(form)});
+    const response=await GateBotForms.fetch(form.action,{method:'POST',headers:{'X-CSRF-Token':form.elements.csrf_token.value},body:new FormData(form)});
     if(!response.ok) throw Error((await response.json()).message||'Не удалось загрузить документ.');
     location.reload();
   } catch(error){form.querySelector('output').textContent=error.message;button.disabled=false;}

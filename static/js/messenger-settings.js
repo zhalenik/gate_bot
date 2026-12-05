@@ -16,7 +16,7 @@
   form.append(description, save); panel.append(form, status); document.getElementById('identityContent').append(panel);
   let revision = 0, saving = false, dirty = false;
   async function api(data) {
-    const response = await fetch('/admin/api/messenger-settings' + (data ? '' : '?branch_id=' + encodeURIComponent(branch.value)), {
+    const response = await GateBotForms.fetch('/admin/api/messenger-settings' + (data ? '' : '?branch_id=' + encodeURIComponent(branch.value)), {
       credentials: 'same-origin', method: data ? 'POST' : 'GET',
       headers: data ? {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content} : {},
       body: data ? JSON.stringify(data) : undefined

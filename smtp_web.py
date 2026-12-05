@@ -17,7 +17,8 @@ def create_blueprint(provider):
 
     @bp.errorhandler(ValueError)
     def invalid(error):
-        return jsonify(status='error', message=str(error)), 400
+        from form_validation import validation_response
+        return jsonify(validation_response(error)), 400
 
     @bp.errorhandler(PermissionError)
     def denied(error):

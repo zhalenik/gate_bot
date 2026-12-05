@@ -1,4 +1,5 @@
 """Regression tests for delivery preparation, stale grants and orderly shutdown."""
+from pathlib import Path
 from types import SimpleNamespace
 import sys
 
@@ -163,8 +164,22 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
         return SimpleNamespace(monitor=lambda stop: channel_stops.append(stop.wait(5)))
     monkeypatch.setattr(telegram_channel, "ChannelReader", channel_reader)
     server = SimpleNamespace(run=lambda: None, close=lambda: order.append("listener"))
-    monkeypatch.setitem(sys.modules, "waitress", SimpleNamespace(create_server=lambda *args, **kwargs: server))
+    def create_server(*args, **kwargs):
+        from billing_portal_web import MAX_PDF_BYTES
+        from branch_appearance_web import MAX_APPEARANCE_REQUEST_BYTES
+        from branch_logos import MAX_UPLOAD_BYTES
+        assert kwargs['max_request_body_size'] == MAX_APPEARANCE_REQUEST_BYTES + 1
+        assert kwargs['max_request_body_size'] > max(MAX_PDF_BYTES, MAX_UPLOAD_BYTES) + 65536
+        assert kwargs['max_request_header_size'] == 32 * 1024
+        if restart_requested:
+            assert kwargs['trusted_proxy'] == '192.0.2.10'
+            assert kwargs['trusted_proxy_headers'] == {'x-forwarded-for'} and kwargs['trusted_proxy_count'] == 1
+        else:
+            assert 'trusted_proxy' not in kwargs
+        return server
+    monkeypatch.setitem(sys.modules, "waitress", SimpleNamespace(create_server=create_server))
     monkeypatch.setattr(run.signal, "signal", lambda *args: None)
+    monkeypatch.setattr(config, 'TRUSTED_REVERSE_PROXY_IP', '192.0.2.10' if restart_requested else '')
     monkeypatch.setattr(config, "BOT_ENABLED", False)
     monkeypatch.setattr(config, "MAX_BOT_ENABLED", False)
 
@@ -189,3 +204,39 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
     assert order == ["client_ids_start", "stop_accepting"] + (["stop_accepting"] if restart_requested else []) + [
         "listener", "sim800", "scheduler", "client_ids", "notifications"] + (["restart"] if restart_requested else [])
     assert channel_stops == [True]
+
+
+@pytest.mark.parametrize('final_status', [0, 1])
+def test_windows_launcher_restarts_only_after_explicit_worker_exit(monkeypatch, final_status):
+    import subprocess
+    import run
+    statuses = iter([run.WINDOWS_RESTART_EXIT, final_status])
+    launches = []
+
+    class Child:
+        def __init__(self, command, **options):
+            launches.append((command, options))
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            pass
+        def wait(self):
+            return next(statuses)
+
+    monkeypatch.setattr(subprocess, 'Popen', Child)
+    assert run.supervise_windows() == final_status
+    assert len(launches) == 2
+    for command, options in launches:
+        assert command == [sys.executable, str(Path(run.__file__).resolve()), '--runtime-worker']
+        assert options == {'env':config.PROCESS_ENVIRONMENT}
+
+
+def test_windows_launcher_exits_on_console_interrupt(monkeypatch):
+    import subprocess
+    import run
+    from unittest.mock import MagicMock
+    factory = MagicMock()
+    factory.return_value.__enter__.return_value.wait.side_effect = [KeyboardInterrupt, 0]
+    monkeypatch.setattr(subprocess, 'Popen', factory)
+    assert run.supervise_windows() == 0
+    factory.assert_called_once()

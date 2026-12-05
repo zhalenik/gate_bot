@@ -118,7 +118,7 @@ development поверх production env. Не переносите тестов�
 
 Используется Apps → Discover Apps → ⋮ → Install via YAML с именем приложения `gatebot`.
 Файл `examples/truenas.example.yaml` подготовлен специально для этого сервера:
-- приложение получает готовый образ `ghcr.io/zhalenik/gate_bot:0.2.0-beta.5` через GHCR;
+- приложение получает готовый образ `ghcr.io/zhalenik/gate_bot:0.2.0-beta.6` через GHCR;
 - только внутренний HTTP `31500:5000`; TLS завершается существующим Nginx Proxy Manager с Let's Encrypt. В NPM: `bot.zhvakin.space` → `http://<LAN-IP-TRUENAS>:31500`, Force SSL, без прямого внешнего доступа к порту;
 - приватный файл `/mnt/ssd-pool/apps-data/gatebot/gatebot.env`; данные `state/` и `system-config/` в том же каталоге на SSD;
 - первые испытания в `development` с отключёнными настоящими отправками и модемом; production включается отдельно после приёмки.
@@ -135,7 +135,7 @@ development поверх production env. Не переносите тестов�
 - фиксированный `/dev/serial/by-id/...` и правильный host group ID для устройства;
 - внешний HTTPS через Nginx Proxy Manager.
 
-В YAML зафиксирован тег `0.2.0-beta.5`. После обновления проверьте `/healthz` и откройте `/person` на своём HTTPS-домене. Для кнопок мини-приложений укажите публичные HTTPS-адреса в настройках обоих ботов. [Настройка и приёмка](PERSON_ACCOUNT.md).
+В YAML зафиксирован тег `0.2.0-beta.6`. После обновления проверьте `/healthz` и откройте `/person` на своём HTTPS-домене. Для кнопок мини-приложений укажите публичные HTTPS-адреса в настройках обоих ботов. [Настройка и приёмка](PERSON_ACCOUNT.md).
 
 Шаблон содержит два обязательных mount: данные в `/state` и bootstrap-настройки
 в `/app/private/system-config`. Для второго задайте отдельный постоянный host path;

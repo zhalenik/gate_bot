@@ -167,12 +167,13 @@ def test_analytics_filters_scope_and_zero_intervals(billing):
     analytics=AnalyticsService(billing.store)
     a=admit(billing,source='telegram',pass_type='guest');billing.finalize(a['command_id'],'command_sent',at=START)
     admit(billing,'b','p2',source='web',pass_type='permanent',gate='g2')
-    admit(billing,'c','p3',branch='123')
+    other=admit(billing,'c','p3',branch='123');billing.finalize(other['command_id'],'command_sent',at=START)
     analytics.record_client('c1','12','p1',created_at=START)
     analytics.record_client('c1','12','p1',created_at=START+timedelta(days=1))
     query={'from':START.isoformat(),'to':(START+timedelta(days=3)).isoformat(),'group_by':['day']}
     result=analytics.query(query,allowed_branches=['12'])
     assert result['summary']['requests']==2 and result['summary']['new_branch_clients']==1
+    assert result['summary']['charged_commands']==sum(row['charged_commands'] for row in result['groups'])==1
     assert result['summary']['average_per_day']==round(2/3,6)
     assert len(result['groups'])==4 and result['groups'][1]['requests']==0
     with pytest.raises(PermissionError):analytics.query({**query,'branches':['123']},allowed_branches=['12'])

@@ -5,6 +5,8 @@ from flask import Blueprint, Response, abort, jsonify, render_template, request,
 from branch_appearance import ASSETS, DIMENSIONS, FONT_SIZES, FONTS, GLOBAL, PASS_COPY, client_colors
 from branch_logos import MAX_UPLOAD_BYTES
 
+MAX_APPEARANCE_REQUEST_BYTES = len(ASSETS) * MAX_UPLOAD_BYTES + 65536
+
 
 def css_values(theme):
     settings, assets = theme['settings'],theme['assets']
@@ -65,7 +67,7 @@ def create_blueprint(provider):
         service, username = admin()
         with service.store.connect() as db:
             service.authorize(db,username,branch_id)
-        request.max_content_length = len(ASSETS)*MAX_UPLOAD_BYTES+65536
+        request.max_content_length = MAX_APPEARANCE_REQUEST_BYTES
         if request.mimetype!='multipart/form-data':
             abort(400)
         try:

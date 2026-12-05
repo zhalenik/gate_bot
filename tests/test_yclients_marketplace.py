@@ -136,6 +136,7 @@ def test_authenticated_disconnect_stops_crm_but_keeps_manual_access_and_subscrip
     before=s.identity.links.load_links()
     payload={'salon_id':11,'application_id':123,'partner_token':'offline-partner-key','event':'uninstall'}
     with pytest.raises(PermissionError):s.service.disconnect({**payload,'partner_token':'wrong'})
+    with pytest.raises(PermissionError):s.service.disconnect({**payload,'partner_token':'неверное значение'})
     with pytest.raises(PermissionError):s.service.disconnect({**payload,'application_id':999})
     assert s.service.disconnect(payload)=={'status':'success'}
     assert s.identity.links.load_links()==before

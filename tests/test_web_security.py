@@ -124,11 +124,27 @@ assert app.app.test_client().get('/healthz').json == {'status': 'ok', 'component
 def test_login_requires_csrf_and_api_returns_json_401(web):
     client = web.app.test_client()
     assert client.post("/admin/login", data={"username": "tenant-a", "password": TEST_PASSWORD}).status_code == 403
+    csrf(client)
+    assert client.post("/admin/login", data={"csrf_token":"неверный код"}).status_code == 403
     response = client.get("/admin/api/users")
     assert response.status_code == 401
     assert response.is_json
     response = client.post("/admin/api/toggle-access", json={"token": web.token_a, "enable": True})
     assert response.status_code == 401
+
+
+def test_login_rate_limit_is_shared_between_login_pages_and_names(web):
+    from collections import deque
+    import time
+    client = web.app.test_client()
+    token = csrf(client)
+    addr = '127.0.0.1'
+    web.module._login_attempts[(addr,None)] = deque([time.monotonic()] * 99)
+    def attempt(path, user):
+        return client.post(path,data={'username':user,'password':'invalid','csrf_token':token})
+    assert attempt('/office/login','unknown-user').status_code == 401
+    assert attempt('/admin/login','another-user').status_code == 429
+    assert (addr,'another-user') not in web.module._login_attempts
 
 
 def test_unassigned_admin_cannot_log_in_or_list_all_tenants(web):
@@ -409,6 +425,7 @@ def test_settings_are_scoped_and_preserve_private_credentials(web):
     response = client.get("/admin/api/branch-settings")
     assert response.status_code == 200
     assert response.json["settings"]["branch_id"] == 12
+    assert all("index" not in row for row in response.json["settings"]["buttons"])
     assert "yclients_user_token_env" not in response.text
     assert "TENANT_A_PRIVATE_TOKEN_REF" not in response.text
     assert client.get("/admin/api/branch-settings?branch_id=123").status_code == 403
@@ -441,6 +458,8 @@ def test_super_can_create_branch_without_touching_crm(web):
     data.update(branch_id=321, create=True, name="New branch", enabled=False)
     result = post(client, csrf_token, "/admin/api/branch-settings", data)
     assert result.status_code == 200
+    gate = next(row for row in result.json["settings"]["buttons"] if row["type"] == "gate")
+    assert gate["index"] == web.branches.get_branch(321).buttons[0].index
     assert web.branches.get_branch(321).enabled is False
     assert web.calls == []
     assert post(client, csrf_token, "/admin/api/branch-settings", data).status_code == 409

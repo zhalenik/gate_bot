@@ -147,6 +147,9 @@ def test_document_library_is_owner_only_and_archives_public_editions(web, tmp_pa
     after = agreements(service)
     assert after['terms'] != before['terms']
     anonymous = web.app.test_client()
+    assert anonymous.get('/documents/terms',follow_redirects=True).data == updated
+    assert anonymous.get('/documents/policy',follow_redirects=True).status_code == 200
+    assert anonymous.get('/documents/policy?download=pdf',follow_redirects=True).data.startswith(b'%PDF-')
     assert anonymous.get(f"/documents/terms/{before['terms']}").data == old.data
     assert anonymous.get(f"/documents/terms/{after['terms']}").data == updated
     assert anonymous.get(f"/documents/terms/{after['terms']}?download=original").data == updated

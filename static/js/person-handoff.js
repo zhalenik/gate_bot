@@ -4,7 +4,7 @@
     const status = document.getElementById('pair-status');
     async function poll() {
       try {
-        const response = await fetch(location.pathname, {method: 'POST', body: new FormData(wait)});
+        const response = await GateBotForms.fetch(location.pathname, {method: 'POST', body: new FormData(wait)});
         const data = await response.json();
         if (response.ok && data.url) return location.replace(data.url);
         if (!response.ok) {
@@ -30,7 +30,7 @@
   try {
     const data = new FormData(form);
     data.set('inspect', '1');
-    const response = await fetch(location.pathname, {method: 'POST', body: data});
+    const response = await GateBotForms.fetch(location.pathname, {method: 'POST', body: data});
     const result = await response.json();
     if (!response.ok) throw new Error(result.message);
     if (result.automatic || result.paired) {

@@ -10,7 +10,7 @@
     submit.disabled = true;
     personalValue.value = ''; personalValue.hidden = true;
     try {
-      const response = await fetch('/admin/api/personal-tokens',{method:'POST',headers,body:JSON.stringify({phone:personal.elements.phone.value})});
+      const response = await GateBotForms.fetch('/admin/api/personal-tokens',{method:'POST',headers,body:JSON.stringify({phone:personal.elements.phone.value})});
       const data = await response.json();
       if (!response.ok) throw Error(data.message || 'Не удалось выпустить ключ');
       personalValue.value = data.token; personalValue.hidden = false; personalValue.select();
@@ -27,7 +27,7 @@
     const button = event.submitter; button.disabled = true;
     try {
       const name = form.elements.name.value.trim(), limit = Number(form.elements.rate.value);
-      const response = await fetch('/admin/api/service-tokens', {method: 'POST', headers,
+      const response = await GateBotForms.fetch('/admin/api/service-tokens', {method: 'POST', headers,
         body: JSON.stringify({name, scopes: scopes.map(item => item.value), rate_limit: limit})});
       if (!response.ok) throw Error('Не удалось создать токен. Проверьте название, права и лимит.');
       const data = await response.json(), row = document.createElement('tr');
@@ -53,7 +53,7 @@
     if (!button || !window.confirm('Отозвать этот токен? Интеграция потеряет доступ.')) return;
     button.disabled = true;
     try {
-      const response = await fetch('/admin/api/service-tokens/' + button.dataset.revoke, {method: 'DELETE', headers});
+      const response = await GateBotForms.fetch('/admin/api/service-tokens/' + button.dataset.revoke, {method: 'DELETE', headers});
       if (!response.ok) throw Error('Не удалось отозвать токен.');
       button.closest('tr').remove(); clearSecret(); status.textContent = 'Токен отозван.';
     } catch (error) { status.textContent = error.message; button.disabled = false; }

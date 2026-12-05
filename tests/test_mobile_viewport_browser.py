@@ -22,7 +22,7 @@ def test_statistics_filters_at_320(hours_web,browser_ui):
     cdp=page.context.new_cdp_session(page)
     mobile(cdp)
     page.goto(origin+'/admin/statistics?view=desktop')
-    expect(page.locator('#statisticsSummary .stat-card')).to_have_count(6)
+    expect(page.locator('#statisticsSummary .stat-card')).to_have_count(4)
     filters=page.locator('#statisticsFilters')
     assert page.evaluate('document.documentElement.clientWidth===320')
     for picker in filters.locator('.multi-select').all():
@@ -41,6 +41,41 @@ def test_statistics_filters_at_320(hours_web,browser_ui):
     with page.expect_response('**/admin/api/statistics/query') as report:
         page.get_by_role('button',name='Построить отчёт').click()
     assert report.value.status==200 and not web.calls and not errors
+
+
+def test_statistics_today_and_previous_command_open_the_same_interval(hours_web,browser_ui):
+    web=hours_web
+    page,origin,expect,errors=browser_ui
+    web.branches.update_settings(123,{'timezone':'Asia/Vladivostok'})
+    web.branches.update_settings(12,{'timezone':'Europe/Moscow'})
+    billing=web.module.product_services().billing
+    for branch in ('12','123'):
+        billing.activate_trial(branch,at='2026-12-01T10:00:00Z')
+        receipt=billing.admit('demo-'+branch,branch,'client','gate',at='2026-12-05T15:10:00Z',coalesce=False)
+        assert receipt['admitted']
+    sign_in(page,origin)
+    page.clock.set_fixed_time('2026-12-05T18:00:00Z')
+    page.goto(origin+'/admin/statistics?view=desktop')
+    expect(page.locator('#statisticsSummary .stat-card')).to_have_count(4)
+    page.locator('[name=compare_previous]').check()
+    with page.expect_response('**/admin/api/statistics/query') as report:
+        page.locator('[data-period=today]').click()
+    assert report.value.json()['summary']['commands']==2
+    expect(page.locator('.stats-delta')).to_have_count(2)
+    expect(page.locator('.stats-delta').first).to_have_text('+1')
+    def previous_window(response):
+        return (response.url.endswith('/admin/api/statistics/records') and
+                list(response.request.post_data_json.get('clock_windows',{}))==['Asia/Vladivostok'])
+    with page.expect_response(previous_window) as detail:
+        page.locator('.stats-delta').last.click()
+    assert detail.value.json()['total']==0
+    bounds=detail.value.request.post_data_json['clock_windows']
+    assert list(bounds)==['Asia/Vladivostok']
+    expect(page.locator('#chartScroll')).to_be_hidden()
+    with page.expect_response('**/admin/api/statistics/query') as report:
+        page.get_by_role('switch',name='Местное время').uncheck()
+    assert report.value.request.post_data_json['time_mode']=='moscow' and 'clock_windows' not in report.value.request.post_data_json
+    assert not errors and not web.calls
 
 
 def test_standalone_scrolling_keyboard_and_navigation(hours_web,browser_ui):

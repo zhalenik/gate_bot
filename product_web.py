@@ -5,6 +5,7 @@ import io
 import os
 from functools import wraps
 from urllib.parse import quote as url_quote
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from flask import Blueprint, Response, abort, jsonify, redirect, render_template, request, session
 
 from analytics_service import AnalyticsService
@@ -112,6 +113,7 @@ def create_blueprint(admin_auth=None, branch_manager=None, link_manager=None, re
                                  else '/admin/users#client='+url_quote(token,safe=''))
             clients[(branch_id,key)]=item
         return {'branches':{str(b.branch_id):b.name for b in branches},'clients':clients,
+                'zones':{str(b.branch_id):b.timezone for b in branches},
                 'gates':{(str(b.branch_id),str(getattr(g,'stable_id',None) or g.id)):g.label
                          for b in branches for g in b.buttons if g.type=='gate'}}
 
@@ -119,7 +121,7 @@ def create_blueprint(admin_auth=None, branch_manager=None, link_manager=None, re
     @auth_required
     def options():
         catalog=statistics_catalog()
-        return jsonify(branches=[{'id':key,'name':name} for key,name in catalog['branches'].items()],
+        return jsonify(branches=[{'id':key,'name':name,'timezone':catalog['zones'][key]} for key,name in catalog['branches'].items()],
             clients=list(catalog['clients'].values()),
             gates=[{'id':key,'branch_id':b,'name':name} for (b,key),name in catalog['gates'].items()],
             is_super=admin().get('is_super') is True)
@@ -189,20 +191,41 @@ def create_blueprint(admin_auth=None, branch_manager=None, link_manager=None, re
         data=body();service('billing').suspend(branch(data.get('branch_id')),data.get('suspended'),actor=session['admin_username'],reason=str(data.get('reason',''))[:1000])
         return jsonify(status='success')
 
+    def report_parameters(data):
+        branches=visible_branches()
+        scope=allowed()
+        if not any(key in data for key in ('timezone','time_mode','from','to')):
+            data['time_mode']='local'
+        if 'time_mode' in data:
+            if data['time_mode'] not in ('local','moscow'):
+                raise ValueError('Неизвестный режим времени')
+            if scope is not None:
+                data['time_mode']='local'
+        elif scope is not None:
+            # Older API callers send absolute timestamps and a timezone for grouping.
+            if 'timezone' in data:
+                try:ZoneInfo(data['timezone'])
+                except (TypeError, ValueError, ZoneInfoNotFoundError):
+                    raise ValueError('Неизвестный часовой пояс') from None
+            data['timezone']=branches[0].timezone if branches else 'Europe/Moscow'
+        return {'allowed_branches':scope,'branch_zones':{str(b.branch_id):b.timezone for b in branches}}
+
     @bp.route('/admin/api/statistics/query',methods=['POST'])
     @auth_required
-    def query():return jsonify(service('analytics').query(body(),allowed_branches=allowed()))
+    def query():
+        data=body()
+        return jsonify(service('analytics').query(data,**report_parameters(data)))
 
     @bp.route('/admin/api/statistics/records',methods=['POST'])
     @auth_required
     def records():
-        data=body();return jsonify(service('analytics').records(data,allowed_branches=allowed(),page=data.get('page',1),
+        data=body();return jsonify(service('analytics').records(data,**report_parameters(data),page=data.get('page',1),
                                                                  catalog=statistics_catalog(profiles=True)))
 
     @bp.route('/admin/api/statistics/export',methods=['POST'])
     @auth_required
     def export():
-        analytics=service('analytics');result=analytics.query(body(),allowed_branches=allowed())
+        data=body();analytics=service('analytics');result=analytics.query(data,**report_parameters(data))
         return Response(analytics.csv(result),mimetype='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename=gatebot-statistics.csv'})
 
     from billing_portal_web import register_routes

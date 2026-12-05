@@ -28,7 +28,7 @@
         probeBusy=true;
         try{
             // Connectivity only. Never retry a gate POST or any other mutation.
-            const response=await fetch(gate.pathname,{method:'HEAD',cache:'no-store',credentials:'same-origin'});
+            const response=await GateBotForms.fetch(gate.pathname,{method:'HEAD',cache:'no-store',credentials:'same-origin'});
             if(response.status!==503)location.reload();
         }catch{}finally{probeBusy=false;}
     }
@@ -42,7 +42,7 @@
         if(offline||navigator.onLine===false)throw new Error('Отсутствует подключение к интернету');
         const options={credentials:'same-origin',cache:'no-store'};
         if(payload!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]')?.content||''};options.body=JSON.stringify(payload);}
-        let response;try{response=await fetch(path,options);}catch{networkLost();throw new Error('Отсутствует подключение к интернету');}
+        let response;try{response=await GateBotForms.fetch(path,options);}catch{networkLost();throw new Error('Отсутствует подключение к интернету');}
         let result;try{result=await response.json();}catch{throw new Error('Не удалось получить ответ сервера. Обновите страницу.');}
         if(result.csrf_token){const meta=document.querySelector('meta[name="csrf-token"]');if(meta)meta.content=result.csrf_token;}
         if(!response.ok){

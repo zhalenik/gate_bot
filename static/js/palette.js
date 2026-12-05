@@ -218,7 +218,7 @@
   async function request(path, data) {
     const options = {credentials: 'same-origin', headers: {'Accept': 'application/json'}};
     if (data !== undefined) { options.method = 'POST'; options.headers['Content-Type'] = 'application/json'; options.headers['X-CSRF-Token'] = document.querySelector('meta[name=csrf-token]').content; options.body = JSON.stringify(data); }
-    const response = await fetch(path, options);
+    const response = await GateBotForms.fetch(path, options);
     let result; try { result = await response.json(); } catch { throw new Error('Нет ответа сервера. Черновик сохранён на этой странице.'); }
     if (!response.ok) { const error = new Error(result.message || 'Не удалось сохранить палитру'); error.conflict = response.status === 409; throw error; }
     return result;

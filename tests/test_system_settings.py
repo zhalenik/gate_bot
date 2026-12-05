@@ -66,6 +66,7 @@ def test_old_encrypted_bootstrap_phone_and_modem_timeout_survive_upgrade(setting
 
 @pytest.mark.parametrize('values',[
     {'PORT':0},{'PORT':True},{'SIM800_CALL_DURATION':'nan'}, {'HOST':'host/path'},
+    {'TRUSTED_REVERSE_PROXY_IP':'*'},{'TRUSTED_REVERSE_PROXY_IP':'192.0.2.0/24'},
     {'GATEBOT_TIMEZONE':'../../private'}, {'BASE_URL':'https://user:password@example.invalid'},
     {'YC_BASE_URL':'https://example.invalid'}, {'GATEBOT_ENV':'unknown'}, {'SECRET_KEY':'short'},
     {'BOT_TOKEN':'header\r\ninjection'}, {'GATEBOT_DATA_DIR':'bad\x00path'},

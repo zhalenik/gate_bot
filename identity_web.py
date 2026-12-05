@@ -4,6 +4,7 @@ import secrets
 from flask import Blueprint, abort, g, jsonify, redirect, render_template, request, session
 from storage import config
 from identity_service import ADMIN_EVENTS, OtpRateLimit
+from form_validation import validation_response
 
 
 def create_blueprint(provider):
@@ -34,7 +35,7 @@ def create_blueprint(provider):
     def invalid(error):
         if isinstance(error, OtpRateLimit):
             return jsonify(status='error',message=str(error),retry_after=error.retry_after),429,{'Retry-After':str(error.retry_after)}
-        return jsonify(status='error',message=str(error)),400
+        return jsonify(validation_response(error)),400
     @bp.errorhandler(PermissionError)
     def forbidden(error):return jsonify(status='error',message=str(error)),403
 

@@ -10,7 +10,7 @@
     const api=async(path,payload)=>{
         const options={credentials:'same-origin',cache:'no-store'};
         if(payload)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify(payload)});
-        const response=await fetch(path,options);
+        const response=await GateBotForms.fetch(path,options);
         if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Обновите страницу и войдите снова.');
         const result=await response.json();
         if(!response.ok)throw Error(result.message||'Не удалось выполнить действие.');
@@ -80,7 +80,7 @@
             checking=true;
             let delay=3000;
             try{
-                const response=await fetch('/api/access/status',{method:'POST',credentials:'same-origin',cache:'no-store',
+                const response=await GateBotForms.fetch('/api/access/status',{method:'POST',credentials:'same-origin',cache:'no-store',
                     headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},
                     body:JSON.stringify({token:client.dataset.clientDesk,pass_only:true})});
                 const state=await response.json();
@@ -138,7 +138,7 @@
         });
         get('actions').addEventListener('click',event=>{
             const contact=event.target.closest('a[data-desk-phone]');
-            if(contact)fetch('/api/access/contact',{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({token:client.dataset.clientDesk,button_id:contact.dataset.deskPhone})}).catch(()=>{});
+            if(contact)GateBotForms.fetch('/api/access/contact',{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({token:client.dataset.clientDesk,button_id:contact.dataset.deskPhone})}).catch(()=>{});
         });
         shareForm.addEventListener('input',event=>{if(event.target!==input){shareKey=newKey();linkBox.hidden=true;shareOptions();}});
         shareForm.onsubmit=event=>{

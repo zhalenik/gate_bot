@@ -14,7 +14,7 @@
     const headers = {'Content-Type': 'application/json'};
     if (token) headers.Authorization = 'Bearer ' + token;
     if ((action==='contact' || action==='confirm-contact') && body.documents) headers['X-Registration-Proof']=await window.registrationProof('mini_register',token);
-    const response = await fetch('/mini/' + platform + '/api/' + action, {
+    const response = await GateBotForms.fetch('/mini/' + platform + '/api/' + action, {
       method: 'POST', credentials: 'omit', headers, body: JSON.stringify(body)
     });
     const result = await response.json();

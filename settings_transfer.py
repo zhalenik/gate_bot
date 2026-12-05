@@ -64,7 +64,7 @@ def import_settings(settings, username, password, document, revision):
     if isinstance(public, dict):
         defaults = default_values()
         additions = ('TELEGRAM_PROXY_ENABLED','TELEGRAM_PROXY_INTERVAL','TELEGRAM_PROXY_PERIODIC',
-                     'TELEGRAM_PROXY_PRUNE','TELEGRAM_PROXY_FAILOVER','TELEGRAM_API_BASE_URL')
+                     'TELEGRAM_PROXY_PRUNE','TELEGRAM_PROXY_FAILOVER','TELEGRAM_API_BASE_URL','TRUSTED_REVERSE_PROXY_IP')
         public = {**{key: defaults[key] for key in additions}, **public}
     if not isinstance(public, dict) or set(public) != set(BY_KEY) - required_secrets:
         raise ValueError('Проверьте состав системных параметров')

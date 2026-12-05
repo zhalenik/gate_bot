@@ -16,6 +16,7 @@ on:
       - "static/**"
       - "resources/**"
       - "examples/**"
+      - "tests/container_restart.py"
   workflow_dispatch:
 
 permissions:
@@ -93,7 +94,8 @@ jobs:
           EXPECTED_VERSION: ${{ steps.version.outputs.value }}
         run: |
           export SECRET_KEY="$(openssl rand -hex 32)"
-          container=$(docker run -d --network none --env SECRET_KEY --env GATEBOT_ENV=production \
+          # The test client runs inside this disposable container over loopback HTTP.
+          container=$(docker run -d --network none --env SECRET_KEY --env GATEBOT_ENV=production --env SESSION_COOKIE_SECURE=false \
             --tmpfs /state:uid=568,gid=568,mode=0700 --tmpfs /app/private/system-config:uid=568,gid=568,mode=0700 \
             --health-interval=2s --health-start-period=2s --health-retries=15 "$IMAGE")
           trap 'docker rm -f "$container" >/dev/null' EXIT
@@ -103,6 +105,7 @@ jobs:
             state=$(docker inspect --format '{{.State.Status}}/{{.State.Health.Status}}' "$container")
             if [[ "$state" == "running/healthy" ]]; then
               docker exec "$container" python -c "from urllib.request import urlopen; assert all(urlopen('http://127.0.0.1:5000' + page, timeout=5).status == 200 for page in ('/admin/login', '/person', '/mini/max', '/mini/telegram', '/static/js/mini-app.js'))"
+              docker exec -i --env GATEBOT_CI_RESTART_CHECK=1 "$container" python - < tests/container_restart.py
               exit 0
             fi
             [[ "$state" == "running/starting" ]] || break

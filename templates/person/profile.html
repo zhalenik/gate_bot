@@ -1,13 +1,17 @@
 {% extends 'person/layout.html' %}
 {% block title %}Личный профиль · GateBot{% endblock %}
+{% block page_error %}{% endblock %}
 {% block panel %}
 <a href="{{ url_for('person.home') }}">‹ Личный кабинет</a>
 <div><p class="person-caption">{{ person.phone }}</p><h1 id="personTitle">Личный профиль</h1></div>
 {% set values=form if form is defined else person %}
 <form class="person-form" method="post">{{ csrf() }}
   <label>Имя<input name="first_name" autocomplete="given-name" maxlength="100" value="{{ values.first_name }}"></label>
+  {% if error and field=='first_name' %}<p role="alert" class="field-feedback">{{ error }}</p>{% endif %}
   <label>Фамилия<input name="last_name" autocomplete="family-name" maxlength="100" value="{{ values.last_name }}"></label>
+  {% if error and field=='last_name' %}<p role="alert" class="field-feedback">{{ error }}</p>{% endif %}
   <label>Электронная почта<input name="email" type="email" autocomplete="email" maxlength="254" value="{{ values.email }}"></label>
+  {% if error and field not in ['first_name','last_name'] %}<p class="field-feedback person-error" role="alert">{{ error }}</p>{% endif %}
   <button class="btn-primary">Сохранить профиль</button>
 </form>
 <div class="person-section"><h2>Каналы связи</h2>

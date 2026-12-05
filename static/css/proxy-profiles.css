@@ -1,0 +1,38 @@
+#proxyProfiles { min-width: 0; }
+.proxy-workspace { display: grid; gap: 1rem; margin-top: 1.15rem; min-width: 0; }
+.proxy-toolbar, .proxy-row-actions, .proxy-check-status {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+}
+.proxy-check-status { justify-content: space-between; }
+.proxy-check-status p { margin: 0; }
+.proxy-check-status:has(p:empty):has(button[hidden]) { display: none; }
+.proxy-check-status [hidden], .proxy-editor [hidden] { display: none; }
+.proxy-scroll { max-height: 24rem; max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: .8rem; }
+.proxy-table { width: 100%; border-collapse: collapse; }
+.proxy-table :is(td, th) { padding: .65rem .85rem; text-align: left; vertical-align: middle; }
+.proxy-table th { position: sticky; top: 0; z-index: 1; background: var(--milk); }
+.proxy-table td { border-top: 1px solid var(--line); }
+.proxy-table td:first-child { overflow-wrap: anywhere; }
+.proxy-row-actions button { padding: .4rem .65rem; }
+.proxy-row-actions [aria-current=true] { font-weight: 650; color: var(--ink); }
+#proxyProfiles dialog {
+    box-sizing: border-box; width: min(31rem, calc(100% - 2rem)); max-height: 90dvh; overflow: auto;
+    padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--line); border-radius: 1.25rem;
+    color: var(--ink); background: var(--surface);
+}
+.proxy-editor { display: grid; gap: .7rem; }
+.proxy-editor h3 { margin: 0 0 .3rem; }
+.proxy-editor label { display: grid; gap: .4rem; margin: 0; font-weight: 600; }
+.proxy-editor :is(select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; }
+.proxy-editor textarea { resize: vertical; font: inherit; }
+.proxy-editor small { color: var(--muted); }
+.proxy-editor [role=alert] { margin: 0; font-weight: 600; }
+.proxy-editor .proxy-toolbar { justify-content: flex-end; margin-top: .5rem; }
+@media (max-width: 640px) {
+    .proxy-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .proxy-table, .proxy-table tbody { display: block; }
+    .proxy-table tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .6rem; padding: .85rem; }
+    .proxy-table tbody tr + tr { border-top: 1px solid var(--line); }
+    .proxy-table td { padding: 0; border: 0; }
+    .proxy-table td:last-child { grid-column: 1 / -1; }
+}

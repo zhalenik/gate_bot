@@ -38,13 +38,25 @@
                     </div>
                     <div class="form-group">
                         <label for="settingsTimezone">Часовой пояс филиала</label>
-                        <input id="settingsTimezone" type="text" maxlength="80" list="timezoneSuggestions" required>
-                        <datalist id="timezoneSuggestions">
-                            <option value="Europe/Moscow"></option><option value="Europe/Kaliningrad"></option>
-                            <option value="Europe/Samara"></option><option value="Asia/Yekaterinburg"></option>
-                            <option value="Asia/Novosibirsk"></option><option value="Asia/Irkutsk"></option>
-                            <option value="Asia/Vladivostok"></option><option value="UTC"></option>
-                        </datalist>
+                        <select id="settingsTimezone" required>
+                            {% for zone,offset,city in [
+                                ('Europe/Kaliningrad',2,'Калининград'), ('Europe/Moscow',3,'Москва, Санкт-Петербург, Казань'),
+                                ('Europe/Volgograd',3,'Волгоград'), ('Europe/Kirov',3,'Киров'), ('Europe/Simferopol',3,'Симферополь'),
+                                ('Europe/Samara',4,'Самара, Ижевск'), ('Europe/Astrakhan',4,'Астрахань'),
+                                ('Europe/Saratov',4,'Саратов'), ('Europe/Ulyanovsk',4,'Ульяновск'),
+                                ('Asia/Yekaterinburg',5,'Екатеринбург, Уфа, Пермь'), ('Asia/Omsk',6,'Омск'),
+                                ('Asia/Novosibirsk',7,'Новосибирск'), ('Asia/Krasnoyarsk',7,'Красноярск'),
+                                ('Asia/Barnaul',7,'Барнаул'), ('Asia/Novokuznetsk',7,'Кемерово, Новокузнецк'), ('Asia/Tomsk',7,'Томск'),
+                                ('Asia/Irkutsk',8,'Иркутск, Улан-Удэ'), ('Asia/Yakutsk',9,'Якутск'),
+                                ('Asia/Chita',9,'Чита'), ('Asia/Khandyga',9,'Хандыга'),
+                                ('Asia/Vladivostok',10,'Владивосток, Хабаровск'), ('Asia/Ust-Nera',10,'Усть-Нера'),
+                                ('Asia/Magadan',11,'Магадан'), ('Asia/Sakhalin',11,'Южно-Сахалинск'),
+                                ('Asia/Srednekolymsk',11,'Среднеколымск'), ('Asia/Kamchatka',12,'Петропавловск-Камчатский'),
+                                ('Asia/Anadyr',12,'Анадырь')] %}
+                            <option value="{{ zone }}">{{ city }} (UTC+{{ offset }})</option>
+                            {% endfor %}
+                            <optgroup label="Другие часовые пояса"><option value="UTC">UTC</option></optgroup>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label for="settingsLogoUpload">Логотип филиала</label>

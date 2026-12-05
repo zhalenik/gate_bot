@@ -7,7 +7,7 @@
   const key=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
   const tell=text=>{$('supportNotice').textContent=text;$('supportNotice').hidden=!text;};
   async function api(path,data){
-    const response=await fetch(path,{method:data===undefined?'GET':'POST',credentials:'same-origin',headers:data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:data===undefined?undefined:JSON.stringify(data)});
+    const response=await GateBotForms.fetch(path,{method:data===undefined?'GET':'POST',credentials:'same-origin',headers:data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},body:data===undefined?undefined:JSON.stringify(data)});
     if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Сессия истекла. Обновите страницу и войдите в кабинет.');
     const value=await response.json();if(!response.ok)throw Error(value.message||'Не удалось выполнить действие. Повторите позже.');return value;
   }

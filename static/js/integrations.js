@@ -18,7 +18,7 @@
   const labels = {branch: 'Доступ к филиалу', records: 'Чтение записей', contacts: 'Телефоны клиентов в записях', client_directory: 'Клиентская база · поиск ID и email', all_staff: 'Все сотрудники филиала', records_api: 'API записей'};
   const reasons = {ready: 'Подключение проверено', permissions_missing: 'Нужно настроить права пользователя', contacts_unconfirmed: 'Проверьте телефон клиента и права на телефоны в журнале', credentials_missing: 'Не хватает настроек подключения', authorization_failed: 'Войдите в YCLIENTS заново', access_denied: 'Нет доступа к филиалу', branch_unavailable: 'Филиал недоступен', rate_limited: 'Повторите проверку позже', transport_error: 'Нет связи с сервисом', invalid_response: 'Не удалось подтвердить доступ'};
   async function api(path, data) {
-    const response = await fetch(path, {method: data === undefined ? 'GET' : 'POST', credentials: 'same-origin',
+    const response = await GateBotForms.fetch(path, {method: data === undefined ? 'GET' : 'POST', credentials: 'same-origin',
       headers: data === undefined ? {} : {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content},
       body: data === undefined ? undefined : JSON.stringify(data)});
     const value = await response.json();

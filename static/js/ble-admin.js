@@ -24,7 +24,7 @@
       options.headers={'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content};
       options.body=JSON.stringify(body);
     }
-    const response=await fetch(url,options);
+    const response=await GateBotForms.fetch(url,options);
     if(!response.headers.get('Content-Type')?.includes('application/json'))throw Error('Обновите страницу и войдите в кабинет.');
     const result=await response.json();
     if(!response.ok)throw Error(result.message||'Не удалось сохранить настройки меток.');

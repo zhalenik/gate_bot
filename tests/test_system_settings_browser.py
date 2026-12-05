@@ -12,6 +12,46 @@ from storage import config
 pytestmark=pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1',reason='Opt-in browser acceptance')
 
 
+def test_invalid_saved_value_is_reported_at_its_control(system_web, browser_ui):
+    _, store = system_web
+    page, origin, expect, errors = browser_ui
+    sign_in(page, origin)
+    page.goto(origin+'/admin/system-settings')
+    search = page.locator('#systemSettingsSearch')
+    search.fill('TELEGRAM_PROXY_URL')
+    field = page.locator('#setting-TELEGRAM_PROXY_URL')
+    field.fill('incomplete')
+    # Save while the field is outside the current search results.
+    search.fill('BASE_URL')
+    page.locator('#systemSettingsSave').click()
+    expect(field).to_be_focused()
+    expect(field).to_have_attribute('aria-invalid','true')
+    problem = page.locator('[data-key="TELEGRAM_PROXY_URL"] .field-feedback')
+    expect(problem).to_be_visible()
+    assert problem.get_attribute('id') in field.get_attribute('aria-describedby').split()
+    field.fill('')
+    expect(problem).to_have_count(0)
+    assert store.read()['revision'] == '0' and not errors
+
+
+def test_restart_feedback_waits_for_a_new_runtime(system_web, browser_ui, monkeypatch):
+    from uuid import uuid4
+    import runtime_control
+    page, origin, expect, errors = browser_ui
+    sign_in(page, origin)
+    page.goto(origin+'/admin/system-settings')
+    monkeypatch.setattr(runtime_control,'_restart',lambda:None)
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.locator('#systemSettingsRestart').click()
+    notice = page.locator('#systemSettingsNotice')
+    expect(notice).to_contain_text('Ожидаем запуска')
+    expect(page.locator('#systemSettingsRestart')).to_be_disabled()
+    monkeypatch.setattr(runtime_control,'INSTANCE_ID',uuid4().hex)
+    expect(notice).to_contain_text('GateBot перезапущен',timeout=12000)
+    expect(page.locator('#systemSettingsRestart')).to_be_enabled()
+    assert not errors
+
+
 def test_production_sms_visibility_and_polling_secret_rotation(system_web,browser_ui,monkeypatch):
     web,store=system_web
     page,origin,expect,errors=browser_ui

@@ -565,7 +565,7 @@ class MarketplaceService:
         if not isinstance(payload, dict) or not self.partner_token or not self.application_id:
             raise PermissionError('Запрос YCLIENTS не подтверждён')
         token = payload.get('partner_token')
-        if not isinstance(token, str) or not hmac.compare_digest(token, self.partner_token):
+        if not isinstance(token, str) or not token.isascii() or not hmac.compare_digest(token.encode(), self.partner_token.encode()):
             raise PermissionError('Запрос YCLIENTS не подтверждён')
         if positive_id(payload.get('application_id')) != self.application_id or payload.get('event') not in {'uninstall', 'freeze'}:
             raise PermissionError('Событие не относится к этому приложению')

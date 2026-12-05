@@ -144,7 +144,7 @@
     if(!branch||state||loading||tab?.hidden)return;
     const serial=generation;loading=true;notice('Загрузка…');
     try{
-      const response=await fetch(base(),{cache:'no-store'}), data=await response.json();
+      const response=await GateBotForms.fetch(base(),{cache:'no-store'}), data=await response.json();
       if(serial!==generation)return;
       if(!response.ok)throw Error(data.message || 'Не удалось загрузить оформление');
       state=data;paint();fields[0].disabled=false;
@@ -190,7 +190,7 @@
     for(const key of fileKeys){const file=fields[key].files[0];if(file)body.append(key,file);}
     saving=true;fields[0].disabled=true;
     try{
-      const response=await fetch(base(),{method:'POST',body,headers:{'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content}});
+      const response=await GateBotForms.fetch(base(),{method:'POST',body,headers:{'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content}});
       const reply=await response.json();
       if(serial!==generation)return;
       if(!response.ok)throw Error(reply.message || 'Не удалось сохранить оформление');

@@ -130,9 +130,11 @@ def create_blueprint(provider):
     def lifecycle():
         # CSRF-exempt server callback. Body token and application ID are checked
         # before any local mutation; raw payload/token never reaches audit logs.
-        if request.content_length is not None and request.content_length > 4096:
+        request.max_content_length = 4096
+        if request.content_length is not None and request.content_length > request.max_content_length:
             abort(413)
+        payload = request.get_json(silent=True)
         _, marketplace = services()
-        return jsonify(marketplace.disconnect(request.get_json(silent=True)))
+        return jsonify(marketplace.disconnect(payload))
 
     return bp

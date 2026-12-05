@@ -137,7 +137,7 @@ def protect_request():
             request.max_content_length = MAX_SIZE + 65536
         supplied = request.form.get("csrf_token")
     expected = session.get("csrf_token")
-    if not isinstance(supplied, str) or not isinstance(expected, str) or not hmac.compare_digest(supplied, expected):
+    if not isinstance(supplied, str) or not supplied.isascii() or not isinstance(expected, str) or not expected.isascii() or not hmac.compare_digest(supplied, expected):
         if request.is_json:
             return jsonify(status="error", code="csrf_expired",
                            message="Сессия формы истекла. Обновите страницу и повторите действие",
@@ -705,7 +705,9 @@ def admin_login():
     office_login = request.path == '/office/login'
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
-        key = (request.remote_addr or "", username[:200])
+        address = request.remote_addr or ""
+        key = (address, username[:254].casefold())
+        address_key = (address, None)
         moment = time.monotonic()
         with _login_lock:
             # Bounded in-memory throttling for the supported single runtime.
@@ -714,8 +716,14 @@ def admin_login():
                     _login_attempts[old_key].popleft()
                 if not _login_attempts[old_key]:
                     del _login_attempts[old_key]
-            attempts = _login_attempts.setdefault(key, deque(maxlen=10))
-            blocked = len(attempts) >= 10 or len(_login_attempts) > 5000
+            blocked = (len(_login_attempts.get(key, ())) >= 10
+                       or len(_login_attempts.get(address_key, ())) >= 100
+                       or len(_login_attempts) + sum(k not in _login_attempts for k in (key, address_key)) > 5000)
+            if not blocked:
+                # Reserve both attempts before starting the password hash so concurrent
+                # requests observe one another. Only failed attempts remain after login.
+                _login_attempts.setdefault(key, deque()).append(moment)
+                _login_attempts.setdefault(address_key, deque()).append(moment)
         if blocked:
             flash("Слишком много попыток. Повторите вход через несколько минут", "error")
             return render_template("admin/login.html",office_login=office_login), 429
@@ -733,10 +741,13 @@ def admin_login():
                     product_services().pwa.office.disable(previous_mobile_user,device=previous_mobile_device)
             with _login_lock:
                 _login_attempts.pop(key, None)
+                recent = _login_attempts.get(address_key)
+                if recent and moment in recent:
+                    recent.remove(moment)
+                    if not recent:
+                        del _login_attempts[address_key]
             _audit("LOGIN", _scope())
             return redirect(office_destination or ('/yclients/marketplace' if session.get('yc_marketplace_intent') else url_for("admin_users")))
-        with _login_lock:
-            _login_attempts.setdefault(key, deque(maxlen=10)).append(moment)
         flash("Неверное имя пользователя или пароль", "error")
         return render_template("admin/login.html",office_login=office_login), 401
     return render_template("admin/login.html",office_login=office_login)
@@ -956,7 +967,7 @@ def telephony_mark_read(record_id):
     return jsonify(status='success')
 
 
-def _public_branch_settings(branch, *, include_modems=False):
+def _public_branch_settings(branch, *, is_super=False):
     from modem_settings import read_modems, assigned_routes
     raw = branch_manager.load_branches().get(str(branch.branch_id), {})
     modems = read_modems(branch_manager.store.product())
@@ -968,13 +979,13 @@ def _public_branch_settings(branch, *, include_modems=False):
         "sms_notifications_enabled": getattr(branch,'sms_notifications_enabled',False),
         "client_notifications_enabled": raw.get('client_notifications_enabled', True),
         "hardware_routes_verified": raw.get('hardware_routes_verified', True),
-        **({'modem_ids': raw.get('modem_ids'), 'modem_routes': routes} if include_modems else {}),
+        **({'modem_ids': raw.get('modem_ids'), 'modem_routes': routes} if is_super else {}),
         'modem_phones': [{'phone': row['phone'], 'uses': routes[row['id']]} for row in modems
                          if routes.get(row['id']) and row['phone']],
         "pass_duration_hours": branch.pass_duration_hours,
         "auto_approve_pass_requests": branch.auto_approve_pass_requests,
         "buttons": [{"type": button.type, "label": button.label, "phone": button.phone,
-                     "stable_id": button.stable_id, **({"index": button.index} if button.type=="gate" else {})}
+                     "stable_id": button.stable_id, **({"index": button.index} if is_super and button.type=="gate" else {})}
                     for button in branch.buttons],
     }
 
@@ -1023,7 +1034,7 @@ def api_branch_settings():
         if value is None and scope is None:
             return jsonify(settings=None)
         branch = _choose_branch(value)
-        return jsonify(settings=_public_branch_settings(branch, include_modems=scope is None),
+        return jsonify(settings=_public_branch_settings(branch, is_super=scope is None),
                        personalization=product_services().appearance.enabled(branch.branch_id))
     data = _json_body()
     allowed = {"branch_id", "create", "name", "timezone", "enabled", "logo", "buttons",
@@ -1118,7 +1129,7 @@ def api_branch_settings():
     if not updated:
         abort(404, description="Филиал не найден")
     _audit("BRANCH_CREATED" if create else "BRANCH_SETTINGS_UPDATED", branch_id, changed_fields=sorted(settings))
-    return jsonify(status="success", settings=_public_branch_settings(branch_manager.get_branch(branch_id), include_modems=scope is None),
+    return jsonify(status="success", settings=_public_branch_settings(branch_manager.get_branch(branch_id), is_super=scope is None),
                    personalization=product_services().appearance.enabled(branch_id))
 
 

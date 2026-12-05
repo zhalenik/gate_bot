@@ -3,6 +3,7 @@ import os
 import secrets
 from pathlib import Path
 from dotenv import load_dotenv
+from system_settings_catalog import BY_KEY, encode
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = PROJECT_DIR / ".env"
@@ -46,6 +47,11 @@ TIMEZONE = os.getenv("GATEBOT_TIMEZONE", "Europe/Moscow")
 BASE_URL = os.getenv("BASE_URL", "http://127.0.0.1:5000").rstrip("/")
 HOST = os.getenv("HOST", "127.0.0.1")
 PORT = env_int("PORT", 5000, maximum=65535)
+try:
+    TRUSTED_REVERSE_PROXY_IP = encode(BY_KEY['TRUSTED_REVERSE_PROXY_IP'],os.getenv('TRUSTED_REVERSE_PROXY_IP',''))
+except ValueError:
+    # Do not trust forwarded addresses until the invalid setting is corrected in the editor.
+    TRUSTED_REVERSE_PROXY_IP = ''
 CONSOLE_DEBUG_MESSAGES = env_bool("CONSOLE_DEBUG_MESSAGES")
 SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", ENVIRONMENT == "production")
 

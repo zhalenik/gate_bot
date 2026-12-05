@@ -72,9 +72,9 @@ def test_generate_marketplace_gallery(hours_web,browser_ui):
     products.billing.activate_trial('12',at=now-timedelta(days=8))
     gate=site.branches.get_branch(12).buttons[0].stable_id
     # Seed command receipts directly in the demo database. This touches no hardware.
-    for day,volume in enumerate([2,4,3,7,5,4,6],1):
+    for day,volume in enumerate([2,4,3,7,5,4,6]):
         for n in range(volume):
-            at=now-timedelta(days=day,minutes=n)
+            at=now-timedelta(days=day,minutes=n+1)
             receipt=products.billing.admit(f'gallery-{day}-{n}','12',f'demo-{day}-{n}',gate,at=at,coalesce=False,
                 branch_client_id=site.token_a,source='web')
             assert receipt['admitted']
@@ -111,11 +111,14 @@ def test_generate_marketplace_gallery(hours_web,browser_ui):
         expect(mobile.locator('#tempPhone')).to_be_visible()
         capture('03-guest','Гостевой доступ со смартфона','Администратор может выдать разовый пропуск вручную и передать его гостю.',True)
         mobile.goto(origin+'/admin/statistics?view=desktop')
-        expect(mobile.locator('#statisticsSummary .stat-card')).to_have_count(6)
-        mobile.locator('[data-period=week]').click()
+        expect(mobile.locator('#statisticsSummary .stat-card')).to_have_count(4)
+        with mobile.expect_response(lambda response: response.url.endswith('/api/statistics/query') and response.ok):
+            mobile.locator('[data-period=week]').click()
         expect(mobile.locator('.stats-column')).to_have_count(7)
+        expect(mobile.locator('.stats-current').first).to_be_visible()
+        expect(mobile.locator('#chartScroll')).to_be_hidden()
         mobile.locator('#statisticsSummary').evaluate("e => e.scrollIntoView({block:'start'})")
-        capture('04-analytics','Поездки за неделю','Филиал видит команды открытия и динамику запросов. Из графика можно перейти к деталям выбранного периода.')
+        capture('04-analytics','Открытия за неделю','На графике видны команды открытия по дням. Нажмите на день, чтобы посмотреть отдельные команды.')
         logo=mobile.request.get(origin+'/ui/branding/default/icon-512.png')
         assert logo.ok and logo.body().startswith(b'\x89PNG')
         (OUT/'gatebot.png').write_bytes(logo.body())

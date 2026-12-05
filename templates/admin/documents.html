@@ -2,7 +2,8 @@
 {% block title %}Документы — GateBot{% endblock %}
 {% block content %}
 <main class="admin-container"><section class="admin-content legal-library"><h1>Документы</h1>
-{% for category,message in get_flashed_messages(with_categories=true) %}<p role="status" class="alert {{ 'alert-error' if category=='error' else 'alert-success' }}">{{ message }}</p>{% endfor %}
+{% set notices=get_flashed_messages(with_categories=true) %}
+{% for category,message in notices if not category.startswith('document-error-') %}<p role="status" class="alert {{ 'alert-error' if category=='error' else 'alert-success' }}">{{ message }}</p>{% endfor %}
 {% for kind,title in titles.items() %}
   {% set revisions=versions|selectattr('kind','equalto',kind)|list %}
   <section class="panel"><h2>{{ title }}</h2>
@@ -15,6 +16,7 @@
     <form method="post" action="/admin/documents/{{ kind }}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Новый документ · PDF или текст UTF-8, до 5 МБ<input name="document" type="file" accept=".pdf,.txt" required></label>
+      {% for category,message in notices if category=='document-error-'+kind %}<p role="alert" class="field-feedback">{{ message }}</p>{% endfor %}
       <button class="btn-action">Опубликовать</button>
     </form>
     {% if revisions|length > 1 %}<details><summary>Предыдущие редакции</summary><ul>

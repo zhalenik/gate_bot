@@ -64,7 +64,7 @@
     if (!client.value) client.value = '';
   }
   async function api(path, body) {
-    const response = await fetch(path, {method: body ? 'POST' : 'GET', credentials: 'same-origin',
+    const response = await GateBotForms.fetch(path, {method: body ? 'POST' : 'GET', credentials: 'same-origin',
       headers: body ? {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content} : {},
       body: body ? JSON.stringify(body) : undefined});
     let result;

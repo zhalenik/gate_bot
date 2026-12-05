@@ -44,7 +44,7 @@
         if (body) Object.assign(options, {method:'POST', headers:{'Content-Type':'application/json',
             'X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content}, body:JSON.stringify(body)});
         try {
-            const response = await fetch('/admin/api/system-settings/telegram-channel',options);
+            const response = await GateBotForms.fetch('/admin/api/system-settings/telegram-channel',options);
             const result = await response.json();
             if (!response.ok) throw Error(result.message || 'Не удалось сохранить параметры');
             data = result;

@@ -11,11 +11,34 @@
 .stats-chip[aria-pressed=true] { background:var(--lavender); border-color:currentColor; }
 .stats-chip:disabled { opacity:.4; cursor:default; }
 .stats-pager { justify-content:flex-end; margin-top:.75rem; font-size:.82rem; }
+.stats-date-fields,.stats-pickers { display:grid; gap:.9rem 1.15rem; align-items:end; }
+.stats-date-fields {grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));}
+.stats-pickers {grid-template-columns:repeat(3,minmax(0,1fr));}
+#statisticsFilters {display:grid;gap:1.15rem;}
+#statisticsFilters .stats-presets {margin:0;}
+.stats-date-fields>label {display:grid;gap:.45rem;color:var(--muted);font-size:.8rem;}
+.stats-date-fields input[type=datetime-local] {min-height:2.6rem;width:100%;border:1px solid var(--line);border-radius:.65rem;background:var(--milk);color:var(--ink);font:inherit;padding:.45rem .65rem;}
+.stats-clock-control,.stats-actions,.stats-action-buttons,.stats-actions>label {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;}
+.stats-clock-control {min-height:2.6rem;color:var(--ink);}
+#statisticsFilters .stats-clock input[type=checkbox] {
+    appearance:none;display:inline-grid;align-items:center;width:2.55rem!important;min-width:2.55rem!important;max-width:2.55rem!important;
+    height:1.45rem;border:1px solid var(--line);border-radius:1rem;margin:0;padding:2px;box-sizing:border-box;background:var(--milk);cursor:pointer;
+}
+.stats-clock input::before {content:"";width:1rem;height:1rem;border-radius:50%;background:var(--ink);}
+#statisticsFilters .stats-clock input:checked {background:var(--lavender);}
+.stats-clock input:checked::before {justify-self:end;}
+.stats-clock-control:has(:checked)>span:last-child,.stats-clock-control:not(:has(:checked))>span:first-child {font-weight:700;}
+.stats-actions {border-top:1px solid var(--line);padding-top:1rem;justify-content:space-between;}
+.stats-action-buttons {gap:.55rem;}
+.stats-action-buttons button{margin:0;}
 .stats-date-fields>* { min-width:0; }
 #statisticsFilters .stats-date-fields input { min-width:0; max-width:100%; box-sizing:border-box; }
-.stats-bars { display:flex; align-items:end; gap:.6rem; padding:.75rem .4rem; width:max-content; min-width:100%; box-sizing:border-box; }
-.stats-column { flex:1 0 3.8rem; min-width:3.8rem; max-width:7rem; display:grid; grid-template-rows:auto 9rem auto; text-align:center; }
-.stats-plot { display:flex; flex-direction:column-reverse; align-items:stretch; padding-inline:.2rem; border-bottom:1px solid var(--line); }
+.stats-bars { display:flex; align-items:end; gap:2px; padding:.25rem 0; width:100%; box-sizing:border-box; }
+.stats-column { flex:1; min-width:0; max-width:4rem; display:grid; grid-template-rows:auto 6.5rem auto; text-align:center; }
+.stats-plot { display:flex; flex-direction:column-reverse; align-items:stretch; border-bottom:1px solid var(--line); }
+#chartScroll {width:100%;margin:.5rem 0 0;accent-color:var(--ink);}
+.stats-summary-table summary {font-weight:650;font-size:1.05rem;cursor:pointer;}
+.stats-summary-table[open] summary {margin-bottom:1rem;}
 .stats-plot button { border:0; padding:0; cursor:pointer; position:relative; border-radius:3px; }
 .stats-current { background:var(--lavender,var(--gb-color-statistics-background-74c3420bcc69, #c1bcdc)); }
 .stats-delta { font:600 .67rem/1 system-ui; color:var(--gb-color-statistics-color-d5d0fd792873, #132419); }
@@ -30,10 +53,13 @@
 .stats-table-wrap td {white-space:nowrap;}
 .stats-profile {display:inline-flex;vertical-align:middle;align-items:center;margin-inline-start:.35rem;padding:.2rem;color:var(--ink);}
 .stats-profile svg {width:1rem;height:1rem;}
-.stats-bars-fit {width:100%;gap:.25rem;}
-.stats-bars-fit .stats-column {flex:1;min-width:0;}
 @media(max-width:759px) {
     #statisticsPage .admin-content > .panel {min-width:0;max-width:100%;box-sizing:border-box;}
     #statisticsFilters .stats-date-fields {grid-template-columns:minmax(0,1fr);}
+    .stats-pickers {grid-template-columns:repeat(2,minmax(0,1fr));}
+    .stats-action-buttons {width:100%;}
     #statisticsFilters input[type=datetime-local] {appearance:none;display:block;width:100%; text-align:left;}
+}
+@media(max-width:440px) {
+    .stats-pickers {grid-template-columns:minmax(0,1fr);}
 }

@@ -8,6 +8,7 @@ import ssl
 import time
 
 from identity_service import IdentityService
+from form_validation import FieldError
 from storage import config
 
 
@@ -18,29 +19,29 @@ def email_address(value):
 
 def validate(values, *, connection=False):
     if type(values.get('enabled')) is not bool:
-        raise ValueError('Укажите состояние отправки email')
+        raise FieldError('enabled','Укажите состояние отправки email')
     for field, limit in (('host', 253), ('username', 254), ('password', 1024), ('from_name', 100), ('from_email', 254)):
         value = values.get(field)
         if not isinstance(value, str) or len(value) > limit or any(c in value for c in '\r\n\x00'):
-            raise ValueError('Некорректное поле SMTP: ' + field)
+            raise FieldError(field,'Некорректное поле SMTP: ' + field)
     host = values['host']
     if host:
         try:
             ipaddress.ip_address(host)
         except ValueError:
             if not re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?', host) or '..' in host:
-                raise ValueError('Укажите имя SMTP-сервера без протокола и пути')
+                raise FieldError('host','Укажите имя SMTP-сервера без протокола и пути')
     if type(values.get('port')) is not int or not 1 <= values['port'] <= 65535:
-        raise ValueError('Порт SMTP должен быть от 1 до 65535')
+        raise FieldError('port','Порт SMTP должен быть от 1 до 65535')
     if values.get('security') not in {'ssl', 'starttls'}:
-        raise ValueError('Выберите SSL/TLS или STARTTLS')
+        raise FieldError('security','Выберите SSL/TLS или STARTTLS')
     if values['from_email'] and not email_address(values['from_email']):
-        raise ValueError('Укажите корректный email отправителя')
+        raise FieldError('from_email','Укажите корректный email отправителя')
     if values['enabled'] or connection:
         if not host or not email_address(values['from_email']):
-            raise ValueError('Заполните SMTP-сервер и email отправителя')
+            raise FieldError('host' if not host else 'from_email','Заполните SMTP-сервер и email отправителя')
         if bool(values['username']) != bool(values['password']):
-            raise ValueError('Для авторизации укажите логин и пароль SMTP')
+            raise FieldError('password' if values['username'] else 'username','Для авторизации укажите логин и пароль SMTP')
     return values
 
 

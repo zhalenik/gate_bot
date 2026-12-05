@@ -28,7 +28,7 @@ async function api(path, options = {}) {
         headers.set('X-CSRF-Token', document.querySelector('meta[name="csrf-token"]')?.content || '');
         headers.set('Content-Type', 'application/json');
     }
-    const response = await fetch(path, { ...options, headers, credentials: 'same-origin' });
+    const response = await GateBotForms.fetch(path, { ...options, headers, credentials: 'same-origin' });
     let data;
     try { data = await response.json(); }
     catch { throw new Error('Сервер вернул неожиданный ответ. Обновите страницу.'); }
@@ -211,7 +211,9 @@ function displayUsers(users) {
         const check=element('input'); check.type='checkbox'; check.checked=selectedClients.has(user.token);
         check.setAttribute('aria-label','Выбрать клиента · '+(user.user_name||'Без имени'));
         check.onchange=()=>{if(check.checked)selectedClients.add(user.token);else selectedClients.delete(user.token);updateClientSelection();};
-        cell('Выбрать').append(check);
+        const pick = cell('Выбрать');
+        pick.className = 'client-pick';
+        pick.append(check);
         const nameCell=cell('Имя');
         const openCard=button(user.user_name||'Без имени',()=>openEditUserModal(user.token),'client-name-link');
         openCard.title='Открыть карточку клиента';
@@ -745,7 +747,12 @@ async function initializeBranchSettings() {
         branchId.readOnly=!creating||!crm;
         branchId.closest('.form-group').hidden=(creating&&!crm)||(!window.IS_SUPER&&!crm);
         if(creating&&!crm)branchId.value='';
-        if(creating&&!crm)for(const row of Array.from(rows.children))if(!row.querySelector('[data-field="phone"]').value)row.remove();
+        if (creating && !crm) {
+            for (const row of Array.from(rows.children)) {
+                if (!row.querySelector('[data-field=phone]').value) row.remove();
+            }
+            updateMoveButtons();
+        }
         document.getElementById('settingsBranchIdLabel').textContent=internalId?'Внутренний ID филиала':crm?'ID филиала в YCLIENTS':'ID филиала';
         document.getElementById('settingsYclientsHint').textContent=creating&&!crm?'Внутренний ID назначится автоматически при создании.':internalId?'Филиал работает самостоятельно. Внутренний ID сохраняется на весь срок работы.':'Для самостоятельного филиала интеграции YCLIENTS и сервис рассылки недоступны.';
     }
@@ -773,7 +780,7 @@ async function initializeBranchSettings() {
         window.GateBotIconFrame.fill(logoCrop,metadata?.frame||logoDefaults);
         previewLogo();
         if(!metadata && url?.startsWith('/media/branch-logos/')) {
-            fetch('/admin/api/branches/'+encodeURIComponent(selectedBranch)+'/logo',{credentials:'same-origin'})
+            GateBotForms.fetch('/admin/api/branches/'+encodeURIComponent(selectedBranch)+'/logo',{credentials:'same-origin'})
                 .then(response=>{if(!response.ok)throw Error();return response.json();}).then(data=>{
                     if(branchId.value!==selectedBranch || logoValue.value!==data.logo || logoDraft)return;
                     logoSource=data.source_url;
@@ -806,7 +813,7 @@ async function initializeBranchSettings() {
                     if(control.name && (control.type!=='checkbox'||control.checked))body.append(control.name,control.value);
                 }
             }
-            const response = await fetch('/admin/api/branches/' + encodeURIComponent(selectedBranch) + '/logo', {
+            const response = await GateBotForms.fetch('/admin/api/branches/' + encodeURIComponent(selectedBranch) + '/logo', {
                 method: remove ? 'DELETE' : 'POST', credentials: 'same-origin',
                 headers: {'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content},
                 body
@@ -831,10 +838,18 @@ async function initializeBranchSettings() {
     logoCrop.addEventListener('input',previewLogo);
     logoApply.addEventListener('click',()=>changeLogo(false));
     logoRemove.addEventListener('click',()=>changeLogo(true));
+    function updateMoveButtons() {
+        for (const row of rows.children) {
+            const type = row.querySelector('[data-field=type]').value;
+            row.querySelector('[data-move=up]').disabled = row.previousElementSibling?.querySelector('[data-field=type]').value !== type;
+            row.querySelector('[data-move=down]').disabled = row.nextElementSibling?.querySelector('[data-field=type]').value !== type;
+        }
+    }
     function placeInGroup(row) {
         const firstAdmin = Array.from(rows.children).find(other =>
             other !== row && other.querySelector('[data-field=type]').value === 'admin');
         rows.insertBefore(row, row.querySelector('[data-field=type]').value === 'gate' ? firstAdmin || null : null);
+        updateMoveButtons();
     }
     function addRow(value = { type: 'gate', label: 'Ворота', phone: '' }) {
         if (rows.children.length >= 12) { showAlert('Можно добавить до 12 кнопок', 'info'); return; }
@@ -872,62 +887,37 @@ async function initializeBranchSettings() {
         phone.required = true;
         phone.maxLength = 40;
         phone.placeholder = '+7…';
-        [type, label, phone].forEach(control => {
-            control.style.width = '100%';
-            control.style.padding = '8px';
-        });
-        cell('Действие', type);
-        const handle = element('button', 'row-grip', '⠿');
-        handle.type = 'button';
-        handle.title = 'Перетащите для изменения порядка или используйте стрелки вверх и вниз';
-        handle.setAttribute('aria-label', 'Переместить кнопку');
-        type.before(handle);
-        handle.addEventListener('keydown', event => {
-            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-            event.preventDefault();
-            const up = event.key === 'ArrowUp';
-            const neighbor = up ? row.previousElementSibling : row.nextElementSibling;
-            if (neighbor?.querySelector('[data-field=type]').value === type.value) {
+        const action = element('div', 'gate-row-action');
+        for (const [direction, arrow, title] of [['up', '↑', 'Переместить выше'], ['down', '↓', 'Переместить ниже']]) {
+            const up = direction === 'up';
+            const move = button(arrow, () => {
+                const neighbor = up ? row.previousElementSibling : row.nextElementSibling;
+                if (neighbor?.querySelector('[data-field=type]').value !== type.value) return;
                 rows.insertBefore(row, up ? neighbor : neighbor.nextElementSibling);
-                handle.focus();
-            }
-        });
-        handle.addEventListener('pointerdown', event => {
-            if (event.button !== 0 || !event.isPrimary) return;
-            event.preventDefault();
-            const pointer = event.pointerId;
-            handle.classList.add('moving');
-            handle.setPointerCapture(pointer);
-            function move(e) {
-                if (e.pointerId !== pointer) return;
-                const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('tr');
-                if (!target || target === row || target.parentElement !== rows ||
-                    target.querySelector('[data-field=type]').value !== type.value) return;
-                const box = target.getBoundingClientRect();
-                if (e.clientY < box.top + box.height / 2) rows.insertBefore(row, target);
-                else rows.insertBefore(row, target.nextElementSibling);
-                // Reparenting can release pointer capture on touch devices.
-                handle.setPointerCapture(pointer);
-            }
-            function finish(e) {
-                if (e.pointerId !== pointer) return;
-                handle.classList.remove('moving');
-                handle.removeEventListener('pointermove', move);
-                handle.removeEventListener('pointerup', finish);
-                handle.removeEventListener('pointercancel', finish);
-            }
-            handle.addEventListener('pointermove', move);
-            handle.addEventListener('pointerup', finish);
-            handle.addEventListener('pointercancel', finish);
-        });
+                updateMoveButtons();
+                (move.disabled ? action.querySelector('[data-move]:enabled') : move)?.focus();
+            }, 'gate-row-move');
+            move.dataset.move = direction;
+            move.title = title;
+            move.setAttribute('aria-label', title);
+            action.append(move);
+        }
+        type.setAttribute('aria-label', 'Действие');
+        label.setAttribute('aria-label', 'Название кнопки');
+        phone.setAttribute('aria-label', 'Телефон');
+        action.append(type);
+        cell('Действие', action);
         cell('Название кнопки', label);
-        if (value.index) {
+        if (window.IS_SUPER && value.index) {
             const index = element('small', 'form-hint', 'Индекс · ' + value.index);
             label.after(index);
             type.addEventListener('change', () => index.remove(), {once:true});
         }
         cell('Телефон', phone);
-        cell('Удалить', iconButton('Удалить кнопку', 'delete', () => row.remove()));
+        cell('Удалить', iconButton('Удалить кнопку', 'delete', () => {
+            row.remove();
+            updateMoveButtons();
+        }));
         placeInGroup(row);
     }
     function fill(value, personalization = false) {
@@ -937,7 +927,19 @@ async function initializeBranchSettings() {
         showBranchMode();
         document.getElementById('settingsName').value = value.name || '';
         document.getElementById('branchSettingsTitle').textContent = creating ? 'Новый филиал' : value.name || 'Филиал';
-        document.getElementById('settingsTimezone').value = value.timezone || 'Europe/Moscow';
+        const timezone = document.getElementById('settingsTimezone');
+        const others = timezone.querySelector('optgroup');
+        if (others.children.length === 1 && typeof Intl.supportedValuesOf === 'function') {
+            const listed = new Set(Array.from(timezone.options, option => option.value));
+            for (const zone of Intl.supportedValuesOf('timeZone')) {
+                if (!listed.has(zone)) others.append(new Option(zone, zone));
+            }
+        }
+        const savedZone = value.timezone || 'Europe/Moscow';
+        if (!Array.from(timezone.options).some(option => option.value === savedZone)) {
+            others.append(new Option(savedZone, savedZone));
+        }
+        timezone.value = savedZone;
         showLogo(value.logo || '');
         logoUpload.value = '';
         logoUpload.disabled = creating;
@@ -965,7 +967,6 @@ async function initializeBranchSettings() {
         showTab(location.hash.slice(1));
         rows.replaceChildren();
         (value.buttons || []).forEach(addRow);
-        rows.querySelectorAll('input,select,button').forEach(control=>control.disabled=false);
         document.getElementById('addSettingsButton').disabled=false;
         document.getElementById('saveSettingsButton').textContent = creating ? 'Создать филиал' : 'Сохранить настройки';
         form.dataset.ready = 'true';

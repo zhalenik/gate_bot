@@ -128,3 +128,55 @@ def test_role_filter_tracks_role_at_request_and_creation(web):
     assert result['groups'][0]['dimensions']=={'role':'employee'}
     detail=client.post('/admin/api/statistics/records',json={'roles':['guest']}).json
     assert [record['client_role'] for record in detail['records']]==['guest']
+
+
+def test_branch_clocks_apply_to_records_summary_comparison_drilldown_and_csv(web):
+    client,services=web
+    services['auth'].current={'is_super':True}
+    east=services['branches'].get_branch('123')
+    east.timezone='Asia/Vladivostok'
+    for branch in ('12','123'):
+        for key,time in [('afternoon','2026-12-05T15:10:00Z'),('night','2026-12-05T21:15:00Z')]:
+            receipt=services['billing'].admit(branch+key,branch,branch+key,'gate',at=time,coalesce=False)
+            assert receipt['admitted']
+            services['analytics'].record_client(branch+key,branch,branch+key,created_at=time)
+    services['billing'].record_denied('denied','123','refused','gate','hours_closed',at='2026-12-05T15:20:00Z')
+    filters={'time_mode':'local','from':'2026-12-06T00:00','to':'2026-12-06T03:00','trend':'hour',
+             'group_by':['hour'],'sort':'time','direction':'asc','compare_previous':True}
+    def report(path,**overrides):
+        response=client.post('/admin/api/statistics/'+path,json={**filters,**overrides})
+        assert response.status_code==200
+        return response
+    result=report('query').json
+    assert result['summary']['new_branch_clients']==result['summary']['commands']==2
+    assert result['summary']['requests']==3
+    assert [b['commands'] for b in result['trend']]==[1,1,0]
+    assert report('query',time_mode='moscow').json['trend'][0]['commands']==2
+    rows=report('records',commands_only=True).json['records']
+    assert [(r['branch_id'],r['timezone']) for r in rows]==[('12','Europe/Moscow'),('123','Asia/Vladivostok')]
+    drill=dict(zip(('from','to'),result['trend'][1]['period']))
+    assert [r['branch_id'] for r in report('records',commands_only=True,**drill).json['records']]==['123']
+    exported=report('export').get_data(as_text=True)
+    assert '2026-12-06T01:00:00,2,1,' in exported and '+00:00' not in exported
+    services['auth'].current={'is_super':False,'branch_id':123}
+    assert 'statisticsLocalTime' not in client.get('/admin/statistics').get_data(as_text=True)
+    assert report('query',time_mode='moscow').json['time_mode']=='local'
+    assert [r['timezone'] for r in report('records',commands_only=True,time_mode='moscow').json['records']]==['Asia/Vladivostok']
+
+
+def test_quick_periods_use_each_branch_today_on_opposite_sides_of_midnight(web):
+    client,services=web
+    services['auth'].current={'is_super':True}
+    services['branches'].get_branch('123').timezone='Asia/Vladivostok'
+    for branch,instant in [('12','2026-12-04T18:15:00Z'),('123','2026-12-05T13:15:00Z'),
+                           ('12','2026-12-05T15:10:00Z'),('123','2026-12-05T15:10:00Z')]:
+        receipt=services['billing'].admit(branch+instant,branch,'client-'+instant,'gate',at=instant,coalesce=False)
+        assert receipt['admitted']
+    windows={'Europe/Moscow':['2026-12-05T00:00','2026-12-05T21:00'],'Asia/Vladivostok':['2026-12-06T00:00','2026-12-06T04:00']}
+    filters={'time_mode':'local','from':'2026-12-05T00:00','to':'2026-12-06T04:00','group_by':['hour'],
+             'trend':'hour','clock_windows':windows,'compare_previous':True}
+    result=client.post('/admin/api/statistics/query',json=filters).json
+    assert result['summary']['commands']==result['comparison']['summary']['commands']==2
+    assert result['trend'][18]['commands']==result['trend'][18]['previous_commands']==1
+    assert result['trend'][25]['commands']==result['trend'][27]['previous_commands']==1
+    assert client.post('/admin/api/statistics/records',json=filters).json['total']==2

@@ -7,7 +7,7 @@
   const status = form.querySelector('[role=status]');
   let sending = false;
   async function post(action, body) {
-    const response = await fetch('/api/client/feedback/' + action, {
+    const response = await GateBotForms.fetch('/api/client/feedback/' + action, {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content},
       body: JSON.stringify({...body, token: footer.dataset.feedbackToken})

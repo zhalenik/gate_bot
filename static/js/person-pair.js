@@ -9,7 +9,7 @@ for (const form of document.querySelectorAll('[data-bot-start]')) {
     const messenger = window.open('about:blank', '_blank');
     if (messenger) messenger.opener = null;
     try {
-      const response = await fetch(form.action, {
+      const response = await GateBotForms.fetch(form.action, {
         method: 'POST', body: new FormData(form), headers: {Accept: 'application/json'}
       });
       if (!response.ok) throw new Error();

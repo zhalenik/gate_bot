@@ -37,13 +37,13 @@
                 </div>
             </div>
             
-            <div class="users-table-container">
-                <div id="clientSelection" class="client-selection" hidden>
+            <div id="clientSelection" class="client-selection" hidden>
                     <strong id="clientSelectedCount" aria-live="polite"></strong>
                     <button id="clientBulkPass" type="button" class="btn-action">Пропуска</button>
                     <button id="clientBulkDelete" type="button" class="btn-action">Удалить</button>
                     <button id="clientDeselect" type="button" class="btn-action">Снять выбор</button>
-                </div>
+            </div>
+            <div class="users-table-container">
                 <div class="card-sort-controls"><label for="mobileClientSort">Сортировка</label>
                     <select id="mobileClientSort">
                         <option value="pass_changed_at">Изменён</option><option value="access_expires">Истекает</option><option value="user_name">Имя</option><option value="email">Email</option>
@@ -62,7 +62,7 @@
                 <table class="users-table">
                     <thead>
                         <tr>
-                            <th><input type="checkbox" id="selectAllClients" aria-label="Выбрать всех клиентов в выборке"></th>
+                            <th class="client-pick"><input type="checkbox" id="selectAllClients" aria-label="Выбрать всех клиентов в выборке"></th>
                             <th data-client-sort="user_name" style="cursor:pointer;">Имя</th>
                             <th>Телефон</th>
                             <th data-client-sort="email" style="cursor:pointer;">Email</th>

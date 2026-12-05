@@ -1,6 +1,7 @@
 """Read/save installation settings; ordinary admins never receive settings data."""
 from flask import Blueprint,Response,abort,current_app,jsonify,render_template,request,session
 from system_settings import SystemSettings
+from form_validation import validation_response
 
 
 def _webhook_status(settings):
@@ -33,6 +34,8 @@ def _webhook_status(settings):
 
 
 def _settings_response(settings, **extra):
+    from runtime_control import INSTANCE_ID
+    settings['instance_id'] = INSTANCE_ID
     settings['webhooks'] = _webhook_status(settings)
     response = jsonify(settings=settings, **extra)
     response.headers['Cache-Control'] = 'no-store'
@@ -49,7 +52,8 @@ def create_blueprint(provider):
         return SystemSettings(services['service']),session['admin_username']
 
     @bp.errorhandler(ValueError)
-    def invalid(error):return jsonify(status='error',message=str(error)),400
+    def invalid(error):
+        return jsonify(validation_response(error)),400
 
     @bp.errorhandler(PermissionError)
     def forbidden(error):return jsonify(status='error',message='Нет доступа к системным настройкам'),403
@@ -104,7 +108,8 @@ def create_blueprint(provider):
         callback = restart_callback()
         if callback is None:
             return jsonify(message='Настройки сохранены. Для перезапуска запустите сервис через run.py.'), 409
-        response = jsonify(message='Настройки сохранены. Сервис перезапускается.')
+        from runtime_control import INSTANCE_ID
+        response = jsonify(message='GateBot перезапускается.', instance_id=INSTANCE_ID)
         response.call_on_close(callback)
         return response, 202
 
@@ -166,6 +171,16 @@ def create_blueprint(provider):
             action = data.get('action')
             if action == 'add':
                 profiles.mutate('add', parse_lines(data.get('lines'),data.get('scheme')))
+            elif action == 'check_batch':
+                results = profiles.check_batch(data.get('ids'))
+                if results is None:
+                    return jsonify(message='Уже выполняется проверка прокси. Повторите через несколько секунд.'), 409
+                return jsonify(results=results)
+            elif action == 'remove_many':
+                ids = data.get('ids')
+                if not isinstance(ids, list) or not ids or not all(isinstance(item, str) for item in ids):
+                    raise ValueError('Выберите профили для удаления')
+                profiles.mutate('remove', ids)
             elif action == 'clear':
                 profiles.mutate('clear')
             elif action in ('select','remove','check') and isinstance(data.get('id'), str):
@@ -174,7 +189,8 @@ def create_blueprint(provider):
                 profiles.mutate(action, [data['id']] if action == 'remove' else data['id'])
             else:
                 abort(400)
-        return jsonify(profiles=profiles.public())
+        from storage import config
+        return jsonify(profiles=profiles.public(), enabled=config.TELEGRAM_PROXY_ENABLED)
 
     @bp.post('/admin/api/system-settings/modems')
     def update_modems():

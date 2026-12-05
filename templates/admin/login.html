@@ -8,14 +8,6 @@
             <p class="page-eyebrow">Личный кабинет</p>
             <h1>С возвращением</h1>
             
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="alert alert-{{ category }}">{{ message }}</div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-            
             <form method="POST" action="{{ '/office/login' if office_login else '/admin/login' }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
@@ -29,6 +21,9 @@
                     <input type="password" id="password" name="password" autocomplete="current-password" maxlength="1024" required>
                 </div>
                 
+                {% for category, message in get_flashed_messages(with_categories=true) %}
+                    <p role="status" class="alert alert-{{ category }}">{{ message }}</p>
+                {% endfor %}
                 <button type="submit" class="btn-primary">Войти</button>
             </form>
             

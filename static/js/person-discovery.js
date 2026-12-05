@@ -10,7 +10,7 @@
     if (busy || document.hidden || !delay) return;
     busy = true;
     try {
-      const state = await fetch('/person/discovery', {cache: 'no-store'});
+      const state = await GateBotForms.fetch('/person/discovery', {cache: 'no-store'});
       if (state.status === 401) {
         delay = 0;
         return;
@@ -18,7 +18,7 @@
       if (!state.ok) throw new Error();
       const result = await state.json();
       if (result.version !== panel.dataset.version) {
-        const view = await fetch('/person', {cache: 'no-store'});
+        const view = await GateBotForms.fetch('/person', {cache: 'no-store'});
         if (!view.ok) throw new Error();
         const updated = new DOMParser().parseFromString(await view.text(), 'text/html').getElementById('person-dashboard');
         if (!updated) { delay = 0; return; }

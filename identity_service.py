@@ -16,6 +16,7 @@ import secrets
 import time
 import uuid
 
+from form_validation import FieldError
 from admin_auth import AdminAuth
 from link_manager import normalize_phone
 import legal_documents as legal
@@ -51,10 +52,10 @@ def admin_receives_event(admin, branch_id, event):
 
 def valid_phone(value):
     if not isinstance(value, str) or not re.fullmatch(r'[+0-9\s().-]{7,64}', value):
-        raise ValueError('Введите номер телефона с кодом страны')
+        raise FieldError('phone','Введите номер телефона с кодом страны')
     value = normalize_phone(value)
     if not re.fullmatch(r'\+[1-9][0-9]{6,14}', value or ''):
-        raise ValueError('Введите номер телефона с кодом страны')
+        raise FieldError('phone','Введите номер телефона с кодом страны')
     return value
 
 
@@ -62,17 +63,17 @@ def valid_email(value):
     if not value:
         return ''
     if not isinstance(value, str) or any(ord(char)<32 or ord(char)==127 for char in value):
-        raise ValueError('Введите корректный email')
+        raise FieldError('email','Введите корректный email')
     value=value.strip().lower()
     if len(value)>254 or value.count('@')!=1:
-        raise ValueError('Введите корректный email')
+        raise FieldError('email','Введите корректный email')
     local,domain=value.split('@')
     try:domain=domain.encode('idna').decode('ascii')
-    except UnicodeError:raise ValueError('Введите корректный email') from None
+    except UnicodeError:raise FieldError('email','Введите корректный email') from None
     if not local or len(local)>64 or local.startswith('.') or local.endswith('.') or '..' in local or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+",local) or '.' not in domain or any(not re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',part) for part in domain.split('.')):
-        raise ValueError('Введите корректный email')
+        raise FieldError('email','Введите корректный email')
     normalized=local+'@'+domain
-    if len(normalized)>254:raise ValueError('Введите корректный email')
+    if len(normalized)>254:raise FieldError('email','Введите корректный email')
     return normalized
 
 

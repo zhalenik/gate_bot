@@ -145,8 +145,10 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
     scheduler_stub = SimpleNamespace(start=lambda: None, stop=lambda: order.append("scheduler"))
     notifications_stub = SimpleNamespace(start=lambda: None, stop=lambda: order.append("notifications"),
                                          access_transition=lambda payload: None, event=lambda *a: None, request_stop=lambda: None)
+    verification_stops = []
     products = SimpleNamespace(identity=object(), notifications=notifications_stub, bootstrap_console_identity=lambda auth: None,
                                attach=lambda service: None, index_clients=lambda: None,
+                               call_verification=SimpleNamespace(run=lambda stop: verification_stops.append(stop.wait(5))),
                                yclients_client_jobs=SimpleNamespace(
                                    start=lambda: order.append("client_ids_start"),
                                    stop=lambda: order.append("client_ids") or True),
@@ -204,6 +206,7 @@ def test_supervisor_uses_shared_service_and_stops_intake_before_workers(delivery
     assert order == ["client_ids_start", "stop_accepting"] + (["stop_accepting"] if restart_requested else []) + [
         "listener", "sim800", "scheduler", "client_ids", "notifications"] + (["restart"] if restart_requested else [])
     assert channel_stops == [True]
+    assert verification_stops == [True]
 
 
 @pytest.mark.parametrize('final_status', [0, 1])

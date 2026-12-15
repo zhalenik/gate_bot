@@ -172,32 +172,72 @@ def test_gate_from_notification_or_admin_dialog_preserves_its_text(bot, workflow
     assert bot.state.get_checkpoint(bot.namespace, 'menu:77')['message_id'] == 314
 
 
-def test_persistent_reply_gate_requires_current_access_recent_original_message_and_internal_route(bot):
-    from datetime import UTC, datetime, timedelta
-    from unittest.mock import Mock
-    bot.workflows = SimpleNamespace(actions=Mock(return_value=[]), message=Mock(return_value=None))
+def test_only_inline_gate_commands_with_no_index_or_typed_shortcuts(bot):
     button = bot.service.sections[0]['buttons'][0]
     button['index'] = 'A9C'
-    menu = incoming().effective_message
-    asyncio.run(bot._send_menu(menu, '77'))
-    controls = menu.reply_text.await_args_list[0].kwargs['reply_markup']
-    label = controls.keyboard[-1][0].text
-    assert controls.is_persistent and label == '🚧 Въезд (A9C)'
-    def tap(mid, *, seconds=0, forwarded=False):
-        update = incoming(text=label)
-        update.effective_message.message_id = mid
-        update.effective_message.date = datetime.now(UTC) - timedelta(seconds=seconds)
-        if forwarded:
-            update.effective_message.forward_origin = object()
-        asyncio.run(bot.on_message(update, None))
-    tap(100)
-    tap(100)
-    tap(101, seconds=200)
-    tap(102, forwarded=True)
-    bot.service.sections[0]['active'] = False
-    tap(103)
-    assert [call for call in bot.service.calls if call[0] == 'open'] == [('open','telegram','77','10','gate1')]
-    assert not bot.state.get_checkpoint(bot.namespace,'keyboard:77')['gates']
+    message = incoming().effective_message
+    asyncio.run(bot._send_menu(message, '77'))
+    message.reply_text.assert_awaited_once()
+    controls = message.reply_text.await_args.kwargs['reply_markup']
+    first = controls.inline_keyboard[0][0]
+    assert first.text == 'Въезд' and first.style == 'success' and first.callback_data == 'g:10:gate1'
+    bot.service.sections[1]['active'] = True
+    assert all(row[0].style=='primary' for row in bot.menu('77')[1].inline_keyboard)
+    asyncio.run(bot.on_message(incoming(text='🚧 Въезд (A9C)'),None))
+    assert not any(c[0]=='open' for c in bot.service.calls)
+
+
+def test_removes_existing_persistent_keyboard_once(bot):
+    from telegram import ReplyKeyboardRemove
+    bot.bot = SimpleNamespace(delete_messages=AsyncMock(),send_message=AsyncMock(return_value=SimpleNamespace(message_id=55)))
+    bot.state.set_checkpoint(bot.namespace,'keyboard:77',{'gates':[['X','g:10:gate1']]})
+    bot.state.set_checkpoint(bot.namespace,'controls:77',32)
+    for _ in range(2):
+        asyncio.run(bot.on_menu(incoming(),None))
+    bot.bot.send_message.assert_awaited_once()
+    assert isinstance(bot.bot.send_message.await_args.kwargs['reply_markup'],ReplyKeyboardRemove)
+    bot.bot.delete_messages.assert_awaited_once_with(chat_id=77,message_ids=[32,55])
+
+
+def test_notices_keep_specific_actions_and_batch_one_quiet_menu_even_after_restart(bot):
+    bot.bot = SimpleNamespace(delete_messages=AsyncMock(),send_message=AsyncMock(
+        side_effect=[SimpleNamespace(message_id=i) for i in [31,32,33,34]]))
+    bot.state.set_checkpoint(bot.namespace,'menu:77',{'message_id':30})
+    asyncio.run(bot.notify_text('77','Уведомление',actions=[{'label':'Ответить','callback':'x:respond:1'}]))
+    asyncio.run(bot.notify_text('77','Новость'))
+    assert bot.bot.send_message.await_count == 2
+    first, second = [call.kwargs for call in bot.bot.send_message.await_args_list]
+    assert 'x:respond:1' in str(first['reply_markup']) and 'g:10' not in str(first)
+    assert 'reply_markup' not in second
+    bot.state.set_checkpoint(bot.namespace,'lift:77',0)
+    restarted = TelegramBot(bot.service,BotStateStore(bot.state.path),token='unit-test-telegram-token',bot=bot.bot)
+    asyncio.run(restarted.refresh_menus())
+    asyncio.run(restarted.refresh_menus())
+    assert bot.bot.send_message.await_count == 3
+    last = bot.bot.send_message.await_args.kwargs
+    assert last['disable_notification'] and 'g:10:gate1' in str(last['reply_markup'])
+    assert bot.state.get_checkpoint(bot.namespace,'menu:77')['message_id']==33
+    bot.bot.delete_messages.assert_awaited_once_with(chat_id=77,message_ids=[30])
+
+
+def test_telegram_rotates_current_menu_before_48_hours_and_retries_old_messages(bot):
+    import time
+    from telegram.error import TimedOut
+    now = time.time()
+    old = now - 47 * 3600 - 20
+    bot.state.set_checkpoint(bot.namespace,'menu:77',{'message_id':81,'rotate_at':now-20})
+    for mid in (80,81):
+        bot.state.track_chat_message(bot.namespace,'77',mid,old)
+    bot.state.track_chat_message(bot.namespace,'77',82,now)
+    bot.bot = SimpleNamespace(delete_messages=AsyncMock(side_effect=[True,TimedOut('offline'),True]),
+                              send_message=AsyncMock(return_value=SimpleNamespace(message_id=83)))
+    asyncio.run(bot.refresh_menus())
+    bot.bot.send_message.assert_awaited_once()
+    assert bot.state.recent_chat_messages(bot.namespace,'77') == [83,82,80]
+    bot.state.reschedule_cleanup(bot.namespace,'77',[80],0)
+    asyncio.run(bot.refresh_menus())
+    assert bot.state.recent_chat_messages(bot.namespace,'77') == [83,82]
+    assert bot.state.get_checkpoint(bot.namespace,'menu:77')['message_id']==83
 
 
 def test_inactive_branch_admin_callback_does_not_leak_phone(bot):

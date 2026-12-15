@@ -61,6 +61,15 @@ def test_callback_id_is_query_and_notification_is_body():
     assert request["json"] == {"notification": "Принято"}
 
 
+def test_silent_max_menu_and_failed_delete_reported_inside_http_success():
+    transport = Transport(Response(), Response({'success': False, 'message': 'Example'}))
+    api = client(transport)
+    api.send_message(user_id=77,text='Меню',notify=False)
+    assert transport.calls[0][2]['json']=={'text':'Меню','notify':False}
+    with pytest.raises(MaxApiError,match='delete_failed'):
+        api.delete_message('mid.synthetic')
+
+
 def test_polling_marker_is_opaque_and_read_timeout_exceeds_long_poll():
     transport = Transport(Response({"updates": [], "marker": 987654321098765432}))
     result = client(transport).get_updates(marker=987654321098765430, timeout=50)

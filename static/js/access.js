@@ -38,6 +38,14 @@
     }
     function applyState(state){
         active=state.active===true;
+        const share = document.querySelector('[data-desk-share]');
+        if (share) {
+            share.hidden = !active || state.sharing_enabled === false;
+            const form = document.querySelector('[data-desk-share-form]');
+            if (share.hidden && form && !form.hidden) form.closest('dialog').close();
+        } else if (active && state.sharing_enabled && !document.querySelector('[data-desk-dialog][open]')) {
+            location.reload();
+        }
         hours=state.access_hours||{open:true};
         if(hours.next_change_at&&state.server_time){const offset=Date.now()-new Date(state.server_time).getTime();hours={...hours,next_change_at:new Date(Date.parse(hours.next_change_at)+offset).toISOString()};}
         if(state.expires_at){const server=state.server_time?new Date(state.server_time).getTime():Date.now();expires=Date.now()+new Date(state.expires_at).getTime()-server;}else expires=0;

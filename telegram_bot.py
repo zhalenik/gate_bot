@@ -39,12 +39,6 @@ def _observed_bot(token: str, stop_event: threading.Event) -> Any:
 
     class ObservedBot(ExtBot):
         async def send_message(self, *args: Any, **kwargs: Any) -> Any:
-            if _RUNTIME and not kwargs.get('reply_markup') and not args and str(kwargs.get('chat_id','')).isdigit():
-                from bot_menu import access_rows
-                from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-                rows = access_rows(_RUNTIME, 'telegram', str(kwargs['chat_id']))
-                if rows:
-                    kwargs['reply_markup'] = InlineKeyboardMarkup([[InlineKeyboardButton(a['label'], callback_data=a['callback']) for a in row] for row in rows])
             message = await super().send_message(*args, **kwargs)
             if _RUNTIME is not None and message.chat.type == "private":
                 _RUNTIME.track_message(str(message.chat.id), message)
@@ -95,27 +89,44 @@ class TelegramBot:
         self.service, self.state, self.bot = service, state, bot
         self.stop_event = stop_event or threading.Event()
         self.namespace = "telegram:" + hashlib.sha256(token.encode()).hexdigest()[:16]
+        self._menu_locks = [asyncio.Lock() for _ in range(64)]
         self.workflows = None
         if getattr(service, 'identity', None) is not None:
             from bot_workflows import BotWorkflows
             self.workflows = BotWorkflows(service, state)
 
-    def menu(self, user_id: str, *, page: int = 0, prefix: str = "", branch_id=None) -> tuple[str, Any]:
-        from telegram import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
-        from bot_menu import gate_menu
+    def _lock(self, user_id):
+        return self._menu_locks[int(user_id) % len(self._menu_locks)]
+
+    @staticmethod
+    def _mini_button(label='Мини приложение GateBot'):
+        from telegram import InlineKeyboardButton, WebAppInfo
         from storage import config
-        text,rows,need_contact=gate_menu(self,'telegram',user_id,page,branch_id,_action)
-        mini = WebAppInfo(config.BASE_URL.rstrip('/') + '/mini/telegram') if self.workflows and config.BASE_URL.startswith('https://') else None
-        if need_contact:
-            buttons = [[KeyboardButton("Поделиться номером",request_contact=True)]]
-            keyboard=ReplyKeyboardMarkup(buttons, resize_keyboard=True,one_time_keyboard=True)
-        else:
-            buttons=[[InlineKeyboardButton(action['label'],url=action.get('url'),
-                        callback_data=action.get('callback')) for action in row] for row in rows]
+        if not config.BASE_URL.startswith('https://'):
+            return None
+        return InlineKeyboardButton(label, web_app=WebAppInfo(config.BASE_URL.rstrip('/') + '/mini/telegram'))
+
+    def menu(self, user_id: str, *, page: int = 0, prefix: str = "", branch_id=None, expanded=False) -> tuple[str, Any]:
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        from bot_menu import gate_menu, show_mini
+        text, rows, need_contact = gate_menu(self,'telegram',user_id,page,branch_id,_action,expanded=expanded)
+        buttons = []
+        for row in rows:
+            controls = []
+            for action in row:
+                cb = action.get('callback') or ''
+                style = 'success' if cb.startswith('g:') else 'primary' if cb.startswith('b:') else None
+                controls.append(InlineKeyboardButton(action['label'], url=action.get('url'),
+                                                      callback_data=cb or None, style=style))
+            if controls:
+                buttons.append(controls)
+        if self.workflows and show_mini(rows):
+            mini = self._mini_button('Поделиться номером' if need_contact else 'Мини приложение GateBot')
             if mini:
-                buttons.insert(0,[InlineKeyboardButton('Мини приложение GateBot', web_app=mini)])
-            keyboard=InlineKeyboardMarkup(buttons)
-        return ((prefix+'\n\n' if prefix else '')+text)[:4000],keyboard
+                buttons.insert(-1 if expanded else len(buttons), [mini])
+            if need_contact:
+                text += '\nОткройте мини-приложение или отправьте свой контакт через меню вложений.'
+        return ((prefix+'\n\n' if prefix else '')+text)[:4000], InlineKeyboardMarkup(buttons)
 
     def track_message(self, user_id, message):
         mid = getattr(message, 'message_id', None)
@@ -136,134 +147,120 @@ class TelegramBot:
             try:
                 await self.bot.delete_messages(chat_id=int(user_id), message_ids=batch)
             except TelegramError as error:
+                self.state.reschedule_cleanup(self.namespace, user_id, batch)
                 _audit('BOT_CHAT_CLEANUP_ERROR', level='WARNING', error_type=type(error).__name__)
                 continue
             self.state.forget_chat_messages(self.namespace, user_id, batch)
 
-    @staticmethod
-    def _reply_gates(keyboard):
-        return {button.text: button.callback_data for row in getattr(keyboard, 'inline_keyboard', ())
-                for button in row if (button.callback_data or '').startswith('g:')
-                and re.search(r' \([A-Z0-9]{3}\)$', button.text)}
+    async def _remove_legacy_keyboard(self, user_id):
+        """Remove persistent keyboards from pre-inline releases once, including their control messages."""
+        if self.bot is None or not self.state.get_checkpoint(self.namespace, 'keyboard:' + user_id):
+            return
+        from telegram import ReplyKeyboardRemove
+        sent = await self.bot.send_message(chat_id=int(user_id), text='Меню обновлено',
+                                           disable_notification=True, reply_markup=ReplyKeyboardRemove())
+        old = self.state.get_checkpoint(self.namespace, 'controls:' + user_id)
+        self.state.discard_checkpoint(self.namespace, 'keyboard:' + user_id)
+        self.state.discard_checkpoint(self.namespace, 'controls:' + user_id)
+        await self._delete_messages(user_id,[mid for mid in (old,sent.message_id) if type(mid) is int])
 
-    async def _sync_controls(self, user_id, keyboard, send, *, fresh=False, page=0):
-        if not self.workflows:
-            return
-        layout_key, mid_key = 'keyboard:' + user_id, 'controls:' + user_id
-        previous = self.state.get_checkpoint(self.namespace, layout_key)
-        if not hasattr(keyboard, 'inline_keyboard'):
-            self.state.set_checkpoint(self.namespace, layout_key, None)
-            return
-        gates = self._reply_gates(keyboard)
-        layout = {'gates': [list(pair) for pair in gates.items()], 'page': page}
-        if previous == layout and not fresh:
-            return
-        from telegram import ReplyKeyboardMarkup
-        rows = [[CLEAR_CHAT, REFRESH_ACCESS]] + [[label] for label in gates]
-        controls = ReplyKeyboardMarkup(rows, resize_keyboard=True, is_persistent=True)
-        sent = await send('Управление GateBot', reply_markup=controls)
-        old = self.state.get_checkpoint(self.namespace, mid_key)
-        self.state.set_checkpoint(self.namespace, layout_key, layout)
-        mid = getattr(sent, 'message_id', None)
-        if type(mid) is int:
-            self.state.set_checkpoint(self.namespace, mid_key, mid)
-            if type(old) is int and mid != old:
-                await self._delete_messages(user_id, [old])
-
-    async def _send_menu(self, message: Any, user_id: str, *, prefix: str = "", branch_id=None, fresh=False, page=0) -> None:
-        text, keyboard = self.menu(user_id, prefix=prefix,branch_id=branch_id,page=page)
+    async def _publish(self, message, user_id, text, keyboard, *, workflow=False, page=0, expanded=False):
+        from bot_menu import save_menu, fingerprint
         previous = self.state.get_checkpoint(self.namespace, 'menu:' + user_id, {})
-        inline = hasattr(keyboard,'inline_keyboard')
-        await self._sync_controls(user_id, keyboard, message.reply_text, fresh=fresh, page=page)
-        if not fresh and previous.get('message_id') and not previous.get('workflow') and self.bot is not None and inline:
-            from telegram.error import BadRequest
-            try:
-                await self.bot.edit_message_text(chat_id=int(user_id), message_id=previous['message_id'], text=text, reply_markup=keyboard)
-                self._remember_menu(user_id, previous['message_id'], text, keyboard)
-                return
-            except BadRequest as error:
-                if 'message is not modified' in str(error).lower():
-                    self._remember_menu(user_id, previous['message_id'], text, keyboard)
-                    return
-                if not any(hint in str(error).lower() for hint in ('message to edit not found',"message can't be edited")):
-                    raise
-        sent = await message.reply_text(text, reply_markup=keyboard)
-        if isinstance(getattr(sent, 'message_id', None), int) and inline:
-            self._remember_menu(user_id, sent.message_id, text, keyboard)
+        due = self.state.get_checkpoint(self.namespace, 'lift:' + user_id)
+        await self._remove_legacy_keyboard(user_id)
+        if message is None:
+            sent = await self.bot.send_message(chat_id=int(user_id), text=text, reply_markup=keyboard,
+                                               disable_notification=True)
+        else:
+            sent = await message.reply_text(text, reply_markup=keyboard)
+        mid = getattr(sent, 'message_id', None)
+        if type(mid) is not int:
+            return
+        save_menu(self, 'telegram', user_id, mid, fingerprint(text,keyboard.to_dict()),
+                  workflow=workflow, page=page, expanded=expanded)
+        if due is not None:
+            self.state.discard_checkpoint(self.namespace, 'lift:' + user_id, expected=due)
         old = previous.get('message_id')
-        if fresh and not previous.get('workflow') and type(old) is int and old != getattr(sent,'message_id',None):
+        if type(old) is int and old != mid and not previous.get('workflow'):
             await self._delete_messages(user_id, [old])
 
-    def _remember_menu(self, user_id, message_id, text, keyboard, *, expected=None):
-        from bot_menu import fingerprint, next_refresh
-        self.state.set_checkpoint(self.namespace, 'menu:' + user_id, {
-            'message_id': message_id, 'fingerprint': fingerprint(text, keyboard.to_dict()),
-            'refresh_at': next_refresh(self.service, 'telegram', user_id)}, expected=expected)
+    async def _send_menu(self, message: Any, user_id: str, *, prefix="", branch_id=None, page=0) -> None:
+        async with self._lock(user_id):
+            text, keyboard = self.menu(user_id, prefix=prefix,branch_id=branch_id,page=page)
+            await self._publish(message,user_id,text,keyboard,page=page)
 
-    async def _workflow_view(self, message, user_id, view, query=None, *, fresh=False):
+    async def _update_view(self, message, user_id, text, keyboard, query, *, workflow=False, page=0, expanded=False):
+        from bot_menu import save_menu, fingerprint
+        from telegram.error import BadRequest
+        # Called with the per-chat lock only after business logic and any outbox writes.
+        mid = getattr(message,'message_id',None)
+        previous = self.state.get_checkpoint(self.namespace, 'menu:' + user_id, {})
+        if query is not None and mid and previous.get('message_id') == mid:
+            try:
+                await query.edit_message_text(text, reply_markup=keyboard)
+            except BadRequest as exc:
+                if 'message is not modified' not in str(exc).lower():
+                    raise
+            save_menu(self,'telegram',user_id,mid,fingerprint(text,keyboard.to_dict()),
+                      workflow=workflow,page=page,expanded=expanded)
+        else:
+            await self._publish(message,user_id,text,keyboard,workflow=workflow,page=page,expanded=expanded)
+
+    async def _workflow_view(self, message, user_id, view, query=None):
         from telegram import InlineKeyboardMarkup, InlineKeyboardButton
         rows = [[InlineKeyboardButton(a['label'], **({'url': a['url']} if a.get('url') else {'callback_data': a['callback']}))]
                 for a in view.get('actions', [])]
+        text = view['text']
+        if view.get('request_contact'):
+            button = self._mini_button('Поделиться номером')
+            if button:
+                rows.append([button])
+            text += '\nОткройте мини-приложение или отправьте свой контакт через меню вложений.'
         rows.append([InlineKeyboardButton('Главное меню', callback_data='m:0')])
-        from bot_menu import access_rows
-        rows.extend([InlineKeyboardButton(a['label'], callback_data=a['callback']) for a in row]
-                    for row in access_rows(self, 'telegram', user_id))
-        keyboard = InlineKeyboardMarkup(rows)
-        mid = None
-        if query is not None:
-            await query.edit_message_text(view['text'][:4000], reply_markup=keyboard)
-            mid = getattr(message, 'message_id', None)
-        else:
-            previous = self.state.get_checkpoint(self.namespace, 'menu:' + user_id, {})
-            edited = False
-            if not fresh and self.bot is not None and previous.get('message_id'):
-                from telegram.error import BadRequest
-                try:
-                    await self.bot.edit_message_text(chat_id=int(user_id), message_id=previous['message_id'], text=view['text'][:4000], reply_markup=keyboard)
-                    edited = True
-                except BadRequest as error:
-                    if 'message is not modified' in str(error).lower():
-                        edited = True
-                    elif not any(s in str(error).lower() for s in ('message to edit not found', "message can't be edited")):
-                        raise
-            if not edited:
-                response = await message.reply_text(view['text'][:4000], reply_markup=keyboard)
-                mid = getattr(response, 'message_id', None)
-            else:
-                mid = previous['message_id']
-        if type(mid) is int:
-            self.state.set_checkpoint(self.namespace, 'menu:' + user_id, {'message_id': mid, 'workflow': True})
+        async with self._lock(user_id):
+            await self._update_view(message,user_id,text[:4000],InlineKeyboardMarkup(rows),query,workflow=True)
 
     async def refresh_menus(self):
-        from bot_menu import fingerprint
-        from telegram.error import BadRequest, Forbidden
-        count = 0
-        for key, previous in self.state.checkpoints(self.namespace, 'menu:'):
-            if not previous.get('message_id') or previous.get('refresh_at', 0) > time.time():
-                continue
-            user_id = key[5:]
-            text, keyboard = self.menu(user_id)
-            try:
-                if not hasattr(keyboard, 'inline_keyboard'):
-                    await self.bot.send_message(chat_id=int(user_id), text=text, reply_markup=keyboard)
-                    self.state.set_checkpoint(self.namespace, 'keyboard:' + user_id, None)
-                    self.state.set_checkpoint(self.namespace, key, {}, expected=previous)
+        from bot_menu import due_menus, fingerprint, save_menu
+        from telegram.error import BadRequest, Forbidden, RetryAfter, TelegramError
+        for user_id, previous, fresh in due_menus(self):
+            async with self._lock(user_id):
+                key = 'menu:' + user_id
+                if self.state.get_checkpoint(self.namespace,key,{}) != previous:
                     continue
-                async def send_controls(text, **kwargs):
-                    return await self.bot.send_message(chat_id=int(user_id), text=text, **kwargs)
-                await self._sync_controls(user_id, keyboard, send_controls)
-                if previous.get('workflow'):
-                    from bot_menu import next_refresh
-                    self.state.set_checkpoint(self.namespace, key, dict(previous,refresh_at=next_refresh(self.service, 'telegram', user_id)), expected=previous)
-                else:
-                    if fingerprint(text, keyboard.to_dict()) != previous.get('fingerprint'):
-                        await self.bot.edit_message_text(chat_id=int(user_id), message_id=previous['message_id'], text=text, reply_markup=keyboard)
-                    self._remember_menu(user_id, previous['message_id'], text, keyboard, expected=previous)
-            except (BadRequest, Forbidden):
-                self.state.set_checkpoint(self.namespace, key, {}, expected=previous)
-            count += 1
-            if count >= 10:
-                break
+                page = previous.get('page',0)
+                text, keyboard = self.menu(user_id,page=page)
+                try:
+                    if fresh or self.state.get_checkpoint(self.namespace, 'keyboard:' + user_id):
+                        await self._publish(None,user_id,text,keyboard,page=page)
+                        continue
+                    digest = fingerprint(text,keyboard.to_dict())
+                    if digest != previous.get('fingerprint'):
+                        try:
+                            await self.bot.edit_message_text(chat_id=int(user_id),message_id=previous['message_id'],
+                                                             text=text,reply_markup=keyboard)
+                        except BadRequest as error:
+                            if 'message is not modified' not in str(error).lower():
+                                raise
+                    save_menu(self,'telegram',user_id,previous['message_id'],digest,page=page,previous=previous)
+                except (BadRequest, Forbidden) as error:
+                    self.state.set_checkpoint(self.namespace,key,{})
+                    self.state.discard_checkpoint(self.namespace,'lift:'+user_id)
+                    _audit('BOT_MENU_REFRESH_ERROR',level='WARNING',error_type=type(error).__name__)
+                except TelegramError as error:
+                    delay = error.retry_after if isinstance(error,RetryAfter) else 30
+                    if hasattr(delay,'total_seconds'):
+                        delay = delay.total_seconds()
+                    self.state.set_checkpoint(self.namespace,key,dict(previous,retry_at=time.time()+delay))
+                    _audit('BOT_MENU_REFRESH_ERROR',level='WARNING',error_type=type(error).__name__)
+        for user_id, ids in self.state.due_cleanup(self.namespace,100).items():
+            async with self._lock(user_id):
+                current = self.state.get_checkpoint(self.namespace,'menu:'+user_id,{}).get('message_id')
+                if current in ids:
+                    ids.remove(current)
+                    self.state.reschedule_cleanup(self.namespace,user_id,[current])
+                await self._delete_messages(user_id,ids)
 
     async def on_start(self, update: Any, context: Any) -> None:
         user_id = _private_user(update)
@@ -280,20 +277,14 @@ class TelegramBot:
             if auth and args[0].startswith('gbw_'):
                 try:
                     view = await asyncio.to_thread(auth.start, 'telegram', user_id, args[0])
-                    if view.get('request_contact'):
-                        from telegram import KeyboardButton, ReplyKeyboardMarkup
-                        keyboard = ReplyKeyboardMarkup([[KeyboardButton('Поделиться номером', request_contact=True)]],
-                                                       resize_keyboard=True, one_time_keyboard=True)
-                        await message.reply_text(view['text'], reply_markup=keyboard)
-                    else:
-                        await self._workflow_view(message, user_id, view, fresh=True)
+                    await self._workflow_view(message, user_id, view)
                     return
                 except ValueError as error:
                     prefix = str(error)
             else:
                 result = await asyncio.to_thread(self.service.bind_token, "telegram", user_id, args[0])
                 prefix = result.get("message", "")
-        await self._send_menu(message, user_id, prefix=prefix,branch_id='',fresh=True)
+        await self._send_menu(message, user_id, prefix=prefix,branch_id='')
 
     async def on_menu(self, update: Any, context: Any) -> None:
         user_id = _private_user(update)
@@ -301,7 +292,7 @@ class TelegramBot:
             self.track_message(user_id, update.effective_message)
             if self.workflows:
                 self.workflows.restart_menu('telegram', user_id)
-            await self._send_menu(update.effective_message, user_id,branch_id='',fresh=True)
+            await self._send_menu(update.effective_message, user_id,branch_id='')
 
     async def on_message(self, update: Any, context: Any) -> None:
         user_id = _private_user(update)
@@ -309,15 +300,12 @@ class TelegramBot:
         if user_id is None or message is None:
             return
         self.track_message(user_id, message)
-        if message.contact is None and re.fullmatch(r'🚧 .+ \([A-Z0-9]{3}\)', message.text or ''):
-            await self._reply_gate(message, user_id)
-            return
         if message.contact is None and (message.text or '') in {CLEAR_CHAT, REFRESH_ACCESS}:
             if self.workflows:
                 self.workflows.restart_menu('telegram', user_id)
             if message.text == CLEAR_CHAT:
                 await self._delete_messages(user_id, self.state.recent_chat_messages(self.namespace, user_id))
-            await self._send_menu(message, user_id, branch_id='', fresh=True)
+            await self._send_menu(message, user_id, branch_id='')
             return
         if self.workflows and message.contact is None:
             try:
@@ -335,14 +323,7 @@ class TelegramBot:
                 "forward_origin", "forward_from", "forward_from_chat", "forward_date",
             ))
             if forwarded or contact.user_id is None or str(contact.user_id) != user_id:
-                from telegram import KeyboardButton, ReplyKeyboardMarkup
-                await message.reply_text(
-                    "Нужен ваш собственный номер. Нажмите «Поделиться номером» в этом боте.",
-                    reply_markup=ReplyKeyboardMarkup(
-                        [[KeyboardButton("Поделиться номером", request_contact=True)]],
-                        resize_keyboard=True, one_time_keyboard=True,
-                    ),
-                )
+                await self._workflow_view(message, user_id, {'text':'Нужен ваш собственный номер.', 'request_contact':True})
                 return
             auth = getattr(getattr(self.service, 'identity', None), 'person_bots', None)
             try:
@@ -353,41 +334,12 @@ class TelegramBot:
             if 'actions' in result:
                 await self._workflow_view(message, user_id, result)
                 return
-            from telegram import ReplyKeyboardRemove
-            await message.reply_text(result.get("message") or "Номер проверен.", reply_markup=ReplyKeyboardRemove())
-            self.state.set_checkpoint(self.namespace, 'keyboard:' + user_id, None)
-            await self._send_menu(message, user_id)
+            await self._send_menu(message, user_id, prefix=result.get('message') or 'Номер проверен.')
             return
         await self._send_menu(
             message, user_id,
             prefix="Для управления используйте кнопки. Введённый вручную номер телефона не подтверждает владельца.",
         )
-
-    async def _reply_gate(self, message, user_id):
-        layout = self.state.get_checkpoint(self.namespace, 'keyboard:' + user_id) or {}
-        _, keyboard = self.menu(user_id, page=layout.get('page', 0))
-        target = self._reply_gates(keyboard).get(message.text)
-        stamp = getattr(message, 'date', None)
-        age = time.time() - stamp.timestamp() if stamp else None
-        mid = getattr(message, 'message_id', None)
-        forwarded = any(getattr(message, key, None) is not None for key in
-                        ('forward_origin', 'forward_from', 'forward_from_chat', 'forward_date'))
-        if (not target or target != dict(layout.get('gates', [])).get(message.text) or forwarded
-                or type(mid) is not int or age is None or not -30 <= age <= 120):
-            await self._send_menu(message, user_id, prefix='Кнопка устарела. Выберите ворота ещё раз.', fresh=True)
-            return
-        _, branch, gate = target.split(':')
-        event = hashlib.sha256(f'reply-gate:{user_id}:{mid}'.encode()).hexdigest()
-        if self.stop_event.is_set() or not self.state.claim(self.namespace, event):
-            return
-        try:
-            result = await asyncio.to_thread(self.service.open_for_identity, 'telegram', user_id, branch, gate)
-            _audit('BOT_GATE_RESULT', branch_id=branch, status=result.get('status', 'unknown'), command_id=result.get('command_id'))
-            await self._send_menu(message, user_id, prefix=result.get('message') or 'Команда обработана.', fresh=True)
-        except Exception as error:
-            self.state.finish(self.namespace, event, 'unknown', type(error).__name__)
-            raise
-        self.state.finish(self.namespace, event, 'handled')
 
     async def on_callback(self, update: Any, context: Any) -> None:
         user_id, query = _private_user(update), update.callback_query
@@ -399,24 +351,19 @@ class TelegramBot:
             await query.answer("Откройте личный диалог с ботом и обновите меню.")
             return
         value = query.data if isinstance(query.data, str) else ""
-        from bot_menu import is_current_menu
+        from bot_menu import is_current_menu, navigation
         source_id = getattr(query.message, 'message_id', None)
-        previous = self.state.get_checkpoint(self.namespace, 'menu:' + user_id, {})
-        owned = bool(source_id and source_id == previous.get('message_id'))
         if value.startswith('person:') and self.workflows:
             view = await asyncio.to_thread(self.service.identity.person_bots.callback, 'telegram', user_id, value)
             await query.answer()
             if 'actions' in view:
-                await self._workflow_view(query.message, user_id, view, query if owned else None, fresh=not owned)
+                await self._workflow_view(query.message, user_id, view, query)
             else:
                 await self._send_menu(query.message, user_id, prefix=view['message'])
             return
         if value=='contact:own':
-            from telegram import KeyboardButton, ReplyKeyboardMarkup
             await query.answer()
-            await query.message.reply_text('Поделитесь своим номером, чтобы получать пропуска всех филиалов.',
-                reply_markup=ReplyKeyboardMarkup([[KeyboardButton('Поделиться номером',request_contact=True)]],
-                                                  resize_keyboard=True,one_time_keyboard=True))
+            await self._workflow_view(query.message,user_id,{'text':'Поделитесь своим номером.', 'request_contact':True},query)
             return
         if value.startswith('x:') and self.workflows:
             await query.answer()
@@ -427,32 +374,17 @@ class TelegramBot:
                 view = await asyncio.to_thread(self.workflows.action, 'telegram', user_id, value)
             except (ValueError, PermissionError) as error:
                 view = {'text': str(error), 'actions': []}
-            await self._workflow_view(query.message, user_id, view, query if owned else None, fresh=not owned)
+            await self._workflow_view(query.message, user_id, view, query)
             self.state.finish(self.namespace, event_key, 'handled')
             return
-        from bot_menu import navigation
         destination=navigation(value)
-        if destination:
-            from telegram import InlineKeyboardMarkup
+        if destination or value in ('menu:more','menu:back'):
             await query.answer()
-            if not is_current_menu(self, user_id, source_id):
-                await self._send_menu(query.message, user_id, branch_id=destination[0], page=destination[1], fresh=True)
-                return
-            text, keyboard = self.menu(user_id, branch_id=destination[0],page=destination[1])
-            await self._sync_controls(user_id, keyboard, query.message.reply_text, page=destination[1])
-            if isinstance(keyboard, InlineKeyboardMarkup):
-                # A repeated refresh can be unchanged; Telegram's BadRequest for
-                # that exact condition is harmless, other failures are reported.
-                from telegram.error import BadRequest
-                try:
-                    await query.edit_message_text(text, reply_markup=keyboard)
-                except BadRequest as exc:
-                    if "message is not modified" not in str(exc).lower():
-                        raise
-                if type(getattr(query.message, 'message_id', None)) is int:
-                    self._remember_menu(user_id, query.message.message_id, text, keyboard)
-            else:
-                await query.message.reply_text(text, reply_markup=keyboard)
+            expanded = value == 'menu:more'
+            branch, page = destination or (None,0)
+            async with self._lock(user_id):
+                text, keyboard = self.menu(user_id,branch_id=branch,page=page,expanded=expanded)
+                await self._update_view(query.message,user_id,text,keyboard,query,page=page,expanded=expanded)
             return
         match = re.fullmatch(r"([ga]):([A-Za-z0-9_-]{1,24}):([A-Za-z0-9_-]{1,32})", value)
         if match is None:
@@ -468,7 +400,8 @@ class TelegramBot:
                             await query.answer()
                             if hasattr(self.service, '_emit'):
                                 self.service._emit('admin_contact_requested', branch_id, event_id=str(query.id))
-                            await query.message.reply_text(f"{section['branch_name']}\n{button['label']}: {button['phone']}")
+                            await self._workflow_view(query.message, user_id, {
+                                'text': f"{section['branch_name']}\n{button['label']}: {button['phone']}"}, query)
                             return
             await query.answer("Контакт филиала недоступен. Обновите меню.")
             return
@@ -492,17 +425,10 @@ class TelegramBot:
                 self.service.open_for_identity, "telegram", user_id, branch_id, button_id,
             )
             _audit("BOT_GATE_RESULT", branch_id=branch_id, status=result.get("status", "unknown"), command_id=result.get("command_id"))
-            if is_current_menu(self, user_id, source_id):
-                text, keyboard = self.menu(user_id, prefix=result.get('message', ''))
-                await query.edit_message_text(text, reply_markup=keyboard)
-                await self._sync_controls(user_id, keyboard, query.message.reply_text)
-                self._remember_menu(user_id, query.message.message_id, text, keyboard)
-                self.state.finish(self.namespace, event_key, 'handled')
-                return
-            await self._send_menu(
-                query.message, user_id, fresh=True,
-                prefix=result.get("message") or "Команда обработана. Проверьте состояние ворот.",
-            )
+            async with self._lock(user_id):
+                text, keyboard = self.menu(user_id, prefix=result.get('message') or 'Команда обработана.')
+                await self._update_view(query.message,user_id,text,keyboard,
+                                        query if is_current_menu(self,user_id,source_id) else None)
         except Exception as exc:
             self.state.finish(self.namespace, event_key, "unknown", type(exc).__name__)
             _audit("BOT_UPDATE_FAILED", level="ERROR", branch_id=branch_id,
@@ -522,9 +448,18 @@ class TelegramBot:
             return False
         if self.bot is None:
             raise RuntimeError("Telegram bot is not initialized")
-        prefix = "Вам предоставлен доступ на парковку."
-        text, keyboard = self.menu(str(recipient), prefix=prefix)
-        await self.bot.send_message(chat_id=recipient, text=text, reply_markup=keyboard)
+        return await self.notify_text(str(recipient), 'Вам предоставлен доступ на парковку.')
+
+    async def notify_text(self, user_id, text, *, actions=None):
+        from bot_menu import menu_after_notification
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+        for start in range(0,len(text),3500):
+            options = {}
+            if actions and start + 3500 >= len(text):
+                options['reply_markup'] = InlineKeyboardMarkup([
+                    [InlineKeyboardButton(a['label'],callback_data=a['callback'])] for a in actions])
+            await self.bot.send_message(chat_id=int(user_id),text=text[start:start+3500],**options)
+        menu_after_notification(self,user_id)
         return True
 
     async def on_error(self, update: Any, context: Any) -> None:
@@ -532,6 +467,8 @@ class TelegramBot:
         if update is not None and _private_user(update) is not None and update.effective_message is not None:
             try:
                 await update.effective_message.reply_text("Не удалось выполнить действие. Попробуйте ещё раз или свяжитесь с администратором.")
+                from bot_menu import menu_after_notification
+                menu_after_notification(self,_private_user(update))
             except Exception:
                 _audit("BOT_ERROR_NOTICE_FAILED", level="WARNING")
 
@@ -706,19 +643,7 @@ def notify_text(user_id, text, *, actions=None):
     runtime, loop = _RUNTIME, _LOOP
     if runtime is None or loop is None or not loop.is_running() or not _READY.is_set():
         return False
-    async def send():
-        # Split by Unicode characters conservatively below Telegram's limit.
-        for start in range(0, len(text), 3500):
-            options = {}
-            if start+3500 >= len(text):
-                from bot_menu import access_rows
-                from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-                rows = [[a] for a in actions or []] + access_rows(runtime, 'telegram', user_id)
-                if rows:
-                    options['reply_markup'] = InlineKeyboardMarkup([[InlineKeyboardButton(a['label'],callback_data=a['callback']) for a in row] for row in rows])
-            await runtime.bot.send_message(chat_id=int(user_id), text=text[start:start+3500], **options)
-        return True
-    future = asyncio.run_coroutine_threadsafe(send(), loop)
+    future = asyncio.run_coroutine_threadsafe(runtime.notify_text(user_id,text,actions=actions), loop)
     try:
         return future.result(timeout=30)
     except TimeoutError:
@@ -733,6 +658,14 @@ def refresh_menus():
             future.result(timeout=15)
         except TimeoutError:
             future.cancel()
+
+
+def registration_complete(user_id):
+    """The consent step may have been completed inside the Mini App."""
+    runtime = _RUNTIME
+    if runtime is not None:
+        from bot_menu import menu_after_notification
+        menu_after_notification(runtime,user_id)
 
 
 def status() -> dict[str, Any]:

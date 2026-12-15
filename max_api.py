@@ -28,7 +28,7 @@ LOCAL_ERROR_CODES = frozenset({
     "api_error", "tls_trust_failed", "ca_bundle_invalid", "connect_timeout",
     "read_timeout", "timeout", "proxy_error", "dns_error", "connection_error",
     "network_error", "token_invalid_format", "invalid_json", "invalid_response",
-    "invalid_subscriptions", "invalid_updates", "retry_exhausted", "active_webhook",
+    "invalid_subscriptions", "invalid_updates", "retry_exhausted", "active_webhook", "delete_failed",
 })
 REQUEST_STAGES = {
     "/me": "get_me", "/subscriptions": "subscriptions", "/updates": "polling",
@@ -82,7 +82,7 @@ class MaxApiError(RuntimeError):
     ) -> None:
         self.code = code if isinstance(code, str) and code in LOCAL_ERROR_CODES | REMOTE_ERROR_CODES else "api_error"
         self.status_code = status_code if type(status_code) is int and 100 <= status_code <= 599 else None
-        self.stage = stage if stage in REQUEST_STAGES.values() else None
+        self.stage = stage if stage in REQUEST_STAGES.values() or stage == 'delete_message' else None
         self.retryable = retryable
         self.retry_after = retry_after
         status = f" (HTTP {self.status_code})" if self.status_code is not None else ""
@@ -254,20 +254,25 @@ class MaxApiClient:
 
     def send_message(
         self, *, text: str, chat_id: int | None = None, user_id: int | None = None,
-        attachments: list[dict[str, Any]] | None = None,
+        attachments: list[dict[str, Any]] | None = None, notify: bool = True,
     ) -> dict[str, Any]:
         if (chat_id is None) == (user_id is None):
             raise ValueError("Provide exactly one MAX recipient")
         if not isinstance(text, str) or len(text) > 4000:
             raise ValueError("MAX text exceeds 4000 characters")
         body: dict[str, Any] = {"text": text}
+        if not notify:
+            body['notify'] = False
         if attachments is not None:
             body["attachments"] = attachments
         params = {"chat_id": chat_id} if chat_id is not None else {"user_id": user_id}
         return self._request("POST", "/messages", params=params, body=body)
 
     def delete_message(self, message_id):
-        return self._request('DELETE', '/messages', params={'message_id': message_id})
+        result = self._request('DELETE', '/messages', params={'message_id': message_id})
+        if result.get('success') is False:
+            raise MaxApiError('delete_failed', status_code=200, stage='delete_message')
+        return result
 
     def edit_message(self, message_id, *, text, attachments=None):
         if not isinstance(message_id, str) or not message_id or not isinstance(text, str) or len(text) > 4000:

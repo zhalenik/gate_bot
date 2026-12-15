@@ -14,7 +14,10 @@
 .proxy-table td { border-top: 1px solid var(--line); }
 .proxy-table td:first-child { overflow-wrap: anywhere; }
 .proxy-row-actions button { padding: .4rem .65rem; }
-.proxy-row-actions [aria-current=true] { font-weight: 650; color: var(--ink); }
+#proxyProfiles [data-current-proxy] { overflow-wrap: anywhere; }
+#proxyProfiles tr.proxy-current { background: color-mix(in srgb, var(--lavender) 28%, var(--surface)); box-shadow: inset 4px 0 var(--ink); }
+#proxyProfiles .proxy-row-actions [aria-current=true] { font-weight: 650; color: var(--surface); background: var(--ink); opacity: 1; }
+#proxyProfiles [aria-current=true]::before { content: "✓ "; }
 #proxyProfiles dialog {
     box-sizing: border-box; width: min(31rem, calc(100% - 2rem)); max-height: 90dvh; overflow: auto;
     padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--line); border-radius: 1.25rem;

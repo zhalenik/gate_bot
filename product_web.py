@@ -228,6 +228,9 @@ def create_blueprint(admin_auth=None, branch_manager=None, link_manager=None, re
         data=body();analytics=service('analytics');result=analytics.query(data,**report_parameters(data))
         return Response(analytics.csv(result),mimetype='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename=gatebot-statistics.csv'})
 
+    from setup_guide import register_routes as register_guide
+    register_guide(bp, service=service, auth_required=auth_required, super_required=super_required,
+                   admin=admin, body=body, render=render)
     from billing_portal_web import register_routes
     register_routes(bp,service=service,auth_required=auth_required,super_required=super_required,
         admin=admin,allowed=allowed,branch=branch,body=body,visible_branches=visible_branches,

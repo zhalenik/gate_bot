@@ -16,6 +16,8 @@ from typing import Any, Iterator
 
 from filelock import FileLock
 
+CHAT_KEEP_SECONDS = 47 * 3600
+
 
 class BotStateStore:
     def __init__(self, path: str | Path) -> None:
@@ -61,6 +63,10 @@ class BotStateStore:
             # Keep delivery state from earlier local builds. The immediate
             # transaction serializes startup migrations between the two bots.
             db.execute("BEGIN IMMEDIATE")
+            if 'cleanup_at' not in {row[1] for row in db.execute('PRAGMA table_info(chat_messages)')}:
+                db.execute('ALTER TABLE chat_messages ADD COLUMN cleanup_at REAL')
+                db.execute('UPDATE chat_messages SET cleanup_at=sent+?', (CHAT_KEEP_SECONDS,))
+            db.execute('CREATE INDEX IF NOT EXISTS chat_cleanup ON chat_messages(namespace,cleanup_at)')
             columns = {row[1] for row in db.execute("PRAGMA table_info(bot_claims)")}
             for name, definition in (
                 ("outcome", "TEXT NOT NULL DEFAULT 'claimed'"),
@@ -79,15 +85,41 @@ class BotStateStore:
         finally:
             db.close()
 
+    @staticmethod
+    def _chat_id(mid):
+        # MAX returns opaque strings. Prefix them to avoid SQLite numeric affinity.
+        return 'mid:' + mid if isinstance(mid, str) else mid
+
     def track_chat_message(self, namespace, chat, message_id, sent):
-        if type(message_id) is not int or message_id <= 0:
+        if not (type(message_id) is int and message_id > 0 or isinstance(message_id,str) and message_id):
             return
-        cutoff = time.time() - 48 * 3600
         with self._connect() as db:
-            db.execute('DELETE FROM chat_messages WHERE sent<=?', (cutoff,))
-            if sent > cutoff:
-                db.execute('INSERT OR IGNORE INTO chat_messages VALUES(?,?,?,?)',
-                           (namespace, str(chat), message_id, sent))
+            db.execute('INSERT OR IGNORE INTO chat_messages VALUES(?,?,?,?,?)',
+                       (namespace, str(chat), self._chat_id(message_id), sent, sent + CHAT_KEEP_SECONDS))
+
+    def message_time(self, namespace, chat, message_id):
+        with self._connect() as db:
+            row = db.execute('SELECT sent FROM chat_messages WHERE namespace=? AND chat=? AND message_id=?',
+                             (namespace, str(chat), self._chat_id(message_id))).fetchone()
+        return row[0] if row else None
+
+    def reschedule_cleanup(self, namespace, chat, ids, delay=60):
+        with self._connect() as db:
+            db.executemany('UPDATE chat_messages SET cleanup_at=? WHERE namespace=? AND chat=? AND message_id=?',
+                           [(time.time()+delay,namespace,str(chat),self._chat_id(mid)) for mid in ids])
+
+    def due_cleanup(self, namespace, limit):
+        now = time.time()
+        with self._connect() as db:
+            # MAX does not impose Telegram's 48-hour limit on deleting bot messages.
+            if namespace.startswith('telegram:'):
+                db.execute('DELETE FROM chat_messages WHERE namespace=? AND sent<=?', (namespace,now-48*3600))
+            rows = db.execute('SELECT chat,message_id FROM chat_messages WHERE namespace=? AND cleanup_at<=? '
+                              'ORDER BY cleanup_at LIMIT ?', (namespace,now,limit)).fetchall()
+        grouped = {}
+        for chat, mid in rows:
+            grouped.setdefault(chat, []).append(mid.removeprefix('mid:') if isinstance(mid,str) else mid)
+        return grouped
 
     def recent_chat_messages(self, namespace, chat):
         with self._connect() as db:
@@ -97,7 +129,7 @@ class BotStateStore:
     def forget_chat_messages(self, namespace, chat, ids):
         with self._connect() as db:
             db.executemany('DELETE FROM chat_messages WHERE namespace=? AND chat=? AND message_id=?',
-                           [(namespace, str(chat), mid) for mid in ids])
+                           [(namespace, str(chat), self._chat_id(mid)) for mid in ids])
 
     def claim(self, namespace: str, event_key: str, *, previous_key: str = '') -> bool:
         """Claim before effects; a crash never automatically repeats them.
@@ -172,8 +204,15 @@ class BotStateStore:
 
     def checkpoints(self, namespace, prefix=''):
         with self._connect() as db:
-            rows = db.execute('SELECT checkpoint_key,value FROM bot_checkpoints WHERE namespace=?', (namespace,)).fetchall()
-        return [(key, json.loads(value)) for key, value in rows if key.startswith(prefix)]
+            rows = db.execute('SELECT checkpoint_key,value FROM bot_checkpoints WHERE namespace=? '
+                              'AND substr(checkpoint_key,1,?)=?', (namespace,len(prefix),prefix)).fetchall()
+        return [(key, json.loads(value)) for key, value in rows]
+
+    def discard_checkpoint(self, namespace, key, *, expected=None):
+        with self._connect() as db:
+            encoded = json.dumps(expected, ensure_ascii=False, allow_nan=False) if expected is not None else None
+            db.execute('DELETE FROM bot_checkpoints WHERE namespace=? AND checkpoint_key=? AND (? IS NULL OR value=?)',
+                       (namespace, key, encoded, encoded))
 
     def enqueue_webhook(self, namespace, key, payload):
         now = time.time()

@@ -129,8 +129,11 @@ def create_blueprint(provider):
     @bp.post('/gate/<raw>/state')
     def state(raw):
         data = service().state(raw, credentials(raw)[1], request.args.get('branch'))
-        if data['state'] == 'phone_required':
-            data['challenge'] = service().challenge_status(raw, browser())
+        if data['state'] == 'phone_required' or data.get('can_check_exemption'):
+            challenge = service().challenge_status(raw, browser())
+            if challenge['ready']:
+                data['state'] = 'phone_required'
+            data['challenge'] = challenge
         return jsonify(data)
 
     @bp.post('/gate/<raw>/code')

@@ -78,7 +78,7 @@ def blueprint(provider):
             return render_template('person_bot.html', client_page=True, mode='error', error=str(error)), code
         return jsonify(message=str(error)), code
 
-    @bp.get('/mini/<platform>')
+    @bp.get('/mini/<platform>', strict_slashes=False)
     def page(platform):
         if platform not in PLATFORMS:
             abort(404)
@@ -151,8 +151,14 @@ def blueprint(provider):
             pending = auth.pending_contact(platform, uid)
             if not pending or pending['id'] != data.get('challenge') or pending['versions'] != data.get('documents'):
                 raise ValueError('Запрос устарел. Подтвердите номер ещё раз.')
-            auth.confirm_contact(platform, uid, pending['id'])
-            return jsonify(registered=True)
+            result = auth.confirm_contact(platform, uid, pending['id'])
+            # The user may have started on another device. Preserve the explicit
+            # approval step when consent happens inside the Mini App.
+            pair = next((item['url'] for item in result.get('actions', []) if item.get('url')), None)
+            if platform == 'telegram':
+                from telegram_bot import registration_complete
+                registration_complete(uid)
+            return jsonify(registered=True, pair_url=pair)
         if action == 'contact' and platform == 'max' and not phone:
             proof = data.get('contact')
             verified = max_contact(proof if isinstance(proof, dict) else {}, uid, identity.clock())

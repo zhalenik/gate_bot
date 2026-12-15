@@ -60,7 +60,6 @@ FIELDS = [
     item('TELEGRAM_PROXY_PERIODIC','Периодически выбирать самый быстрый профиль','telegram',False,'bool'),
     item('TELEGRAM_PROXY_INTERVAL','Интервал сравнения, минут','telegram',60,'int',minimum=1,maximum=10080),
     item('TELEGRAM_PROXY_PRUNE','Удалять недоступные при периодической проверке','telegram',False,'bool'),
-    item('TELEGRAM_PROXY_URL','Прокси Telegram Bot','telegram','','proxy',help='SOCKS5 или HTTP(S). Форматы: протокол://логин:пароль@сервер:порт и сервер:порт:логин:пароль. Без протокола используется SOCKS5.'),
     item('BOT_USERNAME','Имя Telegram Bot','telegram'),
     item('BOT_MODE','Режим Telegram Bot','telegram','polling','select',options=['polling','webhook']),
     item('TELEGRAM_WEBHOOK_URL','Webhook URL Telegram','telegram','','url',optional=True,
@@ -105,6 +104,9 @@ MODEM_SEEDS = [
     item('SIM800_COMMAND_TIMEOUT','Исходный таймаут AT-команды','hardware',5,'float',minimum=0.1,maximum=300),
 ]
 BY_KEY = {field['key']: field for field in (*FIELDS,*MODEM_SEEDS)}
+# Import existing private configuration into the profiles list only. A complete
+# proxy URL contains credentials and must never be returned by the form API.
+BY_KEY['TELEGRAM_PROXY_URL'] = item('TELEGRAM_PROXY_URL','Исходный адрес прокси','telegram','','proxy')
 # Existing encrypted settings and backups may supply the fallback for branches
 # which have never edited their own templates.
 BY_KEY['PASS_LINK_TEMPLATE'] = item('PASS_LINK_TEMPLATE','Шаблон прежней версии','delivery',PASS_TEMPLATE,'template',placeholder='link')

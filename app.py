@@ -124,7 +124,10 @@ def protect_request():
     if request.endpoint in {'native_auth.code','native_auth.token','native_auth.revoke'}:
         # Native login proves possession of the SMS code. Logout requires its bearer.
         return None
-    if request.endpoint in {'service_api.send_code','bot_webhooks.ingress'}:
+    if request.endpoint in {'service_api.send_code', 'service_api.lookup_client', 'service_api.verify_call'}:
+        request.max_content_length = 16 * 1024
+        return None  # These endpoints require scoped service tokens.
+    if request.endpoint == 'bot_webhooks.ingress':
         # Each integration authenticates its own provider header.
         return None
     # These disabled integration endpoints never trust or persist request data.
@@ -395,7 +398,7 @@ def open_barrier(token):
                 if re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
                     contacts.append({"id": button.id, "label": button.label, "phone": phone})
             return render_template("403.html", branch_name=branch.name, admin_contacts=contacts, contact_token=token,
-                                   access_hours=access_hours_state(branch_manager,branch.branch_id),
+                                   access_hours=access_hours_state(branch_manager,branch.branch_id,card=known_user),
                                    preferences_url=None if known_user.get('is_temporary') else _client_preferences_url(token),
                                    is_temporary=bool(known_user.get('is_temporary')),
                                    client_page=True), 403
@@ -422,7 +425,8 @@ def open_barrier(token):
         logo = ""
     return render_template("access.html", user_name=user.get("user_name", "Клиент"),
                            branch_name=branch.name, branch_logo=logo, buttons=buttons,
-                           access_hours=access_hours_state(branch_manager,branch.branch_id),
+                           access_hours=access_hours_state(branch_manager,branch.branch_id,card=user),
+                           sharing_enabled=branch.sharing_enabled,
                            token=token, timeout=config.timeout,
                            expires_at=None if user.get('admin_role_active') else user.get('access_expires'),
                            is_temporary=bool(user.get('is_temporary')),
@@ -527,7 +531,8 @@ def access_status():
                 **({'phone': b.phone} if b.type == 'admin' else {})}
                for b in branch.buttons if b.type == 'admin' or active]
     return jsonify(active=active, buttons=buttons, expires_at=None if user.get('admin_role_active') else user.get('access_expires'),
-                   access_hours=access_hours_state(branch_manager,branch.branch_id),
+                   access_hours=access_hours_state(branch_manager,branch.branch_id,card=user),
+                   sharing_enabled=branch.sharing_enabled,
                    server_time=now().isoformat(), retry_after=remaining,
                    cooldown_until=(now()+timedelta(seconds=remaining)).isoformat(),
                    is_temporary=bool(user.get('is_temporary')),
@@ -626,6 +631,8 @@ def client_notices_page():
                     abort(400, description=str(error))
                 branches[branch_id].setdefault('notice_templates', {})[template_event] = {key: text for key, text in saved.items() if text}
                 write_document(db,'branches.json',branches)
+                return redirect(url_for('client_notices_page', branch_id=branch_id, saved=template_event,
+                                        _anchor='notice-'+template_event))
             elif action=='events' and branch_id:
                 branches[branch_id]['client_notice_events'] = list(dict.fromkeys(selected))
                 write_document(db,'branches.json',branches)
@@ -663,7 +670,7 @@ def client_notices_page():
                           'time':datetime.fromtimestamp(row['created'],zone).strftime('%d.%m.%Y %H:%M:%S')})
     return _admin_template('admin/client-notices.html', choices=choices, branch_id=branch_id, items=items, page=page,
                            policy=policy, waiting=waiting, event_labels=CLIENT_EVENTS,
-                           template_channels=templates.CHANNELS, template_tags=templates.TAGS,
+                           template_channels=templates.CHANNELS, template_tags=templates.TAGS, saved_event=request.args.get('saved'),
                            notice_templates=branches.get(branch_id,{}).get('notice_templates',{}),
                            branch_events=branches.get(branch_id,{}).get('client_notice_events',CLIENT_EVENTS),
                            has_next=len(rows)>50, enabled=branches.get(branch_id,{}).get('client_notifications_enabled',True),
@@ -984,6 +991,7 @@ def _public_branch_settings(branch, *, is_super=False):
                          if routes.get(row['id']) and row['phone']],
         "pass_duration_hours": branch.pass_duration_hours,
         "auto_approve_pass_requests": branch.auto_approve_pass_requests,
+        "sharing_enabled": branch.sharing_enabled,
         "buttons": [{"type": button.type, "label": button.label, "phone": button.phone,
                      "stable_id": button.stable_id, **({"index": button.index} if is_super and button.type=="gate" else {})}
                     for button in branch.buttons],
@@ -1007,6 +1015,7 @@ _BRANCH_NOTIFICATION_SWITCHES = {
     'client_notifications_enabled': 'Уведомления клиентам',
     'sms_notifications_enabled': 'SMS-уведомления',
     'auto_approve_pass_requests': 'Автоматическая выдача пропуска',
+    'sharing_enabled': 'Разрешить клиентам делиться ссылкой',
 }
 
 
@@ -1167,6 +1176,7 @@ def api_get_users():
                 days, active = None, False
         user.update(branch_name=branch.name if branch else "Филиал не настроен",
                     pass_changed_at=changed_at(user),
+                    schedule_exempt=user.get('schedule_exempt') is True,
                     access_expires_days=days, gate_access=active,
                     access_available=bool(active and branch is not None and branch.enabled),
                     branch_access_reason=('branch_missing' if branch is None else
@@ -1247,6 +1257,7 @@ def api_create_link():
             "user_name": _text(data.get("user_name"), "Имя", required=True),
             "phone": _phone(data.get("phone")), "branch_id": branch.branch_id,
             "email": _client_email(data.get("email", "")),
+            "schedule_exempt": _boolean(data.get("schedule_exempt", False), "Доступ вне зависимости от расписания"),
             "gate_access": True, "access_source": "manual"}
     send = _boolean(data.get("send_link", False), "Отправить ссылку")
     channel = _pass_delivery_channel(data.get('channel','auto'))
@@ -1316,6 +1327,8 @@ def api_update_user():
         updates["phone"] = _phone(data["phone"])
     if "email" in data:
         updates["email"] = _client_email(data["email"])
+    if "schedule_exempt" in data:
+        updates["schedule_exempt"] = _boolean(data["schedule_exempt"], "Доступ вне зависимости от расписания")
     if "tg_id" in data or "max_id" in data:
         abort(400, description="Привязка мессенджера выполняется пользователем через личную ссылку")
     for key in ("id_ycl",):
@@ -1330,7 +1343,7 @@ def api_update_user():
     sql_active = is_sql_active(link_manager.store.path.parent)
     if role is not None and not sql_active:
         abort(409, description="Перезапустите приложение для подготовки управления ролями")
-    if sql_active and ("email" in updates or role is not None):
+    if sql_active and ("email" in updates or "schedule_exempt" in updates or role is not None):
         services = product_services()
         try:
             with link_manager.store.lock, services.store.connect():

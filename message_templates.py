@@ -22,6 +22,20 @@ def verification_code(code):
     return validate_template(os.getenv('VERIFICATION_CODE_TEMPLATE', CODE_TEMPLATE), 'code').replace('{code}', str(code))
 
 
+def api_code_message(code, template, branch_name='GateBot'):
+    """Render only known literal tokens, without interpreting braces in branch names."""
+    if not isinstance(template, str) or len(template) > 1024:
+        raise ValueError('invalid_template')
+    if not template.strip():
+        return verification_code(code)
+    validate_template(template.replace('{branch_name}', ''), 'code')
+    values = {'branch_name': branch_name, 'code': code}
+    text = MARKER.sub(lambda tag: values[tag[1]], template.strip())
+    if len(text) > 1024 or any(0xD800 <= ord(c) <= 0xDFFF for c in text):
+        raise ValueError('invalid_template')
+    return text
+
+
 def pass_link(url):
     return validate_template(os.getenv('PASS_LINK_TEMPLATE', PASS_TEMPLATE), 'link').replace('{link}', url)
 
@@ -29,7 +43,7 @@ def pass_link(url):
 CHANNELS = {'telegram':'Telegram Bot', 'max':'MAX Bot', 'sms':'СМС', 'email':'Email',
             'chatpush':'ChatPush', 'yclients':'Рассылка YCLIENTS', 'push':'Push'}
 TAGS = {'link':'Ссылка на пропуск', 'client_name':'Имя клиента', 'branch_name':'Название филиала',
-        'notice_hours':'За сколько часов до услуги открывается доступ', 'pass_until':'До какого времени действует пропуск',
+        'notice_hours':'За сколько часов до услуги открывается доступ', 'expires_at':'Истекает',
         'pass_hours':'Срок пропуска по записи в часах', 'message':'Ответ администратора или результат команды'}
 MARKER = re.compile(r'\{([a-z_]+)\}')
 
@@ -41,7 +55,7 @@ def validate_pass_template(value, channel, event='access_granted'):
     if not value:
         return ''
     remainder = MARKER.sub('', value)
-    if set(MARKER.findall(value)) - TAGS.keys() or '{' in remainder or '}' in remainder:
+    if set(MARKER.findall(value)) - TAGS.keys() - {'pass_until'} or '{' in remainder or '}' in remainder:
         raise ValueError('Используйте теги из списка под полем сообщения')
     if event in ('desk_reply', 'ble_result') and '{message}' not in value:
         raise ValueError('Добавьте тег {message} для текста события')
@@ -61,10 +75,10 @@ def branch_message(branch, channel, card, url, *, event='access_granted', messag
             from pwa_service import client_push_text
             return client_push_text(event)
         return message or pass_link(url)
-    expiry = card.get('access_expires')
+    expiry = None if card.get('admin_role_active') else card.get('access_expires')
     until = parse_datetime(expiry).astimezone(timezone(branch.get('timezone'))).strftime('%d.%m.%Y %H:%M') if expiry else 'бессрочно'
     values = {'link': 'Открыть GateBot' if channel == 'push' else url,
               'client_name': card.get('user_name') or 'Клиент', 'branch_name': branch.get('name', ''),
-              'notice_hours': str(max(2, config.ACCESS_BEFORE_VISIT_HOURS)), 'pass_until': until,
+              'notice_hours': str(max(2, config.ACCESS_BEFORE_VISIT_HOURS)), 'expires_at': until, 'pass_until': until,
               'pass_hours': str(branch.get('pass_duration_hours',8)), 'message': message}
     return MARKER.sub(lambda match: values[match[1]], template)

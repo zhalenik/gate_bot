@@ -29,3 +29,26 @@ def test_pass_links_survive_status_refresh_and_slash_inserts_tag(hours_web, brow
     form.get_by_role('button',name='Сохранить шаблоны').click()
     assert site.branches.load_branches()['12']['notice_templates']['access_granted']['email']=='{link}'
     assert not errors
+
+
+def test_notification_editor_mobile_and_field_error(hours_web, browser_ui):
+    page, origin, expect, errors = browser_ui
+    sign_in(page, origin)
+    page.set_viewport_size({'width':350,'height':760})
+    page.goto(origin+'/admin/client-notices?branch_id=12')
+    branch = page.locator('.notice-branch')
+    assert branch.evaluate("form => form.querySelector('button').getBoundingClientRect().top - form.querySelector('select').getBoundingClientRect().bottom") >= 12
+    editor = page.locator('.notice-event').first
+    editor.locator('summary').click()
+    email = editor.locator('textarea[name=tpl_email]')
+    email.fill('Истекает ')
+    editor.get_by_role('button',name='Вставить тег · Email').click()
+    editor.get_by_role('button',name='Истекает',exact=True).click()
+    expect(email).to_have_value('Истекает {expires_at}')
+    editor.get_by_role('button',name='Сохранить шаблоны').click()
+    expect(editor.locator('[role=alert]')).to_contain_text('{link}')
+    email.fill('{link} {expires_at}')
+    editor.get_by_role('button',name='Сохранить шаблоны').click()
+    expect(editor.locator('[role=status]')).to_be_visible()
+    expect(email).to_have_value('{link} {expires_at}')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth') and not errors

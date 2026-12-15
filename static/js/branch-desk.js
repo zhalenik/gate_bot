@@ -55,7 +55,7 @@
     }
     if(client){
         const base='/api/pass/'+encodeURIComponent(client.dataset.clientDesk);
-        const dialog=get('dialog'), shareForm=get('share-form'), linkBox=get('link'), input=linkBox.querySelector('input');
+        const dialog=get('dialog'), shareForm=get('share-form'), linkBox=get('link'), input=linkBox?.querySelector('input');
         const noPhone=get('no-phone'), phone=get('guest-phone'), deliver=get('deliver');
         let canDeliver=false, shareKey=null;
         const awaitingPass=client.hasAttribute('data-awaiting-pass');
@@ -111,14 +111,16 @@
         };
         const refresh=async()=>{
             const view=await api(base+'/desk');
-            if(!shareForm.hidden){
+            if(shareForm && !shareForm.hidden){
+                if(view.sharing_enabled===false){dialog.close();get('share').hidden=true;return;}
                 canDeliver=view.share_delivery;shareOptions();
                 shareForm.querySelector('button[type=submit]').disabled=!view.active;
                 if(!view.active)status('Для передачи ссылки нужен действующий пропуск.');
             }else showClient(view);
         };
         function open(screen){
-            get('actions').hidden=screen!=='actions';get('chat').hidden=screen!=='chat';shareForm.hidden=screen!=='share';
+            get('actions').hidden=screen!=='actions';get('chat').hidden=screen!=='chat';
+            if(shareForm)shareForm.hidden=screen!=='share';
             if(screen==='share'){shareForm.reset();linkBox.hidden=true;shareKey=newKey();shareOptions();}
             root.querySelector('#desk-title').textContent=screen==='share'?'Поделиться ссылкой':screen==='chat'?'Чат с администратором':'Обратиться к администратору';
             status('');if(!dialog.open)dialog.showModal();refresh().catch(err=>status(err.message));
@@ -140,10 +142,12 @@
             const contact=event.target.closest('a[data-desk-phone]');
             if(contact)GateBotForms.fetch('/api/access/contact',{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':document.querySelector('meta[name="csrf-token"]').content},body:JSON.stringify({token:client.dataset.clientDesk,button_id:contact.dataset.deskPhone})}).catch(()=>{});
         });
+        setInterval(()=>{if(dialog.open&&!document.hidden&&(!shareForm||shareForm.hidden))refresh().catch(err=>status(err.message));},10000);
+        if(!shareForm)return;
         shareForm.addEventListener('input',event=>{if(event.target!==input){shareKey=newKey();linkBox.hidden=true;shareOptions();}});
         shareForm.onsubmit=event=>{
             event.preventDefault();
-            perform(shareForm.querySelector('button'),async()=>{
+            perform(shareForm.querySelector('button[type=submit]'),async()=>{
                 const result=await api(base+'/share',{phone:noPhone.checked?null:phone.value,no_phone:noPhone.checked,send:deliver.checked,key:shareKey});
                 input.value=new URL(result.path,location.origin).href;
                 linkBox.hidden=false;
@@ -154,7 +158,6 @@
             if(navigator.clipboard){await navigator.clipboard.writeText(input.value);status('Ссылка скопирована.');}
             else{input.focus();input.select();status('Скопируйте ссылку.');}
         });
-        setInterval(()=>{if(dialog.open&&!document.hidden&&shareForm.hidden)refresh().catch(err=>status(err.message));},10000);
     }else{
         const base='/admin/api/desk/threads';
         let selected=Number(new URLSearchParams(location.search).get('thread'))||0, threads=[], visit=0;

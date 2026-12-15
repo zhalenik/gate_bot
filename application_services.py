@@ -36,6 +36,8 @@ class ApplicationServices:
             self.identity.activate_pending_manual_registrations(self.billing)
         self.notifications = ProductNotifications(self.identity, links, branches, self.billing,
                                                   telephony=TelephonyStore(directory / 'telephony.json'), pwa=self.pwa)
+        from call_verification import CallVerification
+        self.call_verification = CallVerification(self.notifications)
         self.identity.sender = self.notifications.send
         self.identity.event_sink = self.notifications.event
         self.identity.delivery_status = self.notifications.effect_status
@@ -56,7 +58,8 @@ class ApplicationServices:
                 'billing': self.billing, 'analytics': self.analytics, 'appearance':self.appearance,'ble':self.ble,
                 'gate_qr': self.gate_qr, 'branch_join': self.branch_join, 'support': self.support,
                 'pwa': self.pwa, 'desk': self.desk, 'access': access,
-                'notifications': self.notifications, 'check_yclients': check_yclients,
+                'notifications': self.notifications, 'call_verification': self.call_verification,
+                'check_yclients': check_yclients,
                 'yclients_client_sync': self.yclients_client_sync, 'yclients_client_jobs': self.yclients_client_jobs,
                 'authorize_yclients': lambda login, password, code=None, challenge=None:
                     YClientsConnector().authorize(login, password, code, challenge)}

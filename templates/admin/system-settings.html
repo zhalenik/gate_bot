@@ -42,6 +42,7 @@
   {% include 'components/telegram_channel.html' %}
   <details class="panel" data-settings-extra="bots" id="proxyProfiles"><summary><strong>Профили прокси Telegram</strong></summary>
     <div class="proxy-workspace">
+      <strong data-current-proxy hidden></strong>
       <div class="proxy-toolbar"><button type="button" class="btn-primary" data-proxy="add">Добавить списком</button>
         <button type="button" class="btn-action" data-proxy="check">Проверить задержку</button>
         <button type="button" class="btn-action" data-proxy="prune">Удалить нерабочие</button>

@@ -1,5 +1,5 @@
 {
-  "catalog_version": "353dfc827b466ff537725b06afc555e90c9f0612fc56d646d7b9a4b54cd48309",
+  "catalog_version": "e0ae9fca287a69606ab7f52c15e1a6088bce238ccdc123667033dddc13c762c0",
   "entries": [
     {
       "id": "theme-sidebar-0e4ee20f4ddc",
@@ -374,6 +374,27 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 17,
+          "selector": ".notice-event>summary small",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 23,
+          "selector": ".notice-hint",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 35,
+          "selector": ".notice-channel code",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 9,
           "selector": ".preference-channel-status",
@@ -655,8 +676,36 @@
         },
         {
           "file": "static/css/proxy-profiles.css",
-          "line": 28,
+          "line": 31,
           "selector": ".proxy-editor small",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 17,
+          "selector": ".branch-tour .action-buttons>:first-child",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 38,
+          "selector": "#guideStatus",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 59,
+          "selector": ".guide-fields label,.guide-placement label,.guide-placement>div",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 62,
+          "selector": ".guide-fields small,.guide-preview p",
           "property": "color",
           "context": ""
         },
@@ -1006,7 +1055,7 @@
         },
         {
           "file": "static/css/admin.css",
-          "line": 194,
+          "line": 193,
           "selector": ".branch-tour-target",
           "property": "outline",
           "context": ""
@@ -1075,6 +1124,20 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 20,
+          "selector": ".notice-event[open]",
+          "property": "border-color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 27,
+          "selector": ".notice-channel:focus-within",
+          "property": "box-shadow",
+          "context": ""
+        },
+        {
           "file": "static/css/help.css",
           "line": 6,
           "selector": ".help-category[aria-pressed=true]",
@@ -1114,6 +1177,34 @@
           "line": 10,
           "selector": ".palette-usage-list li",
           "property": "border-left",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 18,
+          "selector": "#proxyProfiles tr.proxy-current",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 50,
+          "selector": "#guideSteps [aria-current] span",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 52,
+          "selector": "#guideAdd:hover,.guide-actions button:hover",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 68,
+          "selector": ".guide-arrows [aria-pressed=true]",
+          "property": "background",
           "context": ""
         },
         {
@@ -1328,6 +1419,20 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 17,
+          "selector": ".notice-event>summary small",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 26,
+          "selector": ".notice-channel",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 6,
           "selector": ".preference-channel-icon",
@@ -1359,6 +1464,34 @@
           "file": "static/css/proxy-profiles.css",
           "line": 13,
           "selector": ".proxy-table th",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 48,
+          "selector": "#guideSteps span",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 65,
+          "selector": ".guide-arrows",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 69,
+          "selector": "#guideStage",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 80,
+          "selector": ".guide-screen i",
           "property": "background",
           "context": ""
         },
@@ -1798,6 +1931,13 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 33,
+          "selector": ".notice-channel [data-tag-menu] button",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 2,
           "selector": ".client-preferences .preference-state",
@@ -1974,16 +2114,44 @@
         },
         {
           "file": "static/css/proxy-profiles.css",
-          "line": 17,
-          "selector": ".proxy-row-actions [aria-current=true]",
-          "property": "color",
+          "line": 18,
+          "selector": "#proxyProfiles tr.proxy-current",
+          "property": "box-shadow",
           "context": ""
         },
         {
           "file": "static/css/proxy-profiles.css",
-          "line": 21,
+          "line": 19,
+          "selector": "#proxyProfiles .proxy-row-actions [aria-current=true]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 24,
           "selector": "#proxyProfiles dialog",
           "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 15,
+          "selector": ".branch-tour .tour-copy p",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 60,
+          "selector": ".guide-panel :is(input,textarea,select)",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 81,
+          "selector": ".guide-desktop::before",
+          "property": "background",
           "context": ""
         },
         {
@@ -2284,6 +2452,13 @@
           "file": "static/css/ui.css",
           "line": 12,
           "selector": ".multi-select summary",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/ui.css",
+          "line": 17,
+          "selector": "body span.contact-entry>button",
           "property": "color",
           "context": ""
         }
@@ -2809,6 +2984,13 @@
           "context": ""
         },
         {
+          "file": "static/css/setup-guide.css",
+          "line": 39,
+          "selector": "#guideStatus.guide-error,#guideRemove",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/support.css",
           "line": 10,
           "selector": ".support-notice",
@@ -3097,6 +3279,34 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 10,
+          "selector": ".notices-workspace .notice-branch :is(select,button)",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 30,
+          "selector": ".notice-channel-name button[data-insert-tag]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 31,
+          "selector": ".notice-editor .notice-channel textarea",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 32,
+          "selector": ".notice-channel [data-tag-menu]:not([hidden])",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 4,
           "selector": ".preference-channel",
@@ -3273,8 +3483,57 @@
         },
         {
           "file": "static/css/proxy-profiles.css",
-          "line": 21,
+          "line": 18,
+          "selector": "#proxyProfiles tr.proxy-current",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 19,
+          "selector": "#proxyProfiles .proxy-row-actions [aria-current=true]",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/proxy-profiles.css",
+          "line": 24,
           "selector": "#proxyProfiles dialog",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 17,
+          "selector": ".branch-tour .action-buttons>:first-child",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 20,
+          "selector": ".branch-tour:not([data-arrow=none])::before",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 35,
+          "selector": "#guideEditor .page-heading",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 60,
+          "selector": ".guide-panel :is(input,textarea,select)",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 77,
+          "selector": ".guide-screen",
           "property": "background",
           "context": ""
         },
@@ -3735,6 +3994,27 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 14,
+          "selector": ".notice-event",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 24,
+          "selector": ".notice-hint kbd",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 32,
+          "selector": ".notice-channel [data-tag-menu]:not([hidden])",
+          "property": "border",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 4,
           "selector": ".preference-channel",
@@ -4023,17 +4303,38 @@
         },
         {
           "file": "static/css/proxy-profiles.css",
-          "line": 20,
+          "line": 23,
           "selector": "#proxyProfiles dialog",
           "property": "border",
           "context": ""
         },
         {
           "file": "static/css/proxy-profiles.css",
-          "line": 35,
+          "line": 38,
           "selector": ".proxy-table tbody tr + tr",
           "property": "border-top",
           "context": "@media (max-width: 640px)"
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 53,
+          "selector": ".guide-panel",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 60,
+          "selector": ".guide-panel :is(input,textarea,select)",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 79,
+          "selector": ".guide-screen>div",
+          "property": "border-bottom",
+          "context": ""
         },
         {
           "file": "static/css/statistics.css",
@@ -4286,6 +4587,13 @@
           "selector": ".multi-options",
           "property": "border",
           "context": ""
+        },
+        {
+          "file": "static/css/ui.css",
+          "line": 20,
+          "selector": "body dialog.contact-sheet",
+          "property": "border",
+          "context": ""
         }
       ]
     },
@@ -4359,9 +4667,51 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 8,
+          "selector": ".notices-workspace form.notice-branch",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 21,
+          "selector": ".notice-event[open]>summary",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 34,
+          "selector": ".notice-channel [data-tag-menu] button:hover,.notice-channel [data-tag-menu] button:focus-visible",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/person.css",
           "line": 17,
           "selector": ".person-branch",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 45,
+          "selector": "#guideSteps button:hover",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 49,
+          "selector": "#guideSteps [aria-current]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/setup-guide.css",
+          "line": 51,
+          "selector": "#guideAdd,.guide-actions button",
           "property": "background",
           "context": ""
         },
@@ -4439,6 +4789,13 @@
           "file": "static/css/theme.css",
           "line": 38,
           "selector": ".avatar",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/ui.css",
+          "line": 18,
+          "selector": "body span.contact-entry>button:hover",
           "property": "background",
           "context": ""
         }
@@ -4760,6 +5117,13 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 36,
+          "selector": ".notice-event [role=status]",
+          "property": "color",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 12,
           "selector": ".client-preferences input.preference-switch:checked",
@@ -4951,6 +5315,28 @@
           "line": 2,
           "selector": ".custom-client[data-client-wallpaper] .app-bar,.custom-client[data-client-wallpaper] .access-main,.custom-client[data-client-wallpaper] #identityPage",
           "property": "background-color",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "client-notices-border-color-2cc28a39901a",
+      "css_var": "--gb-color-client-notices-border-color-2cc28a39901a",
+      "label": "Рамка · .notice-editor .notice-channel textarea",
+      "group": "client-notices",
+      "source_value": "transparent",
+      "default": "#00000000",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/client-notices.css",
+          "line": 31,
+          "selector": ".notice-editor .notice-channel textarea",
+          "property": "border-color",
           "context": ""
         }
       ]
@@ -10824,6 +11210,28 @@
           "file": "static/css/ui.css",
           "line": 6,
           "selector": ".stat-card",
+          "property": "background",
+          "context": ""
+        }
+      ]
+    },
+    {
+      "id": "ui-background-7e86dc3a074d",
+      "css_var": "--gb-color-ui-background-7e86dc3a074d",
+      "label": "Фон · body span.contact-entry>button",
+      "group": "Общие элементы",
+      "source_value": "transparent",
+      "default": "#00000000",
+      "editable": true,
+      "status_color": false,
+      "active": true,
+      "legacy": false,
+      "dynamic": false,
+      "locations": [
+        {
+          "file": "static/css/ui.css",
+          "line": 17,
+          "selector": "body span.contact-entry>button",
           "property": "background",
           "context": ""
         }

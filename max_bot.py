@@ -213,6 +213,13 @@ def _keyboard(rows: list[list[dict[str, str]]]) -> list[dict[str, Any]]:
     return [{"type": "inline_keyboard", "payload": {"buttons": rows}}]
 
 
+def _response_mid(response):
+    message = response.get('message') if isinstance(response,dict) else None
+    body = message.get('body') if isinstance(message,dict) else None
+    mid = body.get('mid') if isinstance(body,dict) else None
+    return mid if isinstance(mid,str) and mid else None
+
+
 class MaxBot:
     def __init__(
         self, api: MaxApiClient, service: Any, state: BotStateStore, *,
@@ -221,106 +228,127 @@ class MaxBot:
         self.api, self.service, self.state = api, service, state
         self._token, self._clock = token, clock
         self.namespace = "max:" + hashlib.sha256(token.encode()).hexdigest()[:16]
+        self._menu_locks = [threading.RLock() for _ in range(64)]
+        self._delete_after = [0.0] * len(self._menu_locks)
         self.workflows = None
         if getattr(service, 'identity', None) is not None:
             from bot_workflows import BotWorkflows
             self.workflows = BotWorkflows(service, state)
 
-    def menu(self, user_id: str, *, page: int = 0, prefix: str = "", branch_id=None) -> dict[str, Any]:
-        from bot_menu import gate_menu
-        text,actions,need_contact=gate_menu(self,'max',user_id,page,branch_id,_action)
+    def _lock(self, user_id):
+        return self._menu_locks[int(user_id) % len(self._menu_locks)]
+
+    def menu(self, user_id: str, *, page: int = 0, prefix: str = "", branch_id=None, expanded=False) -> dict[str, Any]:
+        from bot_menu import gate_menu, show_mini
+        text,actions,need_contact=gate_menu(self,'max',user_id,page,branch_id,_action,expanded=expanded)
         rows=[[{'type':'link','text':action['label'],'url':action['url']} if action.get('url') else
                {'type':'callback','text':action['label'],'payload':action['callback']} for action in row]
               for row in actions]
         if need_contact:
             rows.append([{'type':'request_contact','text':'Поделиться номером'}])
         from storage import config
-        if self.workflows and config.BASE_URL.startswith('https://') and config.MAX_BOT_USERNAME:
-            rows.insert(0,[{'type':'open_app','text':'Мини приложение GateBot','web_app':config.MAX_BOT_USERNAME.lstrip('@')}])
+        if self.workflows and show_mini(actions) and config.BASE_URL.startswith('https://') and config.MAX_BOT_USERNAME:
+            rows.insert(-1 if expanded else len(rows),[{'type':'open_app','text':'Мини приложение GateBot','web_app':config.MAX_BOT_USERNAME.lstrip('@')}])
         return {'text':((prefix+'\n\n' if prefix else '')+text)[:4000],'attachments':_keyboard(rows) if rows else []}
 
-    def _send(self, update: IncomingUpdate, text: str, *, attachments: Any = None):
-        if attachments is None:
-            from bot_menu import access_rows
-            rows = access_rows(self, 'max', update.user_id)
-            if rows:
-                attachments = _keyboard([[{'type':'callback','text':a['label'],'payload':a['callback']} for a in row] for row in rows])
-        target = {"chat_id": update.chat_id} if update.chat_id is not None else {"user_id": int(update.user_id)}
-        return self.api.send_message(text=text[:4000], attachments=attachments, **target)
-
-    def _send_menu(self, update: IncomingUpdate, *, prefix: str = "", branch_id=None, fresh=False, page=0) -> None:
-        menu = self.menu(update.user_id, prefix=prefix, branch_id=branch_id, page=page)
-        previous = self.state.get_checkpoint(self.namespace, 'menu:' + update.user_id, {})
-        if not fresh and previous.get('message_id') and not previous.get('workflow') and hasattr(self.api, 'edit_message'):
-            try:
-                self.api.edit_message(previous['message_id'], **menu)
-                self._remember_menu(update.user_id, previous['message_id'], menu)
+    def _delete_message(self, user_id, mid):
+        # MAX allows two deletions/second in a private dialog. Defer, never sleep in the update thread.
+        slot = int(user_id) % len(self._menu_locks)
+        if self._delete_after[slot] > time.monotonic():
+            self.state.reschedule_cleanup(self.namespace,user_id,[mid],1)
+            return
+        self._delete_after[slot] = time.monotonic() + .51
+        try:
+            self.api.delete_message(mid)
+        except MaxApiError as error:
+            if error.status_code != 404:
+                _audit('BOT_CHAT_CLEANUP_ERROR',level='WARNING',api_code=error.code)
+                delay = 3600 if error.status_code in {400,403,200} else 60
+                self.state.reschedule_cleanup(self.namespace,user_id,[mid],delay)
                 return
-            except MaxApiError as error:
-                if error.status_code != 404:
-                    raise
-        target = {'chat_id': update.chat_id} if update.chat_id is not None else {'user_id': int(update.user_id)}
-        response = self.api.send_message(**menu, **target)
-        mid = response.get('message', {}).get('body', {}).get('mid') if isinstance(response, dict) else None
-        if isinstance(mid, str) and mid:
-            self._remember_menu(update.user_id, mid, menu)
-            old = previous.get('message_id')
-            if fresh and not previous.get('workflow') and old and old != mid and hasattr(self.api, 'delete_message'):
-                try:
-                    self.api.delete_message(old)
-                except MaxApiError as error:
-                    _audit('BOT_CHAT_CLEANUP_ERROR', level='WARNING', api_code=error.code)
+        self.state.forget_chat_messages(self.namespace,user_id,[mid])
 
-    def _remember_menu(self, user_id, message_id, menu, *, expected=None):
-        from bot_menu import fingerprint, next_refresh
-        self.state.set_checkpoint(self.namespace, 'menu:' + user_id, {
-            'message_id': message_id, 'fingerprint': fingerprint(menu['text'], menu.get('attachments')),
-            'refresh_at': next_refresh(self.service, 'max', user_id)}, expected=expected)
+    def _publish(self, user_id, menu, *, chat_id=None, workflow=False, page=0, expanded=False, quiet=False):
+        from bot_menu import save_menu, fingerprint
+        previous = self.state.get_checkpoint(self.namespace,'menu:'+user_id,{})
+        due = self.state.get_checkpoint(self.namespace,'lift:'+user_id)
+        target = {'chat_id':chat_id} if chat_id is not None else {'user_id':int(user_id)}
+        if quiet:
+            target['notify'] = False
+        response = self.api.send_message(**target,**menu)
+        mid = _response_mid(response)
+        if not mid:
+            raise MaxApiError('invalid_response',stage='send_message')
+        save_menu(self,'max',user_id,mid,fingerprint(menu['text'],menu.get('attachments')),
+                  page=page,expanded=expanded,workflow=workflow)
+        if due is not None:
+            self.state.discard_checkpoint(self.namespace,'lift:'+user_id,expected=due)
+        old = previous.get('message_id')
+        if old and old != mid and not previous.get('workflow') and hasattr(self.api,'delete_message'):
+            self._delete_message(user_id,old)
+
+    def _send(self, update: IncomingUpdate, text: str, *, attachments: Any = None):
+        with self._lock(update.user_id):
+            self._publish(update.user_id,{'text':text[:4000], 'attachments':attachments},
+                          chat_id=update.chat_id,workflow=True)
+
+    def _send_menu(self, update: IncomingUpdate, *, prefix="", branch_id=None, page=0):
+        with self._lock(update.user_id):
+            menu = self.menu(update.user_id,prefix=prefix,branch_id=branch_id,page=page)
+            self._publish(update.user_id,menu,chat_id=update.chat_id,page=page)
 
     def _workflow_menu(self, view, user_id=None):
         rows = [[{'type': 'link', 'text': a['label'], 'url': a['url']} if a.get('url') else
                  {'type': 'callback', 'text': a['label'], 'payload': a['callback']}] for a in view.get('actions', [])]
         rows.append([{'type': 'callback', 'text': 'Главное меню', 'payload': 'm:0'}])
-        if user_id:
-            from bot_menu import access_rows
-            rows.extend([{'type':'callback','text':a['label'],'payload':a['callback']} for a in row]
-                        for row in access_rows(self, 'max', user_id))
         return {'text': view['text'][:4000], 'attachments': _keyboard(rows)}
 
-    def _workflow_answer(self, update, menu):
-        key = 'menu:' + update.user_id
-        previous = self.state.get_checkpoint(self.namespace, key, {})
-        mid = update.message_id
-        target = {'chat_id': update.chat_id or update.user_id}
-        if mid and mid == previous.get('message_id'):
-            self.api.answer_callback(update.callback_id, message=menu, **target)
-        else:
-            self.api.answer_callback(update.callback_id, **target)
-            sent = self._send(update, **menu)
-            mid = sent.get('message', {}).get('body', {}).get('mid') if isinstance(sent, dict) else None
-        if mid:
-            self.state.set_checkpoint(self.namespace, key, {'message_id': mid, 'workflow': True})
+    def _answer_view(self, update, menu, *, workflow=True, page=0, expanded=False):
+        from bot_menu import fingerprint, save_menu
+        with self._lock(update.user_id):
+            previous = self.state.get_checkpoint(self.namespace,'menu:'+update.user_id,{})
+            mid = update.message_id
+            target = {'chat_id': update.chat_id or update.user_id}
+            if mid and mid == previous.get('message_id'):
+                self.api.answer_callback(update.callback_id,message=menu,**target)
+                save_menu(self,'max',update.user_id,mid,fingerprint(menu['text'],menu.get('attachments')),
+                          workflow=workflow,page=page,expanded=expanded)
+            else:
+                self.api.answer_callback(update.callback_id,**target)
+                self._publish(update.user_id,menu,chat_id=update.chat_id,workflow=workflow,page=page,expanded=expanded)
 
     def refresh_menus(self):
-        from bot_menu import fingerprint
-        count = 0
-        for key, previous in self.state.checkpoints(self.namespace, 'menu:'):
-            if not previous.get('message_id') or previous.get('workflow') or previous.get('refresh_at', 0) > time.time():
-                continue
-            user_id = key[5:]
-            menu = self.menu(user_id)
-            try:
-                if fingerprint(menu['text'], menu.get('attachments')) != previous.get('fingerprint'):
-                    self.api.edit_message(previous['message_id'], **menu)
-                self._remember_menu(user_id, previous['message_id'], menu, expected=previous)
-            except MaxApiError as error:
-                if error.status_code in {400,403,404}:
-                    self.state.set_checkpoint(self.namespace, key, {}, expected=previous)
-                else:
-                    raise
-            count += 1
-            if count >= 10:
-                break
+        from bot_menu import due_menus, fingerprint, save_menu
+        for user_id, previous, fresh in due_menus(self):
+            with self._lock(user_id):
+                key = 'menu:'+user_id
+                if self.state.get_checkpoint(self.namespace,key,{}) != previous:
+                    continue
+                page = previous.get('page',0)
+                menu = self.menu(user_id,page=page)
+                try:
+                    if fresh:
+                        self._publish(user_id,menu,page=page,quiet=True)
+                        continue
+                    digest = fingerprint(menu['text'],menu.get('attachments'))
+                    if digest != previous.get('fingerprint'):
+                        self.api.edit_message(previous['message_id'], **menu)
+                    save_menu(self,'max',user_id,previous['message_id'],digest,page=page,previous=previous)
+                except MaxApiError as error:
+                    if error.status_code in {400,403,404}:
+                        self.state.set_checkpoint(self.namespace,key,{})
+                        self.state.discard_checkpoint(self.namespace,'lift:'+user_id)
+                    else:
+                        self.state.set_checkpoint(self.namespace,key,dict(previous,retry_at=time.time()+30))
+                    _audit('BOT_MENU_REFRESH_ERROR',level='WARNING',api_code=error.code)
+        for user_id, ids in self.state.due_cleanup(self.namespace,10).items():
+            with self._lock(user_id):
+                current = self.state.get_checkpoint(self.namespace,'menu:'+user_id,{}).get('message_id')
+                if current in ids:
+                    ids.remove(current)
+                    self.state.reschedule_cleanup(self.namespace,user_id,[current],86400)
+                for mid in ids:
+                    self._delete_message(user_id,mid)
 
     def _cancel_gate_update(self, raw: Any) -> None:
         update = normalize_update(raw)
@@ -389,7 +417,7 @@ class MaxBot:
                 else:
                     result = self.service.bind_token("max", update.user_id, token)
                     prefix = result.get("message", "")
-            self._send_menu(update, prefix=prefix, branch_id='', fresh=True)
+            self._send_menu(update, prefix=prefix, branch_id='')
         elif any(a.get("type") == "contact" for a in update.attachments):
             phone = verified_contact_phone(update, self._token)
             if phone is None:
@@ -409,7 +437,7 @@ class MaxBot:
         elif update.text.strip().lower() in {'/menu', '/help', 'меню', 'помощь', 'обновить доступ'}:
             if self.workflows:
                 self.workflows.restart_menu('max', update.user_id)
-            self._send_menu(update, branch_id='', fresh=True)
+            self._send_menu(update, branch_id='')
         else:
             prefix = ""
             if self.workflows:
@@ -419,13 +447,7 @@ class MaxBot:
                     view = {'text': str(error), 'actions': []}
                 if view:
                     menu = self._workflow_menu(view, update.user_id)
-                    previous = self.state.get_checkpoint(self.namespace, 'menu:' + update.user_id, {})
-                    if previous.get('message_id'):
-                        self.api.edit_message(previous['message_id'], **menu)
-                        self.state.set_checkpoint(self.namespace, 'menu:' + update.user_id,
-                                                  {'message_id': previous['message_id'], 'workflow': True})
-                    else:
-                        self._send(update, **menu)
+                    self._send(update, **menu)
                     return
             if update.text.strip().lower() not in {"/menu", "/help", "меню", "помощь", ""}:
                 prefix = "Для управления используйте кнопки. Введённый вручную номер телефона не подтверждает владельца."
@@ -437,7 +459,7 @@ class MaxBot:
         if value.startswith('person:') and self.workflows:
             view = self.service.identity.person_bots.callback('max', update.user_id, value)
             menu = self._workflow_menu(view, update.user_id) if 'actions' in view else self.menu(update.user_id, prefix=view['message'])
-            self._workflow_answer(update, menu)
+            self._answer_view(update,menu,workflow='actions' in view)
             return
         if value=='contact:own':
             self.api.answer_callback(update.callback_id, **answer)
@@ -449,18 +471,16 @@ class MaxBot:
                 view = self.workflows.action('max', update.user_id, value)
             except (ValueError, PermissionError) as error:
                 view = {'text': str(error), 'actions': []}
-            self._workflow_answer(update, self._workflow_menu(view, update.user_id))
+            self._answer_view(update, self._workflow_menu(view, update.user_id))
             return
         from bot_menu import is_current_menu, navigation
         destination=navigation(value)
-        if destination:
-            if is_current_menu(self, update.user_id, update.message_id):
-                menu = self.menu(update.user_id,branch_id=destination[0],page=destination[1])
-                self.api.answer_callback(update.callback_id, message=menu, **answer)
-                self._remember_menu(update.user_id, update.message_id, menu)
-            else:
-                self.api.answer_callback(update.callback_id, notification="Меню обновлено", **answer)
-                self._send_menu(update, branch_id=destination[0], page=destination[1], fresh=True)
+        if destination or value in ('menu:more','menu:back'):
+            expanded = value == 'menu:more'
+            branch, page = destination or (None,0)
+            with self._lock(update.user_id):
+                menu = self.menu(update.user_id,branch_id=branch,page=page,expanded=expanded)
+                self._answer_view(update,menu,workflow=False,page=page,expanded=expanded)
             return
         match = re.fullmatch(r"([ga]):([A-Za-z0-9_-]{1,24}):([A-Za-z0-9_-]{1,32})", value)
         if match is None or not update.has_message or (match.group(1) == 'g' and not update.message_id):
@@ -494,12 +514,14 @@ class MaxBot:
         result = self.service.open_for_identity("max", update.user_id, branch_id, button_id)
         _audit("BOT_GATE_RESULT", branch_id=branch_id, status=result.get("status", "unknown"), command_id=result.get("command_id"))
         prefix = result.get('message') or 'Команда обработана'
-        if is_current_menu(self, update.user_id, update.message_id) and hasattr(self.api, 'edit_message'):
-            menu = self.menu(update.user_id, prefix=prefix)
-            self.api.edit_message(update.message_id, **menu)
-            self._remember_menu(update.user_id, update.message_id, menu)
-        else:
-            self._send_menu(update, prefix=prefix, fresh=True)
+        from bot_menu import save_menu, fingerprint
+        with self._lock(update.user_id):
+            menu = self.menu(update.user_id,prefix=prefix)
+            if is_current_menu(self,update.user_id,update.message_id) and hasattr(self.api,'edit_message'):
+                self.api.edit_message(update.message_id, **menu)
+                save_menu(self,'max',update.user_id,update.message_id,fingerprint(menu['text'],menu['attachments']))
+            else:
+                self._publish(update.user_id,menu,chat_id=update.chat_id)
 
     def notify_access(self, payload: dict[str, Any]) -> bool:
         """Called by the durable outbox; failures propagate as delivery evidence."""
@@ -513,9 +535,7 @@ class MaxBot:
             return False
         if recipient <= 0:
             return False
-        prefix = "Вам предоставлен доступ на парковку."
-        self.api.send_message(user_id=recipient, **self.menu(str(recipient), prefix=prefix))
-        return True
+        return _notify_text(self,str(recipient),'Вам предоставлен доступ на парковку.')
 
     def poll_once(self, *, stop_event: threading.Event | None = None) -> None:
         marker = self.state.get_checkpoint(self.namespace, "marker")
@@ -699,24 +719,36 @@ def notify_access(payload: dict[str, Any]) -> bool:
         raise
 
 
+def _notify_text(runtime, user_id, text, actions=None):
+    import sqlite3
+    from bot_menu import menu_after_notification
+    for start in range(0,len(text),3500):
+        options = {}
+        if actions and start + 3500 >= len(text):
+            options['attachments'] = _keyboard([[{'type':'callback','text':a['label'],'payload':a['callback']}]
+                                                 for a in actions])
+        result = runtime.api.send_message(user_id=int(user_id),text=text[start:start+3500],**options)
+        mid = _response_mid(result)
+        if mid:
+            try:
+                runtime.state.track_chat_message(runtime.namespace,user_id,mid,time.time())
+            except sqlite3.Error as error:
+                _audit('BOT_CHAT_HISTORY_ERROR',level='WARNING',error_type=type(error).__name__)
+    menu_after_notification(runtime,user_id)
+    return True
+
+
 def notify_text(user_id, text, *, actions=None):
-    if _RUNTIME is None or not _READY.is_set():
+    runtime = _RUNTIME
+    if runtime is None or not _READY.is_set():
         return False
     try:
-        for start in range(0, len(text), 3500):
-            options = {}
-            if start+3500 >= len(text):
-                from bot_menu import access_rows
-                rows = [[a] for a in actions or []] + access_rows(_RUNTIME, 'max', user_id)
-                if rows:
-                    options['attachments'] = _keyboard([[{'type':'callback','text':a['label'],'payload':a['callback']} for a in row] for row in rows])
-            _RUNTIME.api.send_message(user_id=int(user_id), text=text[start:start+3500], **options)
+        return _notify_text(runtime,str(user_id),text,actions)
     except MaxApiError as exc:
         # Recipient IDs and message bodies never belong in operational logs.
         _audit("BOT_NOTIFICATION_ERROR", level="ERROR", api_code=exc.code,
                http_status=exc.status_code)
         raise
-    return True
 
 
 def refresh_menus():

@@ -236,6 +236,31 @@ def test_admin_customer_menu_recovers_after_clear_with_client_mail_disabled(prod
     assert identity.admin_preferences('supertest')['events']==admin_events
 
 
+@pytest.mark.parametrize('platform',['max','telegram'])
+def test_admin_inline_menu_hides_contact_help_and_groups_secondary_actions(product,platform,monkeypatch):
+    from bot_state import BotStateStore
+    from max_bot import MaxBot
+    from telegram_bot import TelegramBot
+    p = product
+    p.services.attach(p.access)
+    identity = p.services.identity
+    if platform=='max':
+        identity.bind_ticket('max','91',identity.issue_bind_ticket('branchtest','max'))
+    monkeypatch.setattr(config,'BASE_URL','https://service.invalid')
+    monkeypatch.setattr(config,'MAX_BOT_USERNAME','test_bot')
+    state = BotStateStore(p.root/'role-menu.sqlite3')
+    bot = MaxBot(Mock(),p.access,state,token='test') if platform=='max' else TelegramBot(p.access,state,token='test')
+    bot.workflows.restart_menu(platform,'91')
+    compact = str(bot.menu('91'))
+    expanded = str(bot.menu('91',expanded=True))
+    assert 'menu:more' in compact and 'g:10:' in compact and 'g:20:' not in compact
+    for label in ('Администрирование','Переписка с клиентами','Мини приложение GateBot'):
+        assert label not in compact and label in expanded
+    assert 'menu:back' in expanded and 'g:10:' not in expanded
+    for label in ('Обратиться к администратору','Помощь','x:contact:'):
+        assert label not in compact + expanded
+
+
 def test_legacy_outbox_transfer_is_per_channel_and_never_replays_sent(product):
     from runtime_state import RuntimeState
     p=product; out=p.services.notifications; state=RuntimeState(p.root/'runtime.sqlite3')

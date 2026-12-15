@@ -85,6 +85,7 @@ class Sim800Modem:
         self.inbox = inbox
         self._incoming_id = None
         self._incoming_last = 0.0
+        self._caller_deadline = 0.0
         self._reject_pending = False
         self._outgoing = False
         self.sms_pending = False
@@ -152,6 +153,10 @@ class Sim800Modem:
         return None
 
     def _capture_notice(self, line):
+        if line in {'RING', '+CRING: VOICE'} and not self._caller_deadline:
+            self._caller_deadline = time.monotonic() + 1
+        elif line.startswith('+CLIP:') or line in _CALL_END:
+            self._caller_deadline = 0.0
         if (line in {'RING', '+CRING: VOICE'} or line.startswith('+CLIP:') or
                 re.match(r'^\+CLCC: *\d+,1,[45],', line)):
             self._reject_pending = True
@@ -182,6 +187,7 @@ class Sim800Modem:
                     raw = fields[5] if incoming and len(fields) > 5 else (fields[0] if not incoming else '')
                     toa = fields[6] if incoming and len(fields) > 6 else (fields[1] if not incoming and len(fields) > 1 else '')
                     if re.fullmatch(r'\+?[0-9]{3,15}', raw):
+                        self._caller_deadline = 0.0
                         update['phone'] = ('+' if toa == '145' and not raw.startswith('+') else '') + raw
                 self.inbox.update(self._incoming_id, **update)
             elif line in _CALL_END and self._incoming_id:
@@ -217,6 +223,11 @@ class Sim800Modem:
                 while time.monotonic() < deadline:
                     if self._line_locked(deadline) is None:
                         break
+                    # The first RING can precede caller ID by several serial
+                    # reads. Wait only on an idle line, never during an AT reply.
+                    while self._reject_pending and not self._outgoing and self._caller_deadline > time.monotonic():
+                        if self._line_locked(self._caller_deadline) is None:
+                            break
                     self._reject_incoming_locked()
         except ModemError as error:
             _audit("SIM800_STATUS", details={"state": "error", "error_code": error.code})
@@ -228,6 +239,7 @@ class Sim800Modem:
         if not self._reject_pending:
             return
         self._reject_pending = False
+        self._caller_deadline = 0.0
         # A waiting incoming call must never hang up an outbound gate call.
         command = 'AT+CHLD=0' if self._outgoing else 'ATH'
         try:
@@ -974,6 +986,22 @@ class CallQueue:
                     call['phone'] = ''
                 self.recent.append(call)
                 self._event(call)
+
+    def verification_modems(self, now):
+        """Snapshot live receivers without opening another serial connection."""
+        from telephony_store import instant
+        with self.lock:
+            if not self.enabled or self._closed or self.dry_run or not self.monitor_started:
+                return {}
+            ready = {}
+            for key, (row, driver) in self.devices.items():
+                status = getattr(driver, 'last_status', {})
+                if (driver.port and row.get('phone') and row.get('call_enabled') and key not in self.running
+                        and status.get('state') == 'ok' and status.get('sim') == 'READY'
+                        and status.get('registration') in {'home', 'roaming'}
+                        and 0 <= now - instant(status.get('checked_at')) <= 90):
+                    ready[key] = row['phone']
+            return ready
 
     def public_devices(self):
         return [{'id': key, 'name': row['name'], 'busy': key in self.running,

@@ -78,7 +78,7 @@ def choose_route(services, phone, beacon):
                 continue
             if not access_is_active(card):
                 continue
-            if not access_hours_state(services['branches'],route['branch_id'])['open']:
+            if not access_hours_state(services['branches'],route['branch_id'],card=card)['open']:
                 reason = CLOSED_MESSAGE
                 continue
             view = services['billing'].subscription_view(route['branch_id'])

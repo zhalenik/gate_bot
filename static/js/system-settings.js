@@ -32,7 +32,7 @@
    if(field.kind==='select'){if(field.validation_error){const previous=node('option','Текущее значение: '+display(field.value));previous.value=field.value;input.append(previous);}for(const value of field.options){const option=node('option',value);option.value=value;input.append(option);}input.value=field.value;}
    else if(field.kind==='bool'&&!invalidTyped){input.type='checkbox';input.checked=field.value;label.className='checkbox-label';}
    else if(field.kind==='template'){input.value=field.value;input.rows=3;input.maxLength=1024;}
-   else{input.type=field.secret?'password':invalidTyped?'text':['int','float'].includes(field.kind)?'number':field.kind==='url'||field.kind==='https_url'?'url':'text';input.value=field.secret?'':field.value??'';input.autocomplete=field.secret?'new-password':'off';input.maxLength=field.secret?8192:1024;if(field.minimum!==undefined)input.min=field.minimum;if(field.maximum!==undefined)input.max=field.maximum;if(field.kind==='float')input.step='any';}
+   else{input.type=field.secret?'password':invalidTyped?'text':['int','float'].includes(field.kind)?'number':field.kind==='url'||field.kind==='https_url'?'url':field.kind==='phone'?'tel':'text';input.value=field.secret?'':field.value??'';input.autocomplete=field.secret?'new-password':'off';input.maxLength=field.secret?8192:1024;if(field.minimum!==undefined)input.min=field.minimum;if(field.maximum!==undefined)input.max=field.maximum;if(field.kind==='float')input.step='any';}
    label.append(input);row.append(label,node('small',field.key));
    if(field.help)row.append(node('p',field.help,'form-hint'));
    if(field.validation_error){const error=node('p',field.validation_error,'alert alert-error');error.setAttribute('role','alert');row.append(error);input.setAttribute('aria-invalid','true');const block=containers[field.group].parentElement;block.open=true;block.parentElement.open=true;}
@@ -99,6 +99,9 @@
   }
  }
  search.addEventListener('input',filter);
+ groups.addEventListener('invalid', event => {
+  if(event.target.form === form && search.value){search.value='';filter();}
+ },true);
  async function loadDevelopment(){
   const env=fields.get('GATEBOT_ENV'),current=snapshot;
   if((env.resetPending?env.field.environment_value:env.input.value)!=='development'||loadingDevelopment===current||fields.has('DEV_REGISTRATION_SMS_REDIRECT_ENABLED'))return;

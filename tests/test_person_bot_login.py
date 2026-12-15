@@ -155,6 +155,30 @@ def test_mini_launch_proofs_are_fresh_actor_scoped_and_single_use(hours_web,monk
     assert call('scan',qr='not-a-gate').status_code==400
 
 
+def test_telegram_inline_contact_keeps_the_browser_pair_confirmation(hours_web,monkeypatch):
+    from registration_samples import registration_proof
+    identity = hours_web.module.product_services().identity
+    auth = identity.person_bots
+    token = 'example-mini-login'
+    monkeypatch.setattr(config,'BOT_TOKEN',token)
+    monkeypatch.setattr(config,'BOT_USERNAME','example_bot')
+    pair = auth.new_pair('telegram',None)
+    assert auth.start('telegram','733',pair['ticket'])['request_contact']
+    auth.own_contact('telegram','733','+15550100924')
+    client = hours_web.app.test_client(use_cookies=False)
+    path = '/mini/telegram/api/'
+    launch = client.post(path+'launch',json={'init_data':proof(token,733,identity.clock())})
+    headers = {'Authorization':'Bearer '+launch.json['session']}
+    pending = client.post(path+'state',headers=headers,json={}).json['pending']
+    accepted = client.post(path+'confirm-contact',headers={**headers,**registration_proof(client,'mini_register',headers)},
+                           json={'documents':pending['versions'],'challenge':pending['id']})
+    assert accepted.json['registered']
+    assert auth.finish_pair(pair,None) is None
+    ticket = accepted.json['pair_url'].split('#')[1]
+    auth.read_handoff(ticket,consume=True)
+    assert auth.finish_pair(pair,None)=='+15550100924'
+
+
 @pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in Chromium')
 def test_desktop_bot_login_updates_original_tab_after_phone_scan(hours_web, browser_ui):
     page, origin, expect, _ = browser_ui
@@ -179,6 +203,29 @@ def test_desktop_bot_login_updates_original_tab_after_phone_scan(hours_web, brow
         expect(page.get_by_role('heading', name='Мои салоны')).to_be_visible()
     finally:
         handset.close()
+
+
+@pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in Chromium')
+def test_telegram_main_app_launch_at_root_without_query_id_or_external_sdk(hours_web, browser_ui, monkeypatch):
+    site = hours_web
+    identity = site.module.product_services().identity
+    phone = site.links.get_link(site.token_a)['phone']
+    site.links.toggle_user_access(site.token_a,True)
+    submit_contact(identity.person_bots, 'telegram', '88', phone)
+    token = 'browser-example-telegram'
+    monkeypatch.setattr(config,'BOT_TOKEN',token)
+    page, origin, expect, _ = browser_ui
+    page.route('https://telegram.org/**',lambda route:route.abort())
+    data = {'user':json.dumps({'id':88}), 'auth_date':str(int(identity.clock())), 'chat_type':'sender',
+            'chat_instance':'-901234', 'start_param':'main'}
+    secret = hmac.digest(b'WebAppData',token.encode(),'sha256')
+    data['hash'] = hmac.new(secret,'\n'.join(k+'='+data[k] for k in sorted(data)).encode(),hashlib.sha256).hexdigest()
+    fragment = urlencode({'tgWebAppData':urlencode(data),'tgWebAppVersion':'9.0','tgWebAppPlatform':'android'})
+    page.goto(origin+'/#'+fragment)
+    expect(page.get_by_role('heading',name='Branch 12',exact=True)).to_be_visible()
+    assert page.url.startswith(origin+'/mini/telegram#')
+    assert not site.calls
+    assert site.app.test_client().get('/mini/telegram/').status_code==200
 
 
 @pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in Chromium')

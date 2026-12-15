@@ -83,8 +83,13 @@
     function render() {
         cells.clear();
         table.replaceChildren();
+        const selected = rows.find(row => row.active);
+        const status = root.querySelector('[data-current-proxy]');
+        status.hidden = !selected;
+        status.textContent = selected ? (proxyEnabled ? 'Используется · ' : 'Выбран · прокси выключен · ') + selected.address : '';
         for (const row of rows) {
             const tr = table.insertRow();
+            if (row.active) tr.classList.add('proxy-current');
             tr.insertCell().textContent = row.address;
             cells.set(row.id, tr.insertCell());
             updateTiming(row.id);

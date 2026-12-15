@@ -2,7 +2,7 @@
   'use strict';
   const platform = document.querySelector('[data-mini]').dataset.mini;
   const max = platform === 'max';
-  const app = max ? window.WebApp : window.Telegram?.WebApp;
+  let app = max ? window.WebApp : window.Telegram?.WebApp;
   const title = document.querySelector('#mini-title');
   const description = document.querySelector('#mini-description');
   const actions = document.querySelector('#mini-actions');
@@ -48,7 +48,7 @@
     element.href = url;
     element.target = '_blank';
     element.rel = 'noopener noreferrer';
-    if (native && app.openLink) element.onclick = event => {
+    if (native && app?.openLink) element.onclick = event => {
       event.preventDefault();
       app.openLink(new URL(url, location.origin).href);
     };
@@ -108,7 +108,14 @@
         try { await api('contact', {contact, documents: versions}); }
         catch (error) { await reset(); throw error; }
       }
-      else await api('confirm-contact', {challenge: state.pending.id, documents: versions});
+      else {
+        const result = await api('confirm-contact', {challenge: state.pending.id, documents: versions});
+        if (result.pair_url) {
+          await reset();
+          link('Подтвердить вход на другом устройстве', result.pair_url, true);
+          return;
+        }
+      }
       await reset();
     }, true);
   }
@@ -116,7 +123,7 @@
     title.textContent = 'Вход по номеру';
     if (cachedContact || state.pending) return consent(state);
     description.textContent = 'Подтвердите свой номер, чтобы найти пропуска филиалов.';
-    if (app.requestContact && (max || app.isVersionAtLeast('6.9'))) button('Поделиться номером', () => contact(state), true);
+    if (app?.requestContact && (max || app.isVersionAtLeast('6.9'))) button('Поделиться номером', () => contact(state), true);
     if (state.chat) link('Подтвердить номер в боте', state.chat);
   }
   async function open(action, params) {
@@ -195,18 +202,36 @@
         });
       }
     }
-    if (max ? app.openCodeReader : app.showScanQrPopup && app.isVersionAtLeast('6.4')) button('Сканировать QR ворот', scan);
+    if (max ? app.openCodeReader : app?.showScanQrPopup && app.isVersionAtLeast('6.4')) button('Сканировать QR ворот', scan);
     button('Личный кабинет', () => showWeb(null));
   }
   async function launch() {
-    if (!app?.initData) throw new Error('Для входа откройте мини-приложение в боте GateBot.');
-    app.ready?.();
-    app.expand?.();
-    const proof = new URLSearchParams(app.initData).get('hash');
+    // The signed data of a Main Mini App arrives in the URL fragment. It is
+    // sufficient for the server to authenticate even when the SDK loads late.
+    const raw = !max && new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
+    if (!max && !app) {
+      const bridge = document.getElementById('telegram-bridge');
+      const loaded = new Promise(resolve => {
+        bridge.addEventListener('load', () => {
+          app = window.Telegram?.WebApp;
+          app?.ready?.();
+          app?.expand?.();
+          previousState = '';
+          resolve();
+        }, {once:true});
+        bridge.addEventListener('error', resolve, {once:true});
+      });
+      if (!raw) await Promise.race([loaded, new Promise(resolve => setTimeout(resolve, 6000))]);
+    }
+    const init = raw || app?.initData;
+    if (!init) throw new Error('Для входа откройте мини-приложение в боте GateBot.');
+    app?.ready?.();
+    app?.expand?.();
+    const proof = new URLSearchParams(init).get('hash');
     const key = 'gatebot-mini:' + platform + ':' + proof;
     try { token = sessionStorage.getItem(key) || ''; } catch (_) {}
     if (!token) {
-      token = (await api('launch', {init_data: app.initData})).session;
+      token = (await api('launch', {init_data: init})).session;
       try { sessionStorage.setItem(key, token); } catch (_) {}
     }
     await refresh();

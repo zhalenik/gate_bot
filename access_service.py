@@ -9,7 +9,7 @@ from link_manager import LinkManager, access_is_active, normalize_phone
 from runtime_state import RuntimeState
 from storage import config
 import logger
-from branch_hours import access_hours_state, CLOSED_MESSAGE
+from branch_hours import access_hours_state, for_card, CLOSED_MESSAGE
 
 
 class AccessService:
@@ -88,7 +88,11 @@ class AccessService:
             active = access_is_active(data)
             if self.billing is not None:
                 active = active and self.billing.subscription_view(branch_id)['available']
-            if branch_id in grouped and grouped[branch_id]['active']:
+            previous = grouped.get(branch_id)
+            if previous and previous['active'] and (not active or previous['access_hours']['open']):
+                continue
+            hours = access_hours_state(self.branches, branch_id, card=data)
+            if previous and previous['active'] and not hours['open']:
                 continue
             buttons = [{'id': button.id, 'type': button.type, 'label': button.label,
                         **({'phone': button.phone} if button.type == 'admin' else {'index': getattr(button, 'index', None)})}
@@ -96,20 +100,21 @@ class AccessService:
             remaining = self.cooldown_remaining(data)
             grouped[branch_id] = {'branch_id': branch_id, 'branch_name': branch.name, 'active': active,
                                   'retry_after': remaining, 'access_expires': None if data.get('admin_role_active') else data.get('access_expires'), 'buttons': buttons,
-                                  'access_hours':access_hours_state(self.branches,branch_id)}
+                                  'access_hours':hours}
         return list(grouped.values())
 
     def open_for_identity(self, platform, user_id, branch_id, button_id, *, request_id=None):
-        records = self._identity_records(platform, user_id)
-        if any(str(data.get('branch_id'))==str(branch_id) for _,data in records) and not access_hours_state(self.branches,branch_id)['open']:
-            return dict(self._error(CLOSED_MESSAGE),code='outside_working_hours')
+        records = [(token, data) for token, data in self._identity_records(platform, user_id)
+                   if str(data.get('branch_id')) == str(branch_id)]
+        hours = access_hours_state(self.branches, branch_id) if records else None
         for token, data in records:
-            if str(data.get('branch_id')) == str(branch_id) and access_is_active(data):
+            if access_is_active(data) and for_card(hours, branch_id, data)['open']:
                 return self._open(token, str(branch_id), button_id, platform + ':' + str(user_id),
                                   expected_identity=(platform, str(user_id)), request_id=request_id)
-        known = next(((token, data) for token, data in records if str(data.get('branch_id')) == str(branch_id)), None)
-        if known:
-            self._record_denied(known[1], known[0], button_id, platform, 'pass_inactive')
+        if records:
+            if not hours['open']:
+                return dict(self._error(CLOSED_MESSAGE),code='outside_working_hours')
+            self._record_denied(records[0][1], records[0][0], button_id, platform, 'pass_inactive')
         logger.event('GATE_DENIED', branch_id=branch_id, actor=platform + ':' + str(user_id), details={'reason': 'no_branch_access'})
         return self._error()
 
@@ -117,7 +122,7 @@ class AccessService:
         if not isinstance(token, str) or len(token) > 128:
             return self._error()
         known=self.links.load_links().get(token)
-        if known and not access_hours_state(self.branches,known.get('branch_id'))['open']:
+        if known and not access_hours_state(self.branches,known.get('branch_id'),card=known)['open']:
             return dict(self._error(CLOSED_MESSAGE),code='outside_working_hours')
         data = self.links.verify_token(token)
         if not data:
@@ -186,12 +191,16 @@ class AccessService:
                 if not branch or not branch.enabled or not button:
                     self.billing.finalize(command_id, 'cancelled', 'route_changed', db=db)
                     return False
-                if not access_hours_state(self.branches,route['branch_id'])['open']:
-                    self.billing.finalize(command_id,'cancelled','outside_working_hours',db=db)
-                    return False
+                hours = access_hours_state(self.branches,route['branch_id'])
                 for record in admission['requests']:
                     auth = db.execute('SELECT * FROM access_request_auth WHERE request_id=?', (record['id'],)).fetchone()
                     data = links.get(auth['token']) if auth else None
+                    # Several clients can share one queued command. Recheck each
+                    # card independently, including a freshly revoked exception.
+                    card = None if record['id'].startswith('shared_') else data
+                    if not for_card(hours, route['branch_id'], card)['open']:
+                        self.billing.cancel_request(record['id'], 'outside_working_hours', db=db)
+                        continue
                     allowed = bool(data and str(data.get('branch_id')) == str(branch.branch_id) and access_is_active(data))
                     if allowed and record['id'].startswith('qr:'):
                         from qr_gate_commands import QrCommandProof
@@ -233,15 +242,16 @@ class AccessService:
                     return self._error()
                 if expected_gate_id is not None and button.stable_id != expected_gate_id:
                     return self._error('Настройки ворот изменились. Обновите страницу.')
-                if not access_hours_state(self.branches,branch_id)['open']:
-                    self._record_denied(self.links.load_links().get(token),token,button_id,actor,'outside_working_hours')
-                    return dict(self._error(CLOSED_MESSAGE),code='outside_working_hours')
                 # Serialize the final authorization check with grants/revocations. This
                 # closes the check/queue race across web and both messenger handlers.
                 with self.links.store.transaction() as links:
                     if self._stopping.is_set():
                         return self._error('Сервис завершает работу. Повторите позже.', 503)
                     data = links.get(token)
+                    card = None if request_id and request_id.startswith('shared_') else data
+                    if not access_hours_state(self.branches, branch_id, card=card)['open']:
+                        self._record_denied(data,token,button_id,actor,'outside_working_hours')
+                        return dict(self._error(CLOSED_MESSAGE),code='outside_working_hours')
                     if expected_phone is not None and (not data or normalize_phone(data.get('phone')) != expected_phone):
                         return self._error('Номер клиента изменился. Подтвердите телефон заново.')
                     if expected_identity and data:

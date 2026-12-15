@@ -99,6 +99,9 @@ def test_proxy_editor_mobile_and_partial_check_cleanup(system_web, browser_ui, m
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     root.locator('tbody tr').nth(1).get_by_role('button', name='Применить').click()
     expect(root.locator('tbody tr').nth(1)).to_contain_text('Выбран')
+    expect(root.locator('tr.proxy-current')).to_contain_text('proxy1.invalid')
+    expect(root.locator('[data-current-proxy]')).to_contain_text('proxy1.invalid')
+    expect(page.locator('#setting-TELEGRAM_PROXY_URL')).to_have_count(0)
 
     checked = []
     def mixed_response(route):

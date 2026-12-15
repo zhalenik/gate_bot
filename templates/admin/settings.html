@@ -97,6 +97,10 @@
                     <div class="form-group">
                         <label><input type="checkbox" id="settingsAutoApprove" data-branch-switch="auto_approve_pass_requests" role="switch" disabled> Автоматически выдавать разовый пропуск по запросу клиента</label>
                     </div>
+                    <div class="form-group">
+                        <label><input type="checkbox" id="settingsSharing" data-branch-switch="sharing_enabled" role="switch" disabled> Разрешить клиентам делиться ссылкой</label>
+                        <small class="form-hint">Клиенты смогут выдавать гостям разовые пропуска. Если выключить, уже выданные пропуска продолжат действовать до своего срока.</small>
+                    </div>
                     <p class="form-hint" id="branchSwitchStatus" role="status"></p>
                 </section>
                 <section role="tabpanel" id="branch-panel-gates" aria-labelledby="branch-tab-gates" data-branch-panel="gates" class="panel branch-settings-gates" hidden>

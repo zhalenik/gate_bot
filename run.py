@@ -125,6 +125,8 @@ def main(*, supervised=False):
         dispatcher._menu_refreshers = [__import__('telegram_bot').refresh_menus, __import__('max_bot').refresh_menus]
         hardware = sim800c._get_queue()
         dispatcher.hardware = hardware
+        threads.append(threading.Thread(target=products.call_verification.run, args=(stop,),
+                                        name='gatebot-call-verification', daemon=True))
         hardware.command_guard = lambda command_id: service.authorize_command(command_id, start=True)
         hardware.command_observer = service.command_finished
         set_notify_hook(dispatcher.access_transition)

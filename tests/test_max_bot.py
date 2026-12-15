@@ -105,6 +105,33 @@ def test_native_callback_actor_is_not_the_bot_sender():
     assert update.callback_payload == "g:10:gate1"
 
 
+def test_quiet_max_menu_after_notification_replaces_previous_menu_and_tracks_only_bot_mids(bot):
+    import time
+    import max_bot
+    from unittest.mock import Mock
+    bot.api.send_message=Mock(side_effect=[{'message':{'body':{'mid':mid}}} for mid in ('old','news','new')])
+    bot.api.delete_message=Mock()
+    bot.process_update(raw_message())
+    max_bot._notify_text(bot,'77','Новость',[{'label':'Ответить','callback':'x:respond:1'}])
+    assert 'x:respond:1' in str(bot.api.send_message.call_args.kwargs)
+    assert 'g:10:' not in str(bot.api.send_message.call_args.kwargs)
+    bot.state.set_checkpoint(bot.namespace,'lift:77',0)
+    bot.refresh_menus()
+    assert bot.api.send_message.call_args.kwargs['notify'] is False
+    buttons=bot.api.send_message.call_args.kwargs['attachments'][0]['payload']['buttons']
+    assert buttons[0]==[{'type':'callback','text':'Въезд','payload':'g:10:gate1'}]
+    bot.api.delete_message.assert_called_once_with('old')
+    assert bot.state.get_checkpoint(bot.namespace,'menu:77')['message_id']=='new'
+    assert bot.state.message_time(bot.namespace,'77','news') is not None
+    assert bot.state.message_time(bot.namespace,'77','test-mid') is None
+    bot.state.track_chat_message(bot.namespace,'77','000123',time.time()-48*3600)
+    bot._delete_after=[0.0]*64
+    bot.refresh_menus()
+    bot.api.delete_message.assert_called_with('000123')
+    bot.refresh_menus()
+    assert bot.api.send_message.call_count==3
+
+
 def test_nullable_fields_unknown_events_and_group_messages_are_safe():
     assert normalize_update(raw_message(attachments=None)).attachments == ()
     callback = raw_callback()

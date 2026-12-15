@@ -101,11 +101,20 @@ def schedule_state(schedule,zone_name='Europe/Moscow',at=None):
             'next_change_at':_next_change(value,instant,zone),'timezone':zone_name}
 
 
-def access_hours_state(branches,branch_id,at=None):
+def for_card(state, branch_id, card):
+    """Only this branch card may bypass a valid weekly schedule, never a pass check."""
+    if (card and card.get('schedule_exempt') is True and str(card.get('branch_id')) == str(branch_id)
+            and state['enabled'] and not state.get('invalid')):
+        return {**state, 'open':True, 'message':None, 'next_change_at':None}
+    return state
+
+
+def access_hours_state(branches,branch_id,at=None,*,card=None):
     branch=branches.load_branches().get(str(branch_id))
     if not branch:
-        return {'enabled':True,'open':False,'message':CLOSED_MESSAGE,'next_change_at':None,'timezone':None}
-    return schedule_state(branch.get('access_schedule'),branch.get('timezone','Europe/Moscow'),at)
+        return {'enabled':True,'open':False,'message':CLOSED_MESSAGE,'next_change_at':None,'timezone':None,'invalid':True}
+    state=schedule_state(branch.get('access_schedule'),branch.get('timezone','Europe/Moscow'),at)
+    return for_card(state, branch_id, card)
 
 
 class BranchHoursService:

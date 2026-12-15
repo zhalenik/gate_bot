@@ -110,6 +110,7 @@ class LinkManager:
                 'branch_id': int(branch),
                 'gate_access': user_data.get('gate_access', True) is True,
                 'admin_blocked': user_data.get('admin_blocked', False) is True,
+                'schedule_exempt': user_data.get('schedule_exempt') is True,
                 'access_source': user_data.get('access_source', 'manual'),
                 'is_temporary': user_data.get('is_temporary', False) is True,
                 'access_expires': expiry.isoformat() if expiry else None,
@@ -247,9 +248,11 @@ class LinkManager:
         return self.update_user(token, {'phone': phone})
 
     def update_user(self, token, updates):
-        allowed = {'id_ycl', 'user_name', 'phone', 'email'}
+        allowed = {'id_ycl', 'user_name', 'phone', 'email', 'schedule_exempt'}
         if set(updates) - allowed:
             raise ValueError('Unsupported user fields')
+        if 'schedule_exempt' in updates and type(updates['schedule_exempt']) is not bool:
+            raise ValueError('Выберите режим доступа вне расписания')
         def change(data):
             effective = dict(updates)
             if ('phone' in effective and normalize_phone(data.get('phone')) != normalize_phone(effective['phone']) and

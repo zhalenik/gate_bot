@@ -419,6 +419,13 @@ function openEditUserModal(token) {
     formField(view.body, 'Telegram — подтвержденная привязка', user.tg_id || 'Не привязан', 'text', true);
     formField(view.body, 'MAX — подтвержденная привязка', user.max_id || 'Не привязан', 'text', true);
     view.body.append(element('p', 'form-hint', 'После смены телефона пользователь заново привязывает мессенджер по персональной ссылке или своему контакту.'));
+    const exempt = element('input');
+    exempt.type = 'checkbox';
+    exempt.name = 'schedule_exempt';
+    exempt.checked = user.schedule_exempt === true;
+    const exemptionLabel = element('label', '', ' Доступ вне зависимости от расписания');
+    exemptionLabel.prepend(exempt);
+    view.body.append(exemptionLabel);
     const save = button('Сохранить', async () => {
         if (lookupBusy) return;
         if (!email.reportValidity()) return;
@@ -427,6 +434,7 @@ function openEditUserModal(token) {
             const newRole=roleSelect.value,roleChanged=newRole!==currentRole;
             if(roleChanged && currentRole==='admin' && !confirm('Отозвать права администратора и сохранить новую роль?'))return;
             const changes={token,user_name:name.value,phone:phone.value,email:email.value,...(crm?{id_ycl:crm.value}:{})};
+            if(exempt.checked !== (user.schedule_exempt === true)) changes.schedule_exempt=exempt.checked;
             if(roleChanged && newRole!=='admin'){changes.role=newRole;changes.expected_role=currentRole;}
             await post('/admin/api/update-user',changes);
             view.close();
@@ -962,6 +970,7 @@ async function initializeBranchSettings() {
         document.getElementById('settingsSmsNotifications').checked = value.sms_notifications_enabled === true;
         document.getElementById('settingsPassHours').value = value.pass_duration_hours ?? 8;
         document.getElementById('settingsAutoApprove').checked = value.auto_approve_pass_requests === true;
+        document.getElementById('settingsSharing').checked = value.sharing_enabled !== false;
         switchStatus.textContent = '';
         switches.forEach(control => { control.disabled = false; });
         showTab(location.hash.slice(1));
@@ -1139,6 +1148,7 @@ function initialize() {
                     email: document.getElementById('clientEmail').value,
                     branch_id: document.getElementById('branchId') ? Number(document.getElementById('branchId').value) : window.DEFAULT_BRANCH_ID,
                     send_link: send.checked,
+                    schedule_exempt: document.getElementById('scheduleExempt').checked,
                     channel:document.getElementById('createDeliveryChannel').value||'auto',
                     expires_days: expiry.checked ? Number(expiryDays.value) : null
                 });

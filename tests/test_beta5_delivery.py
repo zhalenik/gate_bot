@@ -8,6 +8,15 @@ from test_system_settings_web import system_web
 from test_web_security import login, post, web
 
 
+def test_expiry_tag_uses_pass_end_in_branch_zone():
+    from message_templates import branch_message, validate_pass_template
+    template = validate_pass_template('{link} · {expires_at} · {pass_until}', 'email')
+    branch = {'timezone':'Asia/Vladivostok','notice_templates':{'access_granted':{'email':template}}}
+    card = {'access_expires':'2026-12-01T22:42:00+00:00'}
+    assert branch_message(branch,'email',card,'url') == 'url · 02.12.2026 08:42 · 02.12.2026 08:42'
+    assert branch_message(branch,'email',{},'url').endswith('бессрочно')
+
+
 def test_branch_template_reaches_only_selected_channel_and_branch(hours_web):
     site = hours_web
     notices = site.module.product_services().notifications

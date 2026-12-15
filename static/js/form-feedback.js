@@ -27,7 +27,7 @@
             note.className = 'field-feedback';
             note.setAttribute('role','alert');
             note.id = 'field-feedback-' + ++serial;
-            (target.closest('label') || target).insertAdjacentElement('afterend', note);
+            (target.closest('label') || target.closest('.contact-entry') || target).insertAdjacentElement('afterend', note);
             target.setAttribute('aria-describedby', [target.getAttribute('aria-describedby'), note.id].filter(Boolean).join(' '));
             notes.set(target, note);
         }

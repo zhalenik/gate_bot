@@ -1,6 +1,7 @@
 <div class="desk-tools" data-client-desk="{{ contact_token or token }}"{% if contact_token %} data-awaiting-pass{% endif %}>
   <button type="button" class="btn-action" data-desk-open>Обратиться к администратору</button>
-  {% if not contact_token %}<button type="button" class="btn-action" data-desk-share>Поделиться ссылкой</button>{% endif %}
+  {% set can_share = not contact_token and sharing_enabled | default(true) %}
+  {% if can_share %}<button type="button" class="btn-action" data-desk-share>Поделиться ссылкой</button>{% endif %}
   <dialog class="desk-panel" data-desk-dialog aria-labelledby="desk-title">
     <div class="desk-heading"><h2 id="desk-title">Обратиться к администратору</h2><button type="button" class="icon-button" aria-label="Закрыть" data-desk-close>×</button></div>
     <section data-desk-actions class="desk-actions">
@@ -13,13 +14,13 @@
       <ol data-desk-history class="desk-history" aria-label="Переписка с администратором"></ol>
       <form data-desk-compose class="desk-compose"><textarea aria-label="Сообщение администратору" placeholder="Сообщение…" rows="2" maxlength="2000" required></textarea><button class="desk-send" aria-label="Отправить" type="submit"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></form>
     </section>
-    <form data-desk-share-form hidden>
+    {% if can_share %}<form data-desk-share-form hidden>
       <label>Телефон гостя<input type="tel" autocomplete="off" required data-desk-guest-phone></label>
       <label class="desk-check"><input type="checkbox" data-desk-no-phone> Нет номера</label>
       <label class="desk-check" data-desk-send-option hidden><input type="checkbox" data-desk-deliver> Отправить ссылку гостю</label>
       <button type="submit" class="btn-primary">Создать ссылку</button>
       <div data-desk-link hidden><label>Гостевая ссылка<input type="url" readonly></label><button type="button" class="btn-action" data-desk-send-link>Скопировать ссылку</button></div>
-    </form>
+    </form>{% endif %}
     <p class="desk-status" role="status" data-desk-status></p>
   </dialog>
 </div>

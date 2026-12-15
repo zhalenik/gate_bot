@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% set admin_page = true %}
+{% block title %}Гид по настройке — GateBot{% endblock %}
+{% block content %}
+<main class="admin-container" id="guideEditor" data-guide='{{ guide|tojson }}' data-defaults='{{ defaults|tojson }}'>
+  <div class="admin-content">
+    <div class="page-heading">
+      <div>
+        <p class="page-eyebrow">После регистрации администратора</p>
+        <h1>Гид по настройке</h1>
+      </div>
+      <div class="guide-save">
+        <span id="guideStatus" role="status"></span>
+        <button type="button" class="btn-primary" id="guideSave" disabled>Сохранить гид</button>
+      </div>
+    </div>
+    <div class="guide-columns">
+      <aside class="guide-sidebar">
+        <nav id="guideSteps" aria-label="Шаги гида"></nav>
+        <button class="btn-action" type="button" id="guideAdd">+ Добавить шаг</button>
+        <button class="text-link" type="button" id="guideReset">Вернуть стандартный гид</button>
+      </aside>
+      <section class="guide-panel" aria-labelledby="guideHeading">
+        <div class="guide-row">
+          <h2 id="guideHeading"></h2>
+          <div class="guide-actions" id="guideActions">
+            <button class="btn-action" type="button" data-move="-1" aria-label="Переместить выше" title="Переместить выше">↑</button>
+            <button class="btn-action" type="button" data-move="1" aria-label="Переместить ниже" title="Переместить ниже">↓</button>
+            <button class="btn-action" type="button" id="guideRemove">Удалить шаг</button>
+          </div>
+        </div>
+        <div class="guide-fields">
+          <label>Заголовок
+            <input id="guideTitle" type="text" maxlength="120" required>
+          </label>
+          <label id="guidePageField">Страница
+            <select id="guidePage">
+              {% for path, label in pages.items() %}<option value="{{ path }}" data-label="{{ label }}">{{ label }} · {{ path }}</option>{% endfor %}
+            </select>
+          </label>
+          <label>Текст подсказки
+            <textarea id="guideText" maxlength="2000" rows="4" required></textarea>
+          </label>
+          <small id="guidePageHint"></small>
+        </div>
+        <div class="guide-preview">
+          <div>
+            <h3>В полной версии</h3>
+            <p id="guideDragHint">Перетащите подсказку на макете или задайте её положение в процентах.</p>
+          </div>
+          <div id="guideStage" aria-hidden="true">
+            <div class="guide-desktop">
+              <div class="guide-bar">
+                <img src="{{ branding.logo_url }}" alt="" width="140" height="36">
+                <span>Клиенты</span><span>Филиал</span><span>Подписка</span><span>Статистика</span><span>☰</span>
+              </div>
+              <div class="guide-screen">
+                <strong id="guideScreenTitle"></strong>
+                {% for i in range(5) %}<div><i></i><i></i><i></i></div>{% endfor %}
+              </div>
+              <div class="branch-tour" data-arrow="none">
+                <div class="tour-copy"><small></small><h2></h2><p></p></div>
+                <div class="action-buttons">
+                  <span class="btn-action">Закрыть</span>
+                  <span class="btn-action" data-back>Назад</span>
+                  <span class="btn-primary" data-next>Далее</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="guide-placement" id="guidePlacement">
+            <div>
+              <span>Стрелка</span>
+              <div role="group" aria-label="Направление стрелки" class="guide-arrows">
+                {% for value, label, icon in [('none','Без стрелки','Нет'),('top-left','Вверх влево','↖'),('top-right','Вверх вправо','↗'),('bottom-left','Вниз влево','↙'),('bottom-right','Вниз вправо','↘')] %}
+                <button type="button" data-arrow-choice="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{{ icon }}</button>
+                {% endfor %}
+              </div>
+            </div>
+            <label>По горизонтали, %<input id="guideX" type="number" min="0" max="100" step="1" required></label>
+            <label>По вертикали, %<input id="guideY" type="number" min="0" max="100" step="1" required></label>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}<script src="/static/js/setup-guide-editor.js" defer></script>{% endblock %}

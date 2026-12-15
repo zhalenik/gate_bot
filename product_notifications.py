@@ -71,14 +71,14 @@ class ProductNotifications:
     def _decrypt(self, value):
         return json.loads(self.identity._fernet().decrypt(value.encode()))
 
-    def _enqueue(self, key, audience, event, branch, channel, target, payload, db, *, created=None):
+    def _enqueue(self, key, audience, event, branch, channel, target, payload, db, *, created=None, template_card=None):
         key = hashlib.sha256(key.encode()).hexdigest()
         if audience in {'client', 'desk_reply'} and not client_event_enabled(db, event, branch or payload.get('beacon_branch')):
             return key
         if audience in ('client','desk_reply') and event in ('access_granted','ble_result','desk_reply'):
             from message_templates import branch_message
             token = payload.get('token')
-            card = read_document(db, 'links.json').get(token, {}) if token else {}
+            card = read_document(db, 'links.json').get(token, {}) if token else (template_card or {})
             settings = read_document(db, 'branches.json').get(str(branch or payload.get('beacon_branch')), {})
             url = config.BASE_URL.rstrip('/') + ('/opn/' + token if token else '/person')
             content = payload['text']
@@ -169,7 +169,8 @@ class ProductNotifications:
                 branch_id=str(current['branch_id']) if current else None
                 for channel,target in self._beacon_contacts(db,phone,branch_id,allow_paused=True).items():
                     self._enqueue(json.dumps([request_id,channel,target]),'client','ble_result',None,
-                                  channel,target,{'text':text,'phone':phone,'beacon_branch':branch_id},db)
+                                  channel,target,{'text':text,'phone':phone,'beacon_branch':branch_id},db,
+                                  template_card=current)
                 return
             if not current.get('mailing_enabled'):
                 return

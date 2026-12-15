@@ -37,17 +37,20 @@ class BotWorkflows:
         self._set(platform, user_id, {})
         self.access.identity.restore_admin_client_binding(platform, user_id)
 
-    def actions(self, platform, user_id, *, branch_id=None, branch_chooser=False):
-        actions = [] if branch_chooser else desk_bot.client_actions(self, platform, user_id, branch_id)
+    def actions(self, platform, user_id, *, branch_id=None, branch_chooser=False, compact=False):
         admin=self.access.identity.bot_admin(platform,user_id) if self.access.identity else None
+        if compact and admin:
+            return [{'label':'Меню','callback':'menu:more'}]
+        actions = [] if branch_chooser else desk_bot.client_actions(self, platform, user_id, branch_id)
         if admin:
-            actions.append({'label': 'Администрирование', 'callback': 'x:admin:0'})
+            shared = [item for item in actions if item.get('callback','').startswith('x:share:')]
+            actions = [{'label': 'Администрирование', 'callback': 'x:admin:0'}]
             if getattr(self.access, 'desk', None):
                 actions.append({'label': 'Переписка с клиентами', 'callback': 'x:inbox:0'})
             actions.append({'label': 'Настройки администратора', 'url': config.BASE_URL + '/admin/notification-settings'})
-            actions.append({'label': 'Помощь', 'url': config.BASE_URL + '/admin/help'})
             if getattr(self.access,'support',None) and admin.get('is_super'):
                 actions.append({'label':'Обращения в поддержку','callback':'x:support:0'})
+            actions.extend(shared[:14])
         if self._get(platform, user_id):
             actions.append({'label': 'Отменить ввод', 'callback': 'x:cancel'})
         return actions

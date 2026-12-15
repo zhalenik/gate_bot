@@ -6,7 +6,7 @@ import re
 import secrets
 import uuid
 
-from flask import Blueprint, abort, jsonify, render_template, request, session
+from flask import Blueprint, abort, g, jsonify, render_template, request, session
 
 from client_feedback import list_reviews
 from identity_service import valid_phone
@@ -16,6 +16,8 @@ from storage.sql_documents import read_document
 
 SCOPES = {
     'reviews': 'Чтение отзывов',
+    'client_lookup': 'Проверка телефона и имени клиента в филиале',
+    'call_verification': 'Подтверждение номера входящим звонком',
     'system_sms': 'Системные SMS',
     'branch_sms': 'SMS за счёт филиала',
     'branch_chatpush': 'Коды через сервис рассылки филиала',
@@ -69,6 +71,7 @@ def authorize(identity, scope):
         db.execute('INSERT INTO service_api_requests VALUES(?,?)', (token['id'], now))
         if scope not in token['scopes'].split(','):
             return failure('insufficient_scope', 403)
+        g.service_token_id = token['id']
     return None
 
 
@@ -212,6 +215,42 @@ def create_blueprint(provider):
             rows = list_reviews(db)
         return jsonify([{**row, 'created': iso(row['created'])} for row in rows])
 
+    @bp.post('/api/v1/branches/<int:branch_id>/clients/lookup')
+    def lookup_client(branch_id):
+        from phone_people import card_phone
+        identity = provider()['service']
+        denied = authorize(identity, 'client_lookup')
+        if denied is not None:
+            return denied
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or set(body) != {'phone'}:
+            return failure('invalid_request', 400)
+        try:
+            phone = valid_phone(body['phone'])
+        except ValueError:
+            return failure('invalid_phone', 400)
+        with identity.product.connect() as db:
+            branch = read_document(db, 'branches.json').get(str(branch_id))
+            if not branch or branch.get('enabled', True) is False:
+                return failure('branch_unavailable', 404)
+            matches = (card for card in read_document(db, 'links.json').values()
+                       if str(card.get('branch_id')) == str(branch_id) and card_phone(card) == phone)
+            # A guest pass must not obscure the regular card of the same person.
+            card = min(matches, default=None, key=lambda row: (bool(row.get('is_temporary')), not row.get('user_name')))
+        return jsonify(found=True, name=card.get('user_name') or '') if card else jsonify(found=False)
+
+    @bp.post('/api/v1/calls/verify')
+    def verify_call():
+        from call_verification import CallError
+        services = provider()
+        denied = authorize(services['service'], 'call_verification')
+        if denied is not None:
+            return denied
+        try:
+            return jsonify(services['call_verification'].create(g.service_token_id, request.get_json(silent=True))), 202
+        except CallError as error:
+            return failure(error.code, error.status, error.wait)
+
     @bp.post('/api/v1/codes/sms', defaults={'branch_id': None, 'channel': 'sms'})
     @bp.post('/api/v1/branches/<int:branch_id>/codes/<channel>')
     def send_code(branch_id, channel):
@@ -223,7 +262,7 @@ def create_blueprint(provider):
         if denied is not None:
             return denied
         body = request.get_json(silent=True)
-        if not isinstance(body, dict) or set(body) != {'phone'}:
+        if not isinstance(body, dict) or 'phone' not in body or set(body) - {'phone','template'}:
             return failure('invalid_request', 400)
         try:
             phone = valid_phone(body['phone'])
@@ -239,12 +278,16 @@ def create_blueprint(provider):
                     return failure('chatpush_not_connected', 409)
                 if channel == 'yclients' and record.get('yclients_enabled', True) is False:
                     return failure('yclients_not_connected', 409)
+        from message_templates import api_code_message
+        code = f'{secrets.randbelow(1000000):06d}'
+        try:
+            text = api_code_message(code, body.get('template', ''), record['name'] if branch else 'GateBot')
+        except ValueError:
+            return failure('invalid_template', 400)
         wait = claim_phone(identity, phone)
         if wait:
             return failure('phone_rate_limited', 429, wait)
-        from message_templates import verification_code
-        code = f'{secrets.randbelow(1000000):06d}'
-        result = identity._send(channel, phone, verification_code(code), {
+        result = identity._send(channel, phone, text, {
             'purpose': 'otp', 'event': 'api_verification_code', 'branch_id': branch,
             'idempotency_key': uuid.uuid4().hex})
         if (result.get('status') in {'queued', 'accepted', 'network_accepted', 'sent', 'success'}

@@ -100,6 +100,8 @@ class SystemSettings:
             values['GATEBOT_ENV']='development'
             keys.add('GATEBOT_ENV')
         effective=default_values({**config.SYSTEM_BASE_ENVIRONMENT,**values})
+        if 'TELEGRAM_PROXY_URL' not in keys:
+            effective.pop('TELEGRAM_PROXY_URL', None)
         for field in MODEM_SEEDS:
             # A retired single-port environment value must not block edits to unrelated settings.
             effective.pop(field['key'],None)

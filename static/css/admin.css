@@ -190,7 +190,6 @@
 .branch-tour::backdrop{background:var(--gb-color-admin-background-f6d765d2bc59, rgb(12 15 20 / 55%))}
 .branch-tour .action-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .branch-tour small{color:var(--muted)}
-.branch-tour-step{margin:auto max(14px,4vw) max(16px,5vh) auto}
 .branch-tour-target{outline:4px solid var(--lavender);outline-offset:3px}
 .admin-form.branch-role-form,.ble-catalog-page .admin-form{display:grid;gap:16px;justify-items:stretch}
 .branch-role-form label,.ble-catalog-page .admin-form label{display:grid;gap:6px;min-width:0}

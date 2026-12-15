@@ -73,6 +73,8 @@ class BranchManager:
             raise ValueError('client_notifications_enabled must be boolean')
         if type(data.get('auto_approve_pass_requests', False)) is not bool:
             raise ValueError('Выберите режим подтверждения запросов')
+        if type(data.get('sharing_enabled', True)) is not bool:
+            raise ValueError('Укажите, могут ли клиенты делиться ссылками')
         hours = data.get('pass_duration_hours', 8)
         if type(hours) is not int or not 1 <= hours <= 168:
             raise ValueError('Срок разового пропуска должен быть от 1 до 168 часов')
@@ -107,6 +109,7 @@ class BranchManager:
         buttons.sort(key=lambda button: button.type == 'admin')
         return SimpleNamespace(branch_id=int(data['branch_id']), name=str(data.get('name', '')), logo=str(data.get('logo', '')), timezone=data.get('timezone', 'Europe/Moscow'), enabled=data.get('enabled', True) is True, yclients_enabled=data.get('yclients_enabled',True), sms_notifications_enabled=data.get('sms_notifications_enabled',False), id_origin=data.get('id_origin','yclients'), buttons=buttons,
                                pass_duration_hours=data.get('pass_duration_hours',8), auto_approve_pass_requests=data.get('auto_approve_pass_requests',False),
+                               sharing_enabled=data.get('sharing_enabled',True),
                                yclients_marketplace_state=data.get('yclients_marketplace_state'),
                                yclients_sync_revision=data.get('yclients_sync_revision',0))
 
@@ -167,7 +170,7 @@ class BranchManager:
 
     def update_settings(self, branch_id, settings, create=False):
         allowed = {'name', 'timezone', 'enabled', 'buttons', 'logo', 'yclients_enabled', 'sms_notifications_enabled'}
-        allowed.update({'pass_duration_hours', 'auto_approve_pass_requests', 'client_notifications_enabled'})
+        allowed.update({'pass_duration_hours', 'auto_approve_pass_requests', 'client_notifications_enabled', 'sharing_enabled'})
         if set(settings) - (allowed | {'modem_ids', 'modem_routes'}):
             raise ValueError('Unsupported branch settings')
         key = str(branch_id)

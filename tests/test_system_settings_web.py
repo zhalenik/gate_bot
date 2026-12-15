@@ -129,8 +129,7 @@ def test_restart_after_save_and_private_yaml(system_web, monkeypatch):
         'TELEGRAM_PROXY_URL':'http://name:pass@proxy.invalid:8080','REQUESTS_CA_BUNDLE':'/state/ca.pem'}})
     assert reply.status_code==200
     fields={f['key']:f for f in client.get('/admin/api/system-settings').json['settings']['fields']}
-    assert fields['TELEGRAM_PROXY_URL']['value']=='http://name:pass@proxy.invalid:8080'
-    assert not fields['TELEGRAM_PROXY_URL']['secret']
+    assert 'TELEGRAM_PROXY_URL' not in fields and 'name:pass' not in reply.text
     assert post(client,csrf,route+'restart',{'revision':'0'}).status_code==409
     result=post(client,csrf,route+'restart',{'revision':store.read()['revision']})
     assert result.status_code==202

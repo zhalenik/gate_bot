@@ -12,21 +12,22 @@ from storage import config
 pytestmark=pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1',reason='Opt-in browser acceptance')
 
 
-def test_invalid_saved_value_is_reported_at_its_control(system_web, browser_ui):
+@pytest.mark.parametrize('bad_url', ['incomplete', 'http://example.invalid'])
+def test_invalid_saved_value_is_reported_at_its_control(system_web, browser_ui, bad_url):
     _, store = system_web
     page, origin, expect, errors = browser_ui
     sign_in(page, origin)
     page.goto(origin+'/admin/system-settings')
     search = page.locator('#systemSettingsSearch')
-    search.fill('TELEGRAM_PROXY_URL')
-    field = page.locator('#setting-TELEGRAM_PROXY_URL')
-    field.fill('incomplete')
+    search.fill('TELEGRAM_API_BASE_URL')
+    field = page.locator('#setting-TELEGRAM_API_BASE_URL')
+    field.fill(bad_url)
     # Save while the field is outside the current search results.
-    search.fill('BASE_URL')
+    search.fill('REQUESTS_CA_BUNDLE')
     page.locator('#systemSettingsSave').click()
     expect(field).to_be_focused()
     expect(field).to_have_attribute('aria-invalid','true')
-    problem = page.locator('[data-key="TELEGRAM_PROXY_URL"] .field-feedback')
+    problem = page.locator('[data-key="TELEGRAM_API_BASE_URL"] .field-feedback')
     expect(problem).to_be_visible()
     assert problem.get_attribute('id') in field.get_attribute('aria-describedby').split()
     field.fill('')

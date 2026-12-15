@@ -49,6 +49,7 @@
     currentState = data.state;
     nextHoursChange=data.access_hours?.next_change_at?Date.parse(data.access_hours.next_change_at)+(data.server_time?Date.now()-data.server_time*1000:0):0;
     const closed=data.state==='closed';
+    $('qrExempt').hidden=!(closed && data.can_check_exemption);
     const verified = ['active', 'no_pass'].includes(data.state) && data.verified === true;
     const active = data.state === 'active';
     const choosing=data.state==='choose_branch';
@@ -115,6 +116,12 @@
     } finally { busy = false; tick(); }
   }
   $('qrPhoneForm').addEventListener('submit', event => { event.preventDefault(); sendCode(); });
+  $('qrExempt').addEventListener('click', () => {
+    generation++;
+    render({state:'phone_required'});
+    $('qrPhone').focus();
+    status('');
+  });
   $('qrResend').addEventListener('click', sendCode);
   $('qrCodeForm').addEventListener('submit', async event => {
     event.preventDefault();

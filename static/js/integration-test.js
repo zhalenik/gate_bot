@@ -42,7 +42,7 @@
   function update() {
     const isManual = manual(), hasClients = Boolean(state?.clients?.length);
     mode.parentElement.hidden = provider.value !== 'chatpush';
-    phone.parentElement.hidden = !isManual; phone.disabled = !isManual || sending; phone.required = isManual;
+    phone.closest('label').hidden = !isManual; phone.disabled = !isManual || sending; phone.required = isManual;
     search.parentElement.hidden = isManual; client.parentElement.hidden = isManual;
     search.disabled = sending || loading || !hasClients; client.disabled = isManual || sending || loading || !hasClients; client.required = !isManual;
     provider.disabled = mode.disabled = text.disabled = sending;

@@ -15,7 +15,7 @@ from identity_service import OtpRateLimit, valid_phone
 from qr_delivery import settings as qr_settings
 from link_manager import access_is_active, normalize_phone
 from storage import config
-from branch_hours import access_hours_state, CLOSED_MESSAGE
+from branch_hours import access_hours_state, for_card, CLOSED_MESSAGE
 from shared_gate_qr import SharedGateQR
 from physical_gates import physical_gate_phone
 from qr_gate_commands import QrCommandProof, setup as setup_qr_commands, digest
@@ -150,13 +150,28 @@ class GateQRService:
         scope='gate_qr:'+branch_id if branch_id else 'gate_qr_system_sms:'+self.identity._hash(raw)
         return scope+':'+self.identity._hash(phone)
 
+    def _exempt(self, hours, phone=None):
+        """Check only the branches serving this QR. Never expose a list before verification."""
+        for card in self.links.load_links().values():
+            if card.get('schedule_exempt') is not True or card.get('system_phone'):
+                continue
+            branch_id = str(card['branch_id'])
+            if branch_id not in hours or not for_card(hours[branch_id], branch_id, card)['open']:
+                continue
+            number = normalize_phone(card.get('phone'))
+            if number and (phone is None or number == phone) and self._active(card,branch_id):
+                return True
+        return False
+
+    def _closed(self, state, hours):
+        return {**state,'state':'closed','message':CLOSED_MESSAGE,'can_check_exemption':self._exempt(hours)}
+
     def _shared_state(self, db, group, device, choice):
         routes=self.shared.routes(db,group)
-        hours={branch.branch_id:access_hours_state(self.branches,branch.branch_id,at=self.clock()) for branch,_ in routes}
+        hours={str(branch.branch_id):access_hours_state(self.branches,branch.branch_id,at=self.clock()) for branch,_ in routes}
+        closed=not any(h['open'] for h in hours.values())
         generic={'shared':True,'state':'phone_required','branch_id':None,'branch_name':'Въезд по номеру телефона',
                  'gate_label':'Открыть ворота','contacts':[],'branch_logo':'','server_time':self.clock(),'retry_after':0}
-        if not any(h['open'] for h in hours.values()):
-            return {**generic,'state':'closed','message':CLOSED_MESSAGE},None
         proof=db.execute('SELECT phone FROM physical_qr_sessions WHERE token_hash=? AND gate_phone=? AND expires>?',
                          (self._shared_session_hash(device),group['phone'],self.clock())).fetchone()
         if not proof:
@@ -169,13 +184,16 @@ class GateQRService:
                     verified=self._device(db,branch.branch_id,device)
                     if verified:
                         return {**self._branch_state(db,branch,gate,device),'shared':True,'verify_for_others':True},(branch,gate,device)
-            return generic,None
+            return (self._closed(generic,hours) if closed else generic),None
         active=[]
         for branch,gate in routes:
             branch_device=self._member_device(device,branch.branch_id)
             verified=self._device(db,branch.branch_id,branch_device)
-            if verified and verified[0]['phone']==proof['phone'] and self._active(verified[1],branch.branch_id):
+            if (verified and verified[0]['phone']==proof['phone'] and self._active(verified[1],branch.branch_id)
+                    and for_card(hours[str(branch.branch_id)],branch.branch_id,verified[1])['open']):
                 active.append((branch,gate))
+        if closed and not active:
+            return self._closed(generic,hours),None
         available=active or routes
         selected=available[0] if len(available)==1 else next((r for r in available if str(r[0].branch_id)==choice),None)
         if selected is None:
@@ -200,11 +218,11 @@ class GateQRService:
                   'gate_label': gate.label, 'contacts': [{'label': b.label, 'phone': b.phone} for b in branch.buttons if b.type == 'admin'],
                   'branch_logo': branch.logo if branch.logo.startswith('/media/branch-logos/') or branch.logo.startswith('/static/') else '',
                   'retry_after': 0, 'server_time': self.clock()}
-        hours=access_hours_state(self.branches,branch.branch_id,at=self.clock())
+        verified = self._device(db, branch.branch_id, device)
+        hours=access_hours_state(self.branches,branch.branch_id,at=self.clock(),card=verified[1] if verified else None)
         result['access_hours']=hours
         if not hours['open']:
-            return {**result,'state':'closed','message':CLOSED_MESSAGE}
-        verified = self._device(db, branch.branch_id, device)
+            return self._closed(result,{str(branch.branch_id):hours})
         if verified:
             row, data = verified
             result.update(state='active' if self._active(data, branch.branch_id) else 'no_pass', verified=True,
@@ -224,9 +242,20 @@ class GateQRService:
             raise OtpRateLimit(600, 'Слишком много попыток. Повторите через 10 минут.')
         db.execute('INSERT INTO gate_qr_probes VALUES(?,?,?)', (uuid.uuid4().hex, ip_hash, now))
 
-    def _otp_allowed(self, db, row, branch):
+    def _otp_allowed(self, db, row, branch, phone):
         candidates=[b for b,_ in self.shared.routes(db,row)] if 'phone' in row.keys() else [branch]
-        return any(access_hours_state(self.branches,b.branch_id,at=self.clock())['open'] for b in candidates)
+        hours={str(b.branch_id):access_hours_state(self.branches,b.branch_id,at=self.clock()) for b in candidates}
+        if all(h['open'] for h in hours.values()):
+            return True
+        number=normalize_phone(phone)
+        if not number:
+            return False
+        if any(h['open'] for h in hours.values()):
+            memberships={str(card['branch_id']) for _,card in self.links.get_users_by_phone(number)}
+            matched=memberships & hours.keys()
+            if not matched or any(hours[bid]['open'] for bid in matched):
+                return True
+        return self._exempt(hours,number)
 
     def _shared_memberships(self, db, group, phone):
         participating = {str(owner.branch_id) for owner, _ in self.shared.routes(db, group)}
@@ -241,10 +270,10 @@ class GateQRService:
         now = self.clock()
         with self.product.connect() as db:
             row, branch, _ = self._public_gate(db, raw)
-            if not self._otp_allowed(db,row,branch):
+            self._probe(db, ip)
+            if not self._otp_allowed(db,row,branch,phone):
                 return {'state':'closed','message':CLOSED_MESSAGE}
             phone=valid_phone(phone)
-            self._probe(db, ip)
             token=''
             if 'phone' in row.keys():
                 if not self._shared_memberships(db, row, phone):
@@ -290,10 +319,10 @@ class GateQRService:
     def challenge_status(self, raw, browser):
         with self.product.connect() as db:
             gate_row,branch,_=self._public_gate(db, raw)
-            if not self._otp_allowed(db,gate_row,branch):
-                return {'state':'closed','message':CLOSED_MESSAGE,'challenge_id':None,'ready':False,'retry_after':0}
             row = db.execute('SELECT o.*,q.branch_id,q.client_token FROM identity_otp o JOIN gate_qr_challenges q ON q.challenge_id=o.id WHERE q.qr_hash=? AND q.browser_hash=? ORDER BY o.created DESC LIMIT 1',
                              (self.identity._hash(raw), self.identity._hash(browser))).fetchone()
+            if not self._otp_allowed(db,gate_row,branch,row['phone'] if row else None):
+                return {'state':'closed','message':CLOSED_MESSAGE,'challenge_id':None,'ready':False,'retry_after':0}
             if not row:
                 return {'challenge_id': None, 'ready': False, 'retry_after': 0}
             if not self._challenge_scope(db,raw,gate_row,branch,row):
@@ -314,14 +343,14 @@ class GateQRService:
         device = None
         with self.product.connect() as db:
             gate_row, branch, _ = self._public_gate(db, raw)
-            if not self._otp_allowed(db,gate_row,branch):
-                raise PermissionError(CLOSED_MESSAGE)
             if type(remember) is not bool:
                 raise ValueError('Некорректная настройка запоминания устройства.')
             if not isinstance(challenge, str) or not re.fullmatch(r'[0-9a-f]{32}', challenge):
                 raise ValueError('Запросите новый код.')
             row = db.execute('SELECT q.*,o.id,o.phone,o.subject FROM gate_qr_challenges q JOIN identity_otp o ON o.id=q.challenge_id WHERE q.challenge_id=? AND q.qr_hash=? AND q.browser_hash=?',
                              (challenge, self.identity._hash(raw), self.identity._hash(browser))).fetchone()
+            if row and not self._otp_allowed(db,gate_row,branch,row['phone']):
+                raise PermissionError(CLOSED_MESSAGE)
             otp = self.identity._check_otp(db, row['subject'], challenge, code) if row and self._challenge_scope(db,raw,gate_row,branch,row) else None
             if otp:
                 device = self._issue_device(db, gate_row, branch, otp['phone'], DEVICE_SECONDS if remember else SESSION_DEVICE_SECONDS,
@@ -365,7 +394,7 @@ class GateQRService:
     def mini_device(self, raw, verified_phone):
         with self.product.connect() as db:
             row, branch, _ = self._public_gate(db, raw)
-            if not self._otp_allowed(db, row, branch):
+            if not self._otp_allowed(db, row, branch, verified_phone):
                 raise PermissionError(CLOSED_MESSAGE)
             device = self._issue_device(db, row, branch, valid_phone(verified_phone), 600)
             if not device:
@@ -403,9 +432,9 @@ class GateQRService:
                 shared_hash = digest(group['token'])
                 if choice is not None and str(branch.branch_id)!=choice:
                     raise PermissionError('Доступ к выбранному филиалу изменился. Обновите страницу.')
-            if not access_hours_state(self.branches,branch.branch_id,at=self.clock())['open']:
-                return {'status':'error','code':'outside_working_hours','http_status':403,'message':CLOSED_MESSAGE,'confirmed':False}
             verified = self._device(db, branch.branch_id, device)
+            if not access_hours_state(self.branches,branch.branch_id,at=self.clock(),card=verified[1] if verified else None)['open']:
+                return {'status':'error','code':'outside_working_hours','http_status':403,'message':CLOSED_MESSAGE,'confirmed':False}
             if not verified or not self._active(verified[1], branch.branch_id):
                 raise PermissionError('Подтвердите номер телефона и действующий пропуск.')
             row, _ = verified

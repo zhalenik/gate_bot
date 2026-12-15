@@ -1,0 +1,97 @@
+/* Identical geometry in the desktop viewport and on the editor canvas. */
+dialog.branch-tour:not(.sheet),.guide-desktop .branch-tour{
+  --guide-inset:24px;
+  position:fixed;inset:auto;margin:0;
+  top:calc(var(--guide-inset) + (100% - 2*var(--guide-inset))*var(--guide-y));
+  left:calc(var(--guide-inset) + (100% - 2*var(--guide-inset))*var(--guide-x));
+  transform:translate(calc(-100%*var(--guide-x)),calc(-100%*var(--guide-y)));
+  width:420px;max-width:calc(100% - 2*var(--guide-inset));max-height:calc(100% - 2*var(--guide-inset));
+  overflow:visible;padding:22px;border-radius:20px;
+}
+dialog.branch-tour[open],.guide-desktop .branch-tour{display:flex;flex-direction:column}
+dialog.branch-tour:not(.sheet)::backdrop{backdrop-filter:none}
+.branch-tour .tour-copy{min-height:0;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
+.branch-tour .tour-copy h2{font-size:21px;letter-spacing:-.5px;line-height:1.2;margin:8px 0}
+.branch-tour .tour-copy p{font-size:14px;line-height:1.55;white-space:pre-line;color:var(--ink);margin:0}
+.branch-tour .action-buttons{align-items:center;justify-content:flex-end;flex:none}
+.branch-tour .action-buttons>:first-child{margin-right:auto;background:var(--surface);color:var(--muted)}
+.branch-tour:not([data-arrow=none])::before{
+  content:"";position:absolute;pointer-events:none;width:38px;height:38px;
+  top:-17px;left:-17px;background:var(--surface);clip-path:polygon(0 0,100% 52%,52% 100%);
+}
+.branch-tour[data-arrow$=right]::before{left:auto;right:-17px;transform:scaleX(-1)}
+.branch-tour[data-arrow^=bottom]::before{top:auto;bottom:-17px;transform:scaleY(-1)}
+.branch-tour[data-arrow=bottom-right]::before{transform:scale(-1)}
+body[data-office] dialog.branch-tour:not(.sheet){inset:auto 0 16px;transform:none;margin:auto}
+body[data-office] dialog.branch-tour::before{display:none}
+@media (max-width:759px),(display-mode:standalone){
+  dialog.branch-tour:not(.sheet){inset:auto 0 max(16px,env(safe-area-inset-bottom));transform:none;margin:auto;--guide-inset:12px;padding:18px}
+  dialog.branch-tour::before{display:none}
+  dialog.branch-tour .action-buttons button{padding-inline:10px;width:auto;min-width:0}
+}
+@media (max-height:230px){
+  dialog.branch-tour:not(.sheet)[open]{overflow:auto;display:block}
+}
+#guideEditor .page-heading{position:sticky;top:0;z-index:3;background:var(--surface);padding-block:14px;margin:-14px 0 14px}
+.guide-save,.guide-row,.guide-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.guide-save{justify-content:flex-end}
+#guideStatus{font-size:13px;color:var(--muted);max-width:380px}
+#guideStatus.guide-error,#guideRemove{color:var(--red)}
+.guide-columns{display:grid;grid-template-columns:minmax(210px,23%) minmax(0,1fr);align-items:start;gap:28px}
+.guide-sidebar,#guideSteps,.guide-panel,.guide-fields,.guide-preview{display:grid;min-width:0;gap:16px;grid-template-columns:minmax(0,1fr)}
+.guide-sidebar{align-self:start;position:sticky;top:24px}
+#guideSteps{position:relative;max-height:60dvh;overflow:auto;gap:6px;scrollbar-width:thin}
+#guideSteps button{display:flex;align-items:center;gap:12px;padding:12px;font-size:13px;border-radius:13px;min-width:0}
+#guideSteps button:hover{background:var(--soft-lavender)}
+#guideSteps button:focus-visible{outline-offset:-3px}
+#guideSteps strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+#guideSteps span{display:grid;place-items:center;min-width:28px;height:28px;background:var(--milk);border-radius:9px;font-weight:650}
+#guideSteps [aria-current]{background:var(--soft-lavender)}
+#guideSteps [aria-current] span{background:var(--lavender)}
+#guideAdd,.guide-actions button{background:var(--soft-lavender)}
+#guideAdd:hover,.guide-actions button:hover{background:var(--lavender)}
+.guide-panel{border:1px solid var(--line);border-radius:20px;padding:22px;gap:22px}
+.guide-row{justify-content:space-between}
+.guide-actions{gap:8px}
+.guide-actions [data-move]{font-size:18px;padding:6px;min-width:42px}
+.guide-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.guide-fields>label:has(textarea),.guide-fields>small,.guide-fields>label:has(+label[hidden]){grid-column:1/-1}
+.guide-fields label,.guide-placement label,.guide-placement>div{display:grid;gap:8px;min-width:0;color:var(--muted);font-size:13px;font-weight:500}
+.guide-panel :is(input,textarea,select){min-width:0;width:100%;min-height:44px;background:var(--surface);border:1px solid var(--line);font-size:14px;border-radius:11px;color:var(--ink);padding:10px 12px}
+.guide-panel textarea{resize:vertical;line-height:1.45}
+.guide-fields small,.guide-preview p{font-size:13px;line-height:1.5;color:var(--muted)}
+.guide-preview h3{margin-bottom:5px;font-size:16px}
+.guide-placement{display:grid;gap:16px;grid-template-columns:auto repeat(2,minmax(0,1fr));align-items:end}
+.guide-arrows{display:flex;align-items:center;gap:4px;padding:4px;border-radius:11px;background:var(--milk)}
+.guide-arrows button{height:36px;font-size:19px;padding:0 12px;border-radius:9px;min-width:36px}
+.guide-arrows button:first-child{font-size:14px}
+.guide-arrows [aria-pressed=true]{background:var(--lavender)}
+#guideStage{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;user-select:none;background:var(--milk)}
+#guideStage.movable{touch-action:none;cursor:crosshair}
+#guideStage.movable .branch-tour{cursor:grab}
+#guideStage.movable:active .branch-tour{cursor:grabbing}
+.guide-desktop{position:absolute;inset:0 auto auto 0;transform-origin:top left;width:1280px;height:720px;padding-inline:48px}
+.guide-desktop .branch-tour{position:absolute}
+.guide-bar{display:flex;align-items:center;height:90px;gap:36px;font-weight:600}
+.guide-bar img{object-fit:contain;object-position:left;margin-right:auto}
+.guide-screen{border-radius:24px;padding:42px;background:var(--surface);height:590px}
+.guide-screen strong{display:block;font-size:27px;margin-bottom:32px}
+.guide-screen>div{display:grid;gap:100px;grid-template-columns:3fr 2fr 1fr;padding:32px 0;border-bottom:1px solid var(--line)}
+.guide-screen i{height:22px;background:var(--milk);border-radius:12px}
+.guide-desktop::before{content:"";position:absolute;inset:0;background:var(--ink);opacity:.48;pointer-events:none}
+@media(max-width:1000px){
+  .guide-columns{gap:16px}
+  .guide-fields{grid-template-columns:minmax(0,1fr)}
+  .guide-placement{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .guide-placement>div{grid-column:1/-1;justify-self:start}
+}
+@media(max-width:830px){
+  #guideEditor .page-heading{position:static}
+  .guide-columns{grid-template-columns:minmax(0,1fr)}
+  .guide-panel{padding:16px;gap:16px}
+  .guide-sidebar{position:static;gap:12px}
+  #guideSteps{max-height:190px}
+  .guide-save{justify-content:flex-start}
+  .guide-panel :is(input,textarea,select){font-size:16px}
+  .guide-arrows button{padding-inline:6px}
+}

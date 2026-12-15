@@ -10,17 +10,35 @@
   <section class="panel"><h2>Методы</h2>
     <div class="users-table-container"><table class="users-table"><thead><tr><th>Метод</th><th>Путь от /api/v1</th><th>Право</th></tr></thead>
     <tbody><tr><td>GET</td><td><code>/reviews</code></td><td>{{ scopes.reviews }}</td></tr>
+    <tr><td>POST</td><td><code>/branches/{id}/clients/lookup</code></td><td>{{ scopes.client_lookup }}</td></tr>
+    <tr><td>POST</td><td><code>/calls/verify</code></td><td>{{ scopes.call_verification }}</td></tr>
     <tr><td>POST</td><td><code>/codes/sms</code></td><td>{{ scopes.system_sms }}</td></tr>
     {% for channel in ['sms','chatpush','yclients'] %}<tr><td>POST</td><td><code>/branches/{id}/codes/{{ channel }}</code></td><td>{{ scopes['branch_' + channel] }}</td></tr>{% endfor %}
     </tbody></table></div>
     <p>Подставьте числовой ID филиала GateBot вместо <code>{id}</code>. Ключ с правом на метод филиалов может выполнять его в любом филиале сервиса.</p>
   </section>
   <section class="panel"><h2>Отправить код</h2>
-    <p>Тело POST содержит один строковый параметр <code>{"phone":"&lt;номер с кодом страны&gt;"}</code>.
+    <p>Передайте <code>{"phone":"&lt;номер с кодом страны&gt;"}</code>.
     При успехе сервер вернёт HTTP 200 и JSON-строку из шести цифр, например <code>"004137"</code>. Ведущие нули значимы.</p>
     <p>Код возвращается, когда модем поставил сообщение в очередь или провайдер принял его. Срок действия и число попыток ввода ограничивает ваше приложение. Стандартный текст сообщения предусматривает пять минут.</p>
+    <p>Для своего текста добавьте <code>template</code>. Пример для всех каналов</p>
+    <p><code>{"phone":"&lt;номер&gt;","template":"Ваш код для подключения WIFI {branch_name}: {code}"}</code></p>
+    <p>Тег <code>{code}</code> обязателен в своём тексте. Вместо <code>{branch_name}</code> подставляется название филиала, у системных SMS — GateBot. Пустая строка или отсутствие поля включает системный шаблон. Лимит составляет 1024 символа до и после подстановки.</p>
     <p>Системная SMS отправляется за счёт сервиса. Части SMS с указанием филиала расходуют его квоту.
     Для сервиса рассылки нужен подключённый аккаунт филиала. Для YCLIENTS GateBot ищет точное совпадение телефона в CRM филиала и отправляет сообщение по найденному ID клиента. Сервис рассылки и YCLIENTS не расходуют SMS филиала в GateBot.</p>
+  </section>
+  <section class="panel"><h2>Проверить клиента филиала</h2>
+    <p><code>POST /branches/{id}/clients/lookup</code> · право <code>client_lookup</code></p>
+    <p>Передайте <code>{"phone":"&lt;номер&gt;"}</code>. Если в филиале есть карточка с таким телефоном, ответ будет <code>{"found":true,"name":"Анна"}</code>. Иначе вернётся <code>{"found":false}</code>. В обоих случаях HTTP 200. Проверка не зависит от действия пропуска и не обращается в CRM.</p>
+  </section>
+  <section class="panel"><h2>Подтвердить телефон входящим звонком</h2>
+    <p><code>POST /calls/verify</code> · право <code>call_verification</code></p>
+    <p><code>{"phone":"&lt;номер клиента&gt;","webhook_url":"https://example.org/calls","reference":"order-17"}</code></p>
+    <p>В ответе HTTP 202 будут <code>request_id</code>, номер модема <code>modem_phone</code>, срок <code>expires_in</code> (120 секунд), <code>expires_at</code> в UTC и ключ подписи <code>webhook_secret</code>. Можно передать свой ключ из 16–256 печатных ASCII-символов без пробелов, тогда ответ не содержит ключа. Храните его только на сервере. Поле <code>reference</code> необязательно.</p>
+    <p>Попросите клиента позвонить с указанного номера на <code>modem_phone</code>. При совпадении GateBot отправит POST на ваш публичный HTTPS-адрес (порт 443, без перенаправлений). Если звонка нет, запрос истекает без события.</p>
+    <p><code>{"event":"call_received","request_id":"…","phone":"…","modem_phone":"…","received_at":"…","reference":"order-17"}</code></p>
+    <p>Проверьте заголовок <code>X-GateBot-Signature</code> по формуле <code>sha256=</code> + HMAC-SHA256 исходных байтов тела с ключом <code>webhook_secret</code> в нижнем hex. Сверьте номер, время и ID заявки. Обработайте каждый <code>request_id</code> один раз, ответьте HTTP 2xx. При сбое возможны три повтора через 3, 15 и 60 секунд.</p>
+    <p>HTTP 409 означает, что для номера уже ожидается звонок. При 503 проверьте доступность адреса webhook и наличие свободного модема с указанным телефоном SIM, разрешёнными звонками и регистрацией в сети.</p>
   </section>
   <section class="panel"><h2>Открыть ворота по BLE-метке</h2>
     <p><code>POST /api/native/v1/gates/open</code> принимает личный токен владельца пропуска в заголовке
@@ -38,7 +56,7 @@
     <p>Ответ <code>GET /reviews</code> — JSON-массив от новых отзывов к старым. У каждой записи есть <code>id</code>, <code>branch_id</code>, название филиала <code>branch</code>, имя автора <code>author</code>, оценка <code>stars</code>, текст <code>message</code> и время <code>created</code> в ISO 8601 UTC. Без оценки <code>stars</code> равно <code>null</code>. Без комментария <code>message</code> — пустая строка.</p>
   </section>
   <section class="panel"><h2>Ограничения и ошибки</h2>
-    <p>Токен допускает заданное при создании число запросов за последние 60 секунд. Для одного телефона действует общий интервал между попытками в 60 секунд и до десяти попыток за час.</p>
+    <p>Токен допускает заданное при создании число запросов за последние 60 секунд. Для отправки кодов одному телефону действует общий интервал между попытками в 60 секунд и до десяти попыток за час.</p>
     <p>При ошибке ответ содержит JSON с полем <code>error</code>. HTTP 400 — неверные параметры, 401 — токен не принят, 403 — нет права, 404 — филиал, канал или клиент не найден, 409 — канал, квота или данные CRM не позволяют отправить сообщение.</p>
     <p>При HTTP 429 заголовок <code>Retry-After</code> сообщает время ожидания в секундах. HTTP 503 означает недоступность доставки. При <code>delivery_unknown</code> сообщение могло уйти, поэтому не повторяйте отправку автоматически.</p>
   </section>

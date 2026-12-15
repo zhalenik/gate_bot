@@ -1,7 +1,8 @@
 {% extends 'base.html' %}{% set admin_page = true %}
 {% block title %}Уведомления клиентов — GateBot{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/client-notices.css">{% endblock %}
 {% block content %}
-<main class="admin-container"><section class="admin-content">
+<main class="admin-container"><section class="admin-content notices-workspace">
   <div class="page-heading"><h1>Уведомления клиентов</h1></div>
   {% if is_super %}
   <section class="panel"><details><summary><strong>Правила отправки для всех филиалов</strong></summary>
@@ -23,7 +24,7 @@
       </form></details>{% endif %}
   </section>
   {% endif %}
-  {% if is_super and choices %}<form class="admin-form" method="get"><label class="form-group">Филиал<select name="branch_id">{% for key,label in choices.items() %}<option value="{{ key }}"{% if key == branch_id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="btn-action">Показать</button></form>{% endif %}
+  {% if is_super and choices %}<form class="admin-form panel notice-branch" method="get"><label class="form-group">Филиал<select name="branch_id">{% for key,label in choices.items() %}<option value="{{ key }}"{% if key == branch_id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="btn-action">Показать</button></form>{% endif %}
   {% if branch_id %}<section class="panel"><form method="post" class="admin-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch_id" value="{{ branch_id }}">
     <input type="hidden" name="enabled" value="{{ '0' if enabled else '1' }}">
@@ -38,16 +39,28 @@
       </form>
     </details>
   </section>{% endif %}
-  {% if branch_id %}<section class="panel"><h2>Шаблоны уведомлений</h2>{% for event, event_label in event_labels.items() %}<details><summary><strong>{{ event_label }}</strong></summary>
-    <form method="post" class="admin-form" data-pass-templates>
+  {% if branch_id %}<section class="notice-editor"><h2>Шаблоны уведомлений</h2>
+    {% for event, event_label in event_labels.items() %}
+    {% set current = notice_templates.get(event,{}) %}
+    {% set reply = event in ('desk_reply', 'ble_result') %}
+    <details class="notice-event" id="notice-{{ event }}" {% if saved_event == event %}open{% endif %}>
+    <summary><strong>{{ event_label }}</strong><small>{{ 'Свои тексты · ' ~ current|length if current else 'Стандартные' }}</small></summary>
+    <form method="post" class="admin-form" data-pass-templates data-reply="{{ '1' if reply else '0' }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="templates"><input type="hidden" name="branch_id" value="{{ branch_id }}">
       <input type="hidden" name="template_event" value="{{ event }}">
-      <p>Введите / для вставки тега. Пустое поле использует стандартный текст.</p>
-      {% for key, label in template_channels.items() %}<label class="form-group">{{ label }}
-        <textarea name="tpl_{{ key }}" rows="2" maxlength="1024" placeholder="{{ '{message}' if event in ('desk_reply','ble_result') else ('Ваш пропуск активен' if key=='push' else 'Ваш пропуск GateBot: {link}') }}">{{ notice_templates.get(event,{}).get(key,'') }}</textarea>
-      </label>{% endfor %}
-      <div data-tag-menu hidden aria-label="Вставить тег">{% for key,label in template_tags.items() %}<button class="btn-action" type="button" data-tag="{{ key }}">{{ label }}</button>{% endfor %}</div>
-      <details><summary>Подсказки по тегам</summary><dl>{% for key,label in template_tags.items() %}<dt><code>{{ '{'+key+'}' }}</code></dt><dd>{{ label }}</dd>{% endfor %}</dl></details>
+      <p class="notice-hint">Оставьте поле пустым для стандартного текста. Для вставки тега нажмите «+ Тег» или введите <kbd>/</kbd>.</p>
+      <div class="notice-channels">
+      {% for key, label in template_channels.items() %}
+        <div class="notice-channel">
+          <div class="notice-channel-name"><label for="{{ event }}-{{ key }}">{{ label }}</label>
+            <button type="button" class="btn-action" data-insert-tag aria-label="Вставить тег · {{ label }}" aria-expanded="false">+ Тег</button>
+          </div>
+          <textarea id="{{ event }}-{{ key }}" name="tpl_{{ key }}" rows="3" maxlength="1024" placeholder="{{ '{message}' if reply else ('Ваш пропуск активен' if key=='push' else 'Ваш пропуск GateBot: {link}') }}">{{ current.get(key,'') }}</textarea>
+        </div>
+      {% endfor %}
+      </div>
+      <div data-tag-menu hidden aria-label="Вставить тег">{% for key,label in template_tags.items() if key != 'message' or reply %}<button type="button" data-tag="{{ key }}">{{ label }}<code aria-hidden="true">{{ '{'+key+'}' }}</code></button>{% endfor %}</div>
+      {% if saved_event == event %}<span role="status">Шаблоны сохранены</span>{% endif %}
       <button class="btn-primary">Сохранить шаблоны</button>
     </form>
   </details>{% endfor %}</section>{% endif %}

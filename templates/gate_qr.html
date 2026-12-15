@@ -15,6 +15,7 @@
     <h2 id="qrHeading">{% if bootstrap.state == 'closed' %}Сейчас доступ закрыт{% else %}Ваш номер телефона{% endif %}</h2>
     <p id="qrDescription" class="access-description">{% if bootstrap.state == 'closed' %}{{ bootstrap.message }}{% else %}При первом входе подтвердите номер кодом из сообщения.{% endif %}</p>
     <nav id="qrBranches" class="qr-form" aria-label="Филиалы" hidden></nav>
+    <button id="qrExempt" type="button" class="qr-text-button" hidden>У меня есть доступ вне расписания</button>
     <a id="qrChangeBranch" class="qr-text-button" href="{{ request.path }}" hidden>Выбрать другой филиал</a>
     {% include 'components/branch_banner.html' %}
     <form id="qrPhoneForm" class="qr-form" {% if bootstrap.state == 'closed' %}hidden{% endif %}>

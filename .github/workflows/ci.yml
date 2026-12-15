@@ -6,13 +6,12 @@ permissions:
   contents: read
 jobs:
   tests:
-    name: Python ${{ matrix.python }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 25 || 10 }}
+    name: Python ${{ matrix.python }} on Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
         python: ['3.12', '3.13']
     env:
       PYTHONUTF8: '1'
@@ -35,3 +34,26 @@ jobs:
       - run: python scripts/scan_public_tree.py
       - run: python -m compileall -q .
       - run: python -m pytest -q
+  browser:
+    name: Chrome on Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements-dev.txt playwright==1.65.2
+      - name: Check client and administrator screens with synthetic data
+        env:
+          GATEBOT_BROWSER_TESTS: '1'
+        run: |
+          google-chrome --version
+          python -m pytest -q --tb=short tests/test_phone_contacts.py tests/test_setup_guide.py \
+            tests/test_beta5_browser.py tests/test_branch_exceptions.py::test_controls_in_browser_and_pwa \
+            tests/test_person_bot_login.py::test_telegram_main_app_launch_at_root_without_query_id_or_external_sdk \
+            tests/test_person_bot_login.py::test_embedded_menu_and_scanner_in_browser \
+            tests/test_proxy_profiles.py::test_proxy_editor_mobile_and_partial_check_cleanup

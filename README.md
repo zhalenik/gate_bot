@@ -30,7 +30,7 @@ GateBot поддерживает два способа подключения YC
 
 1. [Описание приложения и бизнес-правила](APP_DESCRIPTION.md).
 2. [Архитектура и модель данных](docs/ARCHITECTURE.md).
-3. [Запуск на Windows и порядок проверки](docs/WINDOWS.md).
+3. [Запуск контейнера на TrueNAS SCALE и обновление](docs/DEPLOYMENT.md).
 4. [Результаты аудита исходников](docs/AUDIT.md).
 5. [План этапов и критерии готовности](docs/ROADMAP.md).
 6. [Логи, диагностика и поддержка](docs/OPERATIONS.md).
@@ -42,27 +42,11 @@ GateBot поддерживает два способа подключения YC
 
 Новое в `alpha.3`: регистрация без CRM и внешнего ID, проверка прав YCLIENTS при входе по логину/паролю, упрощённое подключение ChatPush, [постоянные QR конкретных ворот](docs/GATE_QR.md) с запоминанием подтверждённого телефона, журнал всех исходящих SMS включая коды. Старые филиалы сохраняют режим YCLIENTS и прежние ссылки.
 
-## Быстрый запуск на Windows
+## Бета-тестирование на сервере
 
-**Для Cursor и готового приватного пакета с реальными токенами:**
-[пошаговая инструкция CURSOR_WINDOWS.md](docs/CURSOR_WINDOWS.md).
-В этом случае используйте существующие `.env` и приватное состояние `data/`, без создания демо
-и без копирования `.env.example` поверх готового файла. После SQL-миграции прежние JSON — резервные исходники, настройки меняются через приложение.
+На Windows редактируем исходники и работаем с Git. GitHub Actions выполняет проверки на Ubuntu и публикует образ для `linux/amd64` в GHCR при изменениях приложения в `main`. Бета-тестирование проходит в контейнере на TrueNAS SCALE за Nginx Proxy Manager.
 
-Нужен Python 3.12 или 3.13. Команды выполняются в PowerShell в каталоге репозитория.
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-.\.venv\Scripts\python.exe manage.py init-demo
-.\.venv\Scripts\python.exe admin.py --username owner --super
-.\.venv\Scripts\python.exe run.py
-```
-
-Пароль администратора вводится в терминале; он не появляется в команде или исходниках. Интерфейс: `http://127.0.0.1:5000/admin/login`. Команда `init-demo` выводит персональную ссылку демонстрационного клиента. Демо использует вымышленные номера и `GATE_DRY_RUN=true`.
-
-Не выполняйте `Copy-Item` поверх уже заполненного `.env`. Для проверки реальных ботов добавьте их токены локально и включайте по одному согласно [инструкции](docs/WINDOWS.md).
+Для обновления используйте тег проверенной сборки в [YAML для TrueNAS](examples/truenas.example.yaml). Сохраните существующие приватные настройки, тома с данными и ключи шифрования. [Инструкция по обновлению и проверке](docs/DEPLOYMENT.md).
 
 ## Основные ограничения и гарантии
 
@@ -79,14 +63,7 @@ Copy-Item .env.example .env
 
 ## Проверки
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe scripts/scan_public_tree.py
-.\.venv\Scripts\python.exe manage.py doctor
-```
-
-Тесты используют отдельное временное состояние и запрещают внешние сетевые соединения; локальные служебные соединения `asyncio` разрешены. CI запускает их на Windows и Linux с Python 3.12/3.13. `doctor` не делает запросов к сервисам и не обращается к модему.
+В [GitHub Actions](https://github.com/zhalenik/gate_bot/actions) есть два прогона на Ubuntu с Python 3.12 и 3.13 и отдельные проверки интерфейса в Chrome на Ubuntu. Тесты используют временную базу и подменяют внешние сервисы и модем. Проверки контейнера включают запуск на пустых томах и перезапуск через кабинет.
 
 ## Данные и секреты
 

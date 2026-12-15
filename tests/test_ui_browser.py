@@ -1,6 +1,6 @@
 """Real-browser UI regressions with synthetic local state and mocked hardware."""
 import os
-from pathlib import Path
+import shutil
 import threading
 
 import pytest
@@ -14,17 +14,19 @@ pytestmark = pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', 
 def browser_ui(web, tmp_path, monkeypatch):
     import sim800c
     monkeypatch.setattr(sim800c,'_queue',sim800c.CallQueue(enabled=False,dry_run=True))
-    playwright=pytest.importorskip('playwright.sync_api')
-    executable=next((p for p in (Path('C:/Program Files/Google/Chrome/Application/chrome.exe'),Path('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe')) if p.exists()),None)
-    if executable is None:pytest.skip('Chrome/Edge not installed')
+    if os.environ.get('GATEBOT_BROWSER_TESTS') != '1':
+        pytest.skip('Opt-in browser acceptance')
+    from playwright import sync_api as playwright
+    executable=shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chromium-browser')
     from werkzeug.serving import make_server
     server=make_server('127.0.0.1',0,web.app)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     origin='http://127.0.0.1:'+str(server.server_port)
     try:
         with playwright.sync_playwright() as p:
-            browser=p.chromium.launch(executable_path=str(executable),headless=True,args=['--disable-background-networking','--disable-component-update','--no-first-run'])
+            browser=p.chromium.launch(executable_path=executable,headless=True,args=['--disable-background-networking','--disable-component-update','--no-first-run'])
             page=browser.new_page(viewport={'width':1360,'height':900})
+            page.context.route('**/*',lambda route:route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
             yield page,origin,playwright.expect,errors
             assert not errors

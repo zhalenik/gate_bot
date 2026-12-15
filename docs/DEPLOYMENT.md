@@ -1,6 +1,6 @@
 # Контейнер, TrueNAS и Nginx Proxy Manager
 
-Первичная приёмка выполняется на Windows в polling. Образ `gatebot:0.2.0-alpha.14` собран локально для `linux/amd64`; запуск на конкретном TrueNAS, домен и доставка Push принимаются отдельно. Публикация в GHCR настроена workflow `.github/workflows/publish-image.yml`: push в `main` при изменении Docker-контекста и ручной `workflow_dispatch` собирают linux/amd64 образ. Фактический успешный push и права доступа пакета необходимо проверить на странице Actions/Packages. До подтверждения успешной сборки не считать образ доступным.
+Бета-тестирование проходит в Linux-контейнере на TrueNAS SCALE. Windows используется только для редактирования и Git. GitHub Actions на Ubuntu проверяет приложение и собирает образ для `linux/amd64`. Публикацию в GHCR запускает `.github/workflows/publish-image.yml` при изменении Docker-контекста в `main` или через `workflow_dispatch`. После успешной сборки владелец обновляет контейнер отдельно.
 
 ## Испытания на bot.zhvakin.space
 

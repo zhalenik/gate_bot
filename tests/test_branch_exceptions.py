@@ -146,11 +146,17 @@ def test_controls_in_browser_and_pwa(hours_web,browser_ui):
         page.get_by_role('button',name='Сохранить',exact=True).click()
     assert saved.value.status==200
     page.goto(origin+'/admin/settings#notifications')
+    # Before the settings request completes the disabled switch is unchecked.
+    # Playwright's uncheck() would therefore finish without sending a change.
+    sharing = page.locator('#settingsSharing')
+    expect(sharing).to_be_enabled()
+    expect(sharing).to_be_checked()
     with page.expect_response('**/branches/12/notification-settings') as saved:
-        page.locator('#settingsSharing').uncheck()
+        sharing.uncheck()
     assert saved.value.status==200
     page.reload()
-    expect(page.locator('#settingsSharing')).not_to_be_checked()
+    expect(sharing).to_be_enabled()
+    expect(sharing).not_to_be_checked()
     page.goto(origin+'/pwa/'+site.token_a+'/gate')
     expect(page.locator('[data-desk-share]')).to_have_count(0)
     expect(page.locator('.button-gate')).to_be_enabled()

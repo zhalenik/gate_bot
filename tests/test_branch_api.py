@@ -1,5 +1,6 @@
 """Authentication at both the cabinet and server API edges. All transports stay offline."""
 import os
+import sqlite3
 from unittest.mock import Mock
 
 import pytest
@@ -16,6 +17,19 @@ MANAGE = '/admin/api/branch-tokens'
 LOOKUP = '/api/v1/clients/lookup'
 LOCAL = '+70000000101'
 OTHER = '+70000000202'
+
+
+def test_legacy_token_migration_preserves_owner_scope_and_counters():
+    from service_api import prepare
+    with sqlite3.connect(':memory:') as db:
+        db.execute("""CREATE TABLE service_api_tokens (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, digest TEXT UNIQUE, scopes TEXT,
+          rate_limit INTEGER, created REAL, requests INTEGER, last_used REAL)""")
+        db.execute("INSERT INTO service_api_tokens VALUES (1,'old','test','reviews',20,10,7,30)")
+        prepare(db)
+        prepare(db)
+        assert db.execute('SELECT digest,scopes,requests,branch_id,yc_lookup FROM service_api_tokens').fetchone() == (
+            'test','reviews',7,None,0)
 
 
 def issue(api, csrf, scopes=('client_lookup',), **extra):

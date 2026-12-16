@@ -204,7 +204,7 @@ def create_blueprint(provider):
         actor = services['auth'].get_current_admin()
         if not actor:
             abort(401)
-        branches, branch_id, connected = {}, None, False
+        branches, branch_id, connected, branch_name = {}, None, False, None
         scopes = BRANCH_SCOPES if scoped else SCOPES
         with identity.product.connect() as db:
             prepare(db)
@@ -215,6 +215,7 @@ def create_blueprint(provider):
                         return render_template('admin/api-branches.html', admin_page=True, is_super=True, branches=branches)
                 branch_id = branch_scope(services, db)
                 branch = read_document(db, 'branches.json')[branch_id]
+                branch_name = branch.get('name')
                 connected = crm_connected(services['yclients_client_sync'], db, branch_id, branch)
             tokens = [dict(row) for row in db.execute(
                 'SELECT id,name,scopes,rate_limit,created,requests,last_used,yc_lookup FROM service_api_tokens WHERE branch_id IS ? ORDER BY id DESC',
@@ -224,7 +225,7 @@ def create_blueprint(provider):
             token['last_used'] = iso(token['last_used'])
         return render_template('admin/service-api.html', admin_page=True, is_super=actor['is_super'], tokens=tokens,
                                personal_tokens=[] if scoped else identity.people.token_list(), scopes=scopes,
-                               branch_id=branch_id, branch_name=branches.get(branch_id), crm_connected=connected)
+                               branch_id=branch_id, admin_branch_name=branch_name, crm_connected=connected)
 
     @bp.get('/admin/service-api/guide')
     def guide():

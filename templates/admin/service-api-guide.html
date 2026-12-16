@@ -3,7 +3,7 @@
 {% block head %}<link rel="stylesheet" href="/static/css/api-access.css">{% endblock %}
 {% block content %}
 <main class="admin-container"><section class="admin-content api-access">
-  <div class="page-heading"><h1>Документация API</h1><a href="{{ url_for('service_api.manage') }}">Управление токенами</a></div>
+  <div class="page-heading"><h1>Документация API</h1><a href="{{ url_for('service_api.manage', scoped=False) }}">Управление токенами</a></div>
   <section class="panel"><h2>Подключение</h2>
     <p>Отправляйте запросы со своего сервера по HTTPS. Базовый путь <code>/api/v1</code>.
     Передавайте токен в заголовке <code>Authorization: Bearer &lt;токен&gt;</code>. Для POST укажите <code>Content-Type: application/json</code>.</p>

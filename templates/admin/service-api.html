@@ -1,15 +1,23 @@
 {% extends 'base.html' %}
-{% block title %}API GateBot{% endblock %}
+{% block title %}{{ 'API-доступ' if branch_id else 'API GateBot' }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/api-access.css">{% endblock %}
 {% block content %}
-<main class="admin-container"><section class="admin-content">
-  <div class="page-heading"><h1>API GateBot</h1><a href="{{ url_for('service_api.guide') }}">Документация API</a></div>
+<main class="admin-container"><section class="admin-content api-access">
+  <div class="page-heading"><h1>{{ 'API-доступ' if branch_id else 'API GateBot' }}</h1>
+    {% if branch_name %}<a href="/admin/branch-api">{{ branch_name }} · Сменить филиал</a>{% endif %}
+    <a href="{{ '#branchApiGuide' if branch_id else url_for('service_api.guide') }}">Документация API</a></div>
   <section class="panel"><h2>Новый токен</h2>
-    <form id="apiTokenForm" class="admin-form">
+    <form id="apiTokenForm" class="admin-form" data-api="{{ '/admin/api/branch-tokens' if branch_id else '/admin/api/service-tokens' }}" data-branch="{{ branch_id or '' }}">
       <label class="form-group">Название интеграции<input name="name" maxlength="100" required></label>
       <label class="form-group">Лимит запросов в минуту<input name="rate" type="number" min="1" max="600" value="30" required></label>
-      <fieldset><legend>Права токена</legend>{% for key,title in scopes.items() %}
+      <fieldset class="api-scopes"><legend>Права токена</legend>{% for key,title in scopes.items() %}
         <label class="checkbox-label"><input type="checkbox" name="scope" value="{{ key }}">{{ title }}</label>{% endfor %}
       </fieldset>
+      {% if crm_connected %}
+      <label class="checkbox-label api-lookup"><input type="checkbox" role="switch" name="yc_lookup" disabled>
+        Проверка телефона и имени клиента в подключённом филиале YCLIENTS</label>
+      <small>Для токена с правом проверки телефона поиск охватит клиентов и сотрудников YCLIENTS.</small>
+      {% endif %}
       <button class="btn-primary">Создать токен</button>
     </form>
     <div id="apiTokenResult" hidden><label class="form-group">Скопируйте токен сейчас<input id="apiTokenValue" readonly autocomplete="off" spellcheck="false"></label>
@@ -19,10 +27,16 @@
   </section>
   <section class="panel"><h2>Токены интеграций</h2><div class="users-table-container"><table class="users-table">
     <thead><tr><th>Название</th><th>Права</th><th>Лимит в минуту</th><th>Запросов</th><th>Последний запрос</th><th></th></tr></thead>
-    <tbody id="apiTokens">{% for token in tokens %}<tr><th scope="row">{{ token.name }}</th><td>{{ token.permissions|join(', ') }}</td>
+    <tbody id="apiTokens">{% for token in tokens %}<tr><th scope="row">{{ token.name }}</th><td>{{ token.permissions|join(', ') }}
+      {% if crm_connected and 'client_lookup' in token.scopes.split(',') %}
+      <label class="checkbox-label api-lookup"><input type="checkbox" role="switch" data-lookup="{{ token.id }}" {% if token.yc_lookup %}checked{% endif %}>Поиск в YCLIENTS</label>
+      {% endif %}</td>
       <td>{{ token.rate_limit }}</td><td>{{ token.requests }}</td><td>{% if token.last_used %}<time datetime="{{ token.last_used }}">{{ token.last_used }}</time>{% else %}—{% endif %}</td>
       <td><button type="button" data-revoke="{{ token.id }}" class="btn-danger">Отозвать</button></td></tr>{% endfor %}</tbody>
   </table></div></section>
+  {% if branch_id %}
+  {% include 'admin/_branch-api-guide.html' %}
+  {% else %}
   <section class="panel"><h2>Личные токены приложения</h2>
     <form class="admin-form" id="personalTokenForm"><label>Телефон зарегистрированного пользователя<input type="tel" name="phone" required autocomplete="off"></label>
       <button class="btn-action" type="submit">Выпустить личный токен</button></form>
@@ -33,6 +47,7 @@
       <td>{{ item.token_hint or 'Активен' }}</td><td>{{ item.token_issued_at|person_date }}</td></tr>
     {% else %}<tr><td colspan="3">Действующих личных токенов пока нет.</td></tr>{% endfor %}
     </tbody></table></div></section>
+  {% endif %}
 </section></main>
 {% endblock %}
 {% block scripts %}<script src="/static/js/service-api.js"></script>{% endblock %}

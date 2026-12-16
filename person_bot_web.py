@@ -4,7 +4,7 @@ from io import BytesIO
 import qrcode
 from flask import Blueprint, Response, jsonify, redirect, render_template, request, session
 
-from person_bot_auth import DISPLAY, EXPIRED
+from person_bot_auth import DISPLAY, EXPIRED, client_bot_urls
 
 
 def blueprint(provider):
@@ -54,7 +54,8 @@ def blueprint(provider):
                 return jsonify(pending=True), 202
             login_person(phone)
             return jsonify(url='/person/profile' if previous else '/person')
-        return page('wait', label=DISPLAY[saved['platform']], bot_url=saved['url'])
+        return page('wait', label=DISPLAY[saved['platform']],
+                    bot_url=saved['url'] if saved['platform'] in client_bot_urls() else None)
 
     @bp.route('/person/bot/enter', methods=['GET', 'POST'])
     def enter():

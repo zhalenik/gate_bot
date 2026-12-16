@@ -75,9 +75,16 @@ def test_branch_journal_scope_content_pause_and_resume(preferences_web,monkeypat
         for branch,message,token in [('12','Branch example',web.token_a),('123','Other example',web.token_b)]:
             n._enqueue('snapshot:'+branch,'client','access_granted',branch,'email','sample@example.invalid',
                        {'token':token,'text':message+' /opn/'+token},db)
-    view=browser.get(page)
+    settings=browser.get(page)
+    assert settings.status_code==200 and 'Шаблоны уведомлений' in settings.text
+    assert 'Branch example' not in settings.text and 'История отправки' not in settings.text
+    journal='/admin/client-delivery'
+    view=browser.get(journal)
     assert view.status_code==200 and 'Branch example' in view.text and 'Other example' not in view.text
+    assert 'Очередь отправки уведомлений' in view.text and 'История отправки' in view.text
+    assert 'Шаблоны уведомлений' not in view.text and 'Очистить очередь' not in view.text
     assert web.token_a in view.text and web.token_b not in view.text
+    assert browser.get(journal+'?branch_id=123').status_code==403
     assert browser.get(page+'?branch_id=123').status_code==403
     def toggle(branch,enabled):
         return browser.post(page,data={'csrf_token':csrf,'branch_id':branch,'enabled':enabled})
@@ -143,9 +150,11 @@ def test_queue_controls_scoped_and_event_selection(preferences_web):
     csrf = login(browser,'tenant-a')
     url = '/admin/client-notices'
     def save(action, **fields):
-        return browser.post(url, data={'csrf_token':csrf,'action':action,**fields})
+        destination = '/admin/client-delivery' if action == 'clear_queue' else url
+        return browser.post(destination, data={'csrf_token':csrf,'action':action,**fields})
     assert save('queue_policy',minutes='5').status_code==403
-    assert save('clear_queue').status_code==403
+    assert save('clear_queue',confirm='all').status_code==403
+    assert browser.post(url, data={'csrf_token':csrf, 'action':'clear_queue'}).status_code==403
     assert save('events',branch_id='123').status_code==403
     assert save('events',branch_id='12',events=['desk_reply']).status_code==302
     with notices.store.connect() as db:
@@ -157,7 +166,9 @@ def test_queue_controls_scoped_and_event_selection(preferences_web):
     csrf = login(browser,'super')
     assert save('queue_policy',minutes='0').status_code==400
     assert save('queue_policy',minutes='10',events=['ble_result','desk_reply']).status_code==302
-    assert save('clear_queue').status_code==302
+    assert save('clear_queue').status_code==400
+    assert 'Очистить очередь во всех филиалах' in browser.get('/admin/client-delivery').text
+    assert save('clear_queue',confirm='all').status_code==302
     with notices.store.connect() as db:
         assert queue_policy(db)['minutes']==10
         states=dict(db.execute('SELECT id,state FROM message_outbox WHERE id IN (?,?,?)',(pending,other,admin)))
@@ -165,6 +176,40 @@ def test_queue_controls_scoped_and_event_selection(preferences_web):
         replay=notices._enqueue('pending','desk_reply','desk_reply','12','telegram','test',{'text':'test'},db)
         assert db.execute('SELECT state FROM message_outbox WHERE id=?',(replay,)).fetchone()[0]=='cancelled'
     assert not notices._authorize_queued_sms('test',{'event':'manual_pass','queued_at':time.time()})
+
+
+def test_delivery_filters_include_direct_notices_and_preserve_scope_in_office(preferences_web):
+    web, identity = preferences_web
+    identity.attach_console_account('tenant-a', '+15550100901')
+    notices = web.module.product_services().notifications
+    with notices.store.connect() as db:
+        notices._enqueue('desk', 'desk_reply', 'desk_reply', '12', 'telegram', 'test',
+                         {'text':'Waiting for Telegram'}, db)
+        notices._enqueue('admin', 'admin', 'access_changed', '12', 'email', 'test',
+                         {'text':'Internal notification'}, db)
+        for key, branch, state in [('foreign','123','queued'), ('waiting','12','queued'), ('broken','12','failed')]:
+            payload = notices._encrypt({'text':'Direct ' + key, 'target':'test'})
+            db.execute('INSERT INTO message_effects VALUES(?,?,NULL,1)', (key, state))
+            db.execute('INSERT INTO client_direct_notices VALUES(?,?,"sms",?,1)', (key, branch, payload))
+    browser = web.app.test_client()
+    csrf = login(browser, 'tenant-a')
+    for cabinet in ('admin', 'office'):
+        journal = '/' + cabinet + '/client-delivery'
+        waiting = browser.get(journal + '?status=waiting')
+        assert waiting.status_code == 200 and '<strong>2</strong>' in waiting.text
+        assert 'Waiting for Telegram' in waiting.text and 'Direct waiting' in waiting.text
+        assert all(text not in waiting.text for text in ('Internal notification','Direct foreign','Direct broken'))
+        errors = browser.get(journal + '?status=errors')
+        assert 'Direct broken' in errors.text and 'Direct waiting' not in errors.text
+        assert browser.get(journal + '?status=invalid').status_code == 400
+        assert browser.get(journal + '?branch_id=123').status_code == 403
+    settings = '/office/client-notices'
+    assert 'Шаблоны уведомлений' in browser.get(settings).text
+    assert browser.post(settings, data={'csrf_token':csrf,'branch_id':'123','enabled':'0'}).status_code == 403
+    saved = browser.post(settings, data={'csrf_token':csrf,'branch_id':'12','enabled':'0'})
+    assert saved.status_code == 302 and saved.location.startswith(settings)
+    assert 'Рассылка филиала приостановлена' in browser.get('/office/client-delivery').text
+    assert not web.calls
 
 
 @pytest.mark.parametrize(('user','phone'), [('north','+15550100888'),('owner','+15550100999')])

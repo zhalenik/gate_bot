@@ -10,6 +10,7 @@ from identity_service import ADMIN_EVENTS
 
 PAGES = {'clients':'admin/users.html','new-client':'admin/create-link.html','guest':'admin/temp-link.html',
          'notifications':'admin/notifications.html','settings':'identity/page.html','billing':'office/page.html',
+         'client-notices':'admin/client-notices.html','client-delivery':'admin/client-delivery.html',
          'messages':'office/page.html','help':'office/page.html'}
 
 def handle_push(office, action, *, desktop=False):
@@ -40,6 +41,7 @@ def create_blueprint(provider):
     mobile_sections = {
         '/admin/users':'clients', '/admin/add-user':'new-client', '/admin/create-link':'new-client',
         '/admin/temp-link':'guest', '/admin/client-messages':'messages', '/admin/notifications':'notifications',
+        '/admin/client-notices':'client-notices', '/admin/client-delivery':'client-delivery',
         '/admin/notification-settings':'settings', '/admin/subscription':'billing', '/admin/help':'help',
     }
 
@@ -63,7 +65,8 @@ def create_blueprint(provider):
             # Older console accounts can use the full cabinet before attaching a phone.
             if not admin.get('person_id') and not services['service'].web_admin(session['admin_username']).get('person_id'):
                 return
-            params = {key:request.args[key] for key in ('thread','page','resource') if key in request.args}
+            keys = ('page','status','branch_id','saved') if section in ('client-notices', 'client-delivery') else ('thread','page','resource')
+            params = {key:request.args[key] for key in keys if key in request.args}
             return redirect(url_for('office.page', section=section, **params))
 
     @bp.get('/manifest.webmanifest')
@@ -106,11 +109,19 @@ def create_blueprint(provider):
     @bp.errorhandler(ValueError)
     def invalid(error):return jsonify(message=str(error)),400
 
+    @bp.post('/client-notices')
+    def update_client_notices():
+        from client_notice_views import settings
+        return settings(provider(), office=True)
+
     @bp.get('/')
     @bp.get('/<section>')
     def page(section='clients'):
         if section not in PAGES:abort(404)
         services = provider()
+        if section in ('client-notices', 'client-delivery'):
+            from client_notice_views import delivery, settings
+            return (delivery if section == 'client-delivery' else settings)(services, office=True)
         identity = services['service']
         username=session['admin_username']
         admin=identity.web_admin(username)
@@ -120,7 +131,7 @@ def create_blueprint(provider):
                    'admin_branch_id':int(branch.branch_id)}
         if section=='settings':
             prefs=identity.admin_preferences(username)
-            options.update(title='Настройки уведомлений',kind='admin_preferences',branches=[],
+            options.update(title='Мои уведомления',kind='admin_preferences',branches=[],
                            bootstrap={'preferences':prefs,'events':[e for e in ADMIN_EVENTS if e in prefs['events']]})
         if section=='billing':
             resource=request.args.get('resource','calls')

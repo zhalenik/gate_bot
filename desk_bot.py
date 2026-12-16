@@ -4,7 +4,7 @@ import re
 import time
 import uuid
 
-from link_manager import access_is_active
+from link_manager import access_is_active, sharing_allowed
 from identity_service import valid_phone
 from storage import config
 
@@ -26,7 +26,7 @@ def client_actions(workflow, platform, user_id, branch_id=None):
             continue
         key=client_key(token)
         actions.append({'label':'Обратиться к администратору · '+branch.name,'callback':'x:contact:'+key})
-        if branch.enabled and branch.sharing_enabled and access_is_active(data):
+        if branch.enabled and sharing_allowed(branch.sharing_enabled, data) and access_is_active(data):
             actions.append({'label':'Поделиться ссылкой · '+branch.name,'callback':'x:share:'+key})
     return actions
 
@@ -54,7 +54,7 @@ def handle(workflow, platform, user, value):
             return {'text':'\n'.join(numbers) or 'Номер пока не указан','actions':[back]}
         if kind in {'share','gate'}:
             if not state['sharing_enabled']:
-                raise PermissionError('В этом филиале нельзя делиться ссылкой')
+                raise PermissionError('Для этого пропуска нельзя создать гостевую ссылку')
             if not state['active']:
                 raise PermissionError('Для передачи ссылки нужен действующий пропуск')
             nonce=uuid.uuid4().hex[:20]
@@ -128,7 +128,7 @@ def input_message(workflow, platform, user, dialog, text):
         state=workflow.access.desk.client_view(token)
         if not state['sharing_enabled']:
             workflow._set(platform,user,{})
-            raise PermissionError('В этом филиале нельзя делиться ссылкой')
+            raise PermissionError('Для этого пропуска нельзя создать гостевую ссылку')
     if phase=='guest_phone':
         dialog={**dialog,'phone':valid_phone(text),'phase':'guest_send'}
         if not state['share_delivery']:

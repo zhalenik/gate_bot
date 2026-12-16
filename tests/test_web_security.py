@@ -246,7 +246,7 @@ def test_gate_authorization_is_rechecked_on_every_post(web):
     assert len(web.calls) == 1
 
 
-def test_access_page_hides_gate_phone_escapes_name_and_uses_real_bot_links(web):
+def test_access_page_hides_gate_phone_escapes_name_and_uses_real_bot_links(web, healthy_bots):
     web.links.update_user(web.token_a, {"user_name": '<img src=x onerror="alert(1)">'})
     client = web.app.test_client()
     response = client.get("/opn/" + web.token_a)

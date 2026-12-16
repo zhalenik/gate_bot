@@ -8,7 +8,8 @@
   <div class="person-actions">
     <a href="{{ url_for('person.sms') }}" class="btn-primary">Подтвердить номер по SMS</a>
     {% set action = 'Зарегистрироваться через ' if registering else 'Войти через ' %}
-    {{ bot_button('telegram',action+'Telegram') }}{{ bot_button('max',action+'MAX') }}
+    {% if 'telegram' in available_bots %}{{ bot_button('telegram',action+'Telegram') }}{% endif %}
+    {% if 'max' in available_bots %}{{ bot_button('max',action+'MAX') }}{% endif %}
   </div>
 {% elif step=='phone' %}
   <h1 id="personTitle">{{ 'Регистрация по SMS' if registering else 'Вход по SMS' }}</h1>

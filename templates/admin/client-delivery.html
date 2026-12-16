@@ -1,0 +1,85 @@
+{% extends 'base.html' %}{% set admin_page = true %}
+{% block title %}Отправки клиентам — GateBot{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/client-notices.css">{% endblock %}
+{% macro journal_url(status, number=1) -%}
+  {{ url_for('office.page', section='client-delivery', status=status, page=number) if office else
+     url_for('client_delivery_page', branch_id=branch_id, status=status, page=number) }}
+{%- endmacro %}
+{% block content %}
+<main class="admin-container"><section class="admin-content notices-workspace">
+  {% include 'admin/_notice-heading.html' %}
+  <section class="delivery-queue">
+    <h2>Очередь отправки уведомлений</h2>
+    {% if branch_id %}
+    <div class="delivery-count">
+      <strong>{{ waiting }}</strong>
+      <div>
+        <p>Ожидают отправки{% if is_super %} в выбранном филиале{% endif %}</p>
+        {% if not system_enabled %}<small>Отправка отключена в сервисе</small>
+        {% elif not enabled %}<small>Рассылка филиала приостановлена</small>{% endif %}
+      </div>
+      <a class="btn-action" href="{{ journal_url('waiting') }}#history">Показать очередь</a>
+    </div>
+    {% endif %}
+    {% if is_super %}
+    <div class="delivery-global">
+      <p>Ожидают во всех филиалах · <strong>{{ total_waiting }}</strong></p>
+      {% if total_waiting %}
+      <details>
+        <summary>Очистить очередь во всех филиалах</summary>
+        <form method="post" class="admin-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="clear_queue">
+          {% if branch_id %}<input type="hidden" name="branch_id" value="{{ branch_id }}">{% endif %}
+          <p>Все ожидающие уведомления будут отменены. История сохранится.</p>
+          <button class="btn-action btn-danger" name="confirm" value="all">Отменить отправку во всех филиалах</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+  {% if branch_id %}
+  <section id="history" class="delivery-journal">
+    <div class="delivery-toolbar">
+      <h2>История отправки</h2>
+      <nav class="delivery-filter" aria-label="Статус отправки">
+        {% for key, option in filters.items() %}
+        <a href="{{ journal_url(key) }}#history"{% if selected == key %} aria-current="page"{% endif %}>{{ option[0] }}</a>
+        {% endfor %}
+      </nav>
+      <a class="btn-action" href="{{ journal_url(selected, page) }}">Обновить</a>
+    </div>
+    {% set channels = {'sms':'СМС','push':'Push','email':'Email','chatpush':'Сервис рассылки','yclients':'YCLIENTS','telegram':'Telegram Bot','max':'MAX Bot'} %}
+    {% set states = {
+      'pending':'Ожидает отправки', 'queued':'В очереди', 'sending':'Отправляется',
+      'submitting_sms':'Отправляется', 'expired':'Истёк срок отправки', 'cancelled':'Отменено',
+      'accepted':'Принято сервисом', 'sent':'Отправлено', 'success':'Отправлено',
+      'network_accepted':'Принято оператором', 'skipped':'Пропущено', 'failed':'Ошибка',
+      'error':'Ошибка', 'unknown':'Результат неизвестен', 'dry_run':'Тест без отправки'
+    } %}
+    {% for item in items %}
+    <article class="delivery-record">
+      <div class="delivery-recipient">
+        <strong>{{ item.recipient or channels.get(item.channel, item.channel) }}</strong>
+        <div>{% if item.recipient %}{{ channels.get(item.channel, item.channel) }} · {% endif %}<time>{{ item.time }}</time></div>
+      </div>
+      <div class="delivery-message">
+        {% if item.event %}<small>{{ item.event }}</small>{% endif %}
+        <p>{{ item.text }}</p>
+      </div>
+      <span class="delivery-badge" data-state="{{ item.state }}">{{ states.get(item.state, 'Результат неизвестен') }}</span>
+    </article>
+    {% else %}
+    <p class="delivery-empty">{{ 'На этой странице нет записей.' if page > 1 else 'Нет сообщений в очереди.' if selected == 'waiting' else 'Ошибок отправки нет.' if selected == 'errors' else 'Исходящих уведомлений пока нет.' }}</p>
+    {% endfor %}
+    {% if page > 1 or has_next %}
+    <nav class="notice-actions" aria-label="Страницы истории">
+      {% if page > 1 %}<a class="btn-action" href="{{ journal_url(selected, page-1) }}#history">Новее</a>{% endif %}
+      <span>Страница {{ page }}</span>
+      {% if has_next %}<a class="btn-action" href="{{ journal_url(selected, page+1) }}#history">Старее</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  {% endif %}
+</section></main>
+{% endblock %}

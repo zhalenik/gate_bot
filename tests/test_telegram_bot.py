@@ -44,7 +44,7 @@ def incoming(*, contact=None, text="", chat_type="private", callback=None, callb
     )
     return SimpleNamespace(
         effective_user=SimpleNamespace(id=77, is_bot=False),
-        effective_chat=SimpleNamespace(type=chat_type), effective_message=message,
+        effective_chat=SimpleNamespace(type=chat_type, id=77), effective_message=message,
         callback_query=query,
     )
 
@@ -131,6 +131,75 @@ def test_clear_chat_includes_recent_messages_only_in_current_private_dialog(bot)
     assert not bot.state.recent_chat_messages(bot.namespace,'77')
     assert bot.state.recent_chat_messages(bot.namespace,'88')==[12]
     update.effective_message.reply_text.assert_awaited_once()
+
+
+def test_clear_command_replaces_menu_once_and_preserves_later_notifications(bot):
+    import time
+    now = time.time()
+    bot.bot = SimpleNamespace(delete_messages=AsyncMock())
+    bot.state.set_checkpoint(bot.namespace, 'menu:77', {'message_id': 9})
+    for mid in (9, 11):
+        bot.state.track_chat_message(bot.namespace, '77', mid, now)
+    bot.state.track_chat_message('telegram:other', '77', 9, now)
+    photo = incoming()
+    photo.effective_message.message_id = 8
+    asyncio.run(bot.remember_message(photo, None))
+    photo.effective_message.reply_text.assert_not_awaited()
+    command = incoming(text='/clear')
+    command.effective_message.message_id = 10
+    command.effective_message.reply_text.return_value = SimpleNamespace(message_id=12)
+    asyncio.run(bot.on_clear(command, None))
+    bot.bot.delete_messages.assert_awaited_once_with(chat_id=77, message_ids=[10, 9, 8])
+    command.effective_message.reply_text.assert_awaited_once()
+    assert bot.state.get_checkpoint(bot.namespace, 'menu:77')['message_id'] == 12
+    assert bot.state.recent_chat_messages(bot.namespace, '77') == [12, 11]
+    assert bot.state.recent_chat_messages('telegram:other', '77') == [9]
+
+
+@pytest.mark.parametrize('case', ['group', 'foreign', 'forward', 'via_bot'])
+def test_clear_ignores_non_direct_commands(bot, case):
+    bot.bot = SimpleNamespace(delete_messages=AsyncMock())
+    command = incoming(text='/clear')
+    command.effective_message.message_id = 30
+    if case == 'group':
+        command.effective_chat.type = 'group'
+    elif case == 'foreign':
+        command.effective_chat.id = 88
+    elif case == 'forward':
+        command.effective_message.forward_origin = object()
+    else:
+        command.effective_message.via_bot = object()
+    asyncio.run(bot.on_clear(command, None))
+    bot.bot.delete_messages.assert_not_awaited()
+    command.effective_message.reply_text.assert_not_awaited()
+
+
+def test_clear_batches_and_obeys_retry_after_and_dice_window(bot, monkeypatch):
+    import time
+    from telegram.error import RetryAfter
+    now = time.time()
+    monkeypatch.setattr(time, 'time', lambda: now)
+    bot.bot = SimpleNamespace(delete_messages=AsyncMock(side_effect=[RetryAfter(120), True, True]))
+    for mid in range(1, 101):
+        bot.state.track_chat_message(bot.namespace, '77', mid, now)
+    dice = incoming()
+    dice.effective_message.message_id = 101
+    dice.effective_message.dice = object()
+    asyncio.run(bot.remember_message(dice, None))
+    command = incoming(text='/clear')
+    command.effective_message.message_id = 102
+    command.effective_message.reply_text.return_value = SimpleNamespace(message_id=103)
+    asyncio.run(bot.on_clear(command, None))
+    first = bot.bot.delete_messages.await_args.kwargs['message_ids']
+    assert first[0] == 102 and 101 not in first and len(first) == 100
+    now += 90
+    assert not bot.state.due_cleanup(bot.namespace, 100)
+    now += 35
+    asyncio.run(bot.refresh_menus())
+    asyncio.run(bot.refresh_menus())
+    assert bot.state.recent_chat_messages(bot.namespace, '77') == [103, 101]
+    now += 24 * 3600
+    assert bot.state.due_cleanup(bot.namespace, 100) == {'77': [101]}
 
 
 def test_gate_callback_delegates_exact_scope_and_persists_claim(bot):
@@ -330,6 +399,8 @@ def patch_runtime(monkeypatch, tmp_path, application):
 def test_polling_lifecycle_works_in_supervisor_thread_without_signal_handlers(tmp_path, monkeypatch):
     from telegram_bot import run_polling, status
     app = fake_application()
+    handlers = []
+    app.add_handler = handlers.append
     patch_runtime(monkeypatch, tmp_path, app)
     stop = threading.Event()
     stop.set()
@@ -343,6 +414,8 @@ def test_polling_lifecycle_works_in_supervisor_thread_without_signal_handlers(tm
     thread.start()
     thread.join(timeout=10)
     assert not thread.is_alive() and errors == []
+    assert any('clear' in getattr(handler, 'commands', ()) and handler.callback.__name__ == 'on_clear'
+               for handler in handlers)
     app.updater.start_polling.assert_awaited_once()
     assert app.updater.start_polling.await_args.kwargs["drop_pending_updates"] is True
     app.shutdown.assert_awaited_once()

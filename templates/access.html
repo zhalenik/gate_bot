@@ -23,9 +23,19 @@
     {% include 'components/branch_contact.html' %}
   </section>
   <section class="pass-tools" aria-label="Управление пропуском">
+    {% set has_bots = telegram_url or max_url %}
+    {% if has_bots or copy.tools_title != appearance_copy.tools_title or copy.tools_description != appearance_copy.tools_description %}
     <h2 data-pass-copy="tools_title"{% if not copy.tools_title %} hidden{% endif %}>{{ copy.tools_title }}</h2>
+    {% endif %}
+    {% if has_bots or copy.tools_description != appearance_copy.tools_description %}
     <p data-pass-copy="tools_description"{% if not copy.tools_description %} hidden{% endif %}>{{ copy.tools_description }}</p>
-    <div class="bot-links"><a id="telegramLink" href="{{ telegram_url or '#' }}" {% if not telegram_url %}hidden{% endif %} rel="noreferrer"><span class="bot-mark">↗</span><span>Telegram<small>Открыть бота</small></span><span aria-hidden="true">›</span></a><a id="maxLink" href="{{ max_url or '#' }}" {% if not max_url %}hidden{% endif %} rel="noreferrer"><span class="bot-mark max">М</span><span>MAX<small>Открыть бота</small></span><span aria-hidden="true">›</span></a></div>
+    {% endif %}
+    {% if has_bots %}
+    <div class="bot-links">
+      {% if telegram_url %}<a id="telegramLink" href="{{ telegram_url }}" rel="noreferrer"><span class="bot-mark">↗</span><span>Telegram<small>Открыть бота</small></span><span aria-hidden="true">›</span></a>{% endif %}
+      {% if max_url %}<a id="maxLink" href="{{ max_url }}" rel="noreferrer"><span class="bot-mark max">М</span><span>MAX<small>Открыть бота</small></span><span aria-hidden="true">›</span></a>{% endif %}
+    </div>
+    {% endif %}
     <a id="preferencesLink" class="preferences-link" href="{{ preferences_url | default('#', true) }}" {% if not preferences_url | default(false) or is_temporary | default(false) %}hidden{% endif %}>Настроить уведомления <span aria-hidden="true">›</span></a>
     <a class="preferences-link" href="{{ '#' if appearance_preview else url_for('person.from_pass', token=token) }}">Личный кабинет <span aria-hidden="true">›</span></a>
   </section>

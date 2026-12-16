@@ -6,13 +6,16 @@
   <a href="/office/{{ path }}" {% if office_section==path or (path=='clients' and office_section in ['new-client','guest']) %}aria-current="page"{% endif %}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ label }}
   </a>{% endfor %}
-  <details class="office-menu"><summary {% if office_section in ['billing','settings','help'] %}class="office-menu-current"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Меню</summary>
+  <details class="office-menu"><summary {% if office_section in ['billing','settings','help','client-notices','client-delivery'] %}class="office-menu-current"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Меню</summary>
     <div class="office-menu-items">
       <a href="/office/new-client">Новый клиент</a><a href="/office/guest">Разовый пропуск</a>
       <a href="/office/billing">Подписка</a>
+      <a href="/admin/branch-api?view=desktop">API-доступ</a>
       <a href="/admin/settings?view=desktop#phones">Номера телефонов</a>
       <a href="/admin/settings?view=desktop#tour">Гид по настройке</a>
-      <a href="/office/settings">Настройки уведомлений</a><a href="/office/help">Помощь</a>
+      <a href="/office/client-notices">Рассылка клиентам</a>
+      <a href="/office/client-delivery">Отправки клиентам</a>
+      <a href="/office/settings">Мои уведомления</a><a href="/office/help">Помощь</a>
       <a href="/admin/users?view=desktop">Полная версия</a>
       <button type="button" data-install-office>Установить кабинет</button>
       <form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

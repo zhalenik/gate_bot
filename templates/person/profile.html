@@ -19,7 +19,7 @@
   {% if person.email_verified %}<span class="badge success">Подтверждён</span>{% else %}
     <form method="post" action="{{ url_for('person.send_email') }}">{{ csrf() }}<button class="btn-action">Подтвердить email</button></form>
   {% endif %}</div>{% endif %}
-  {% for key,label in [('telegram','Telegram'),('max','MAX')] %}<div class="person-row"><strong>{{ label }}</strong>
+  {% for key,label in [('telegram','Telegram'),('max','MAX')] if person.contacts.get(key) or key in available_bots %}<div class="person-row"><strong>{{ label }}</strong>
     {% if person.contacts.get(key) %}<span class="badge success">Подключён</span>{% else %}{{ bot_button(key,'Подключить '+label) }}{% endif %}</div>
   {% endfor %}
 </div>

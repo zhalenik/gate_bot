@@ -9,7 +9,7 @@ from test_web_security import web
 pytestmark = pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1', reason='Opt-in Chromium')
 
 
-def test_pass_links_survive_status_refresh_and_slash_inserts_tag(hours_web, browser_ui):
+def test_pass_links_survive_status_refresh_and_slash_inserts_tag(hours_web, browser_ui, healthy_bots):
     site = hours_web
     page, origin, expect, errors = browser_ui
     with page.expect_response(lambda response:'/api/access/status' in response.url and response.ok):

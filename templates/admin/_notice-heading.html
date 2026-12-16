@@ -1,0 +1,28 @@
+{% set journal = office_section == 'client-delivery' %}
+<div class="page-heading notice-heading">
+  <h1>{{ 'Отправки клиентам' if journal else 'Рассылка клиентам' }}</h1>
+  <a class="btn-action" href="{{ settings_url if journal else delivery_url }}">
+    {% if journal %}
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+    Настроить рассылку
+    {% else %}
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v5h5M3 10a9 9 0 1 1 1.5 7M12 7v5l3 2"/></svg>
+    Очередь и история
+    {% endif %}
+  </a>
+</div>
+{% if is_super and choices %}
+<form class="admin-form panel notice-branch" method="get">
+  {% if journal %}<input type="hidden" name="status" value="{{ selected }}">{% endif %}
+  <label class="form-group">Филиал
+    <select name="branch_id">
+    {% for key, label in choices.items() %}
+      <option value="{{ key }}"{% if key == branch_id %} selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+    </select>
+  </label>
+  <button class="btn-action">Показать</button>
+</form>
+{% elif not choices %}
+<p class="empty-state">Пока нет филиалов.</p>
+{% endif %}

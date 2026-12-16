@@ -1,13 +1,15 @@
 {% extends 'base.html' %}
 {% block title %}Документация API — GateBot{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/api-access.css">{% endblock %}
 {% block content %}
-<main class="admin-container"><section class="admin-content">
+<main class="admin-container"><section class="admin-content api-access">
   <div class="page-heading"><h1>Документация API</h1><a href="{{ url_for('service_api.manage') }}">Управление токенами</a></div>
   <section class="panel"><h2>Подключение</h2>
     <p>Отправляйте запросы со своего сервера по HTTPS. Базовый путь <code>/api/v1</code>.
     Передавайте токен в заголовке <code>Authorization: Bearer &lt;токен&gt;</code>. Для POST укажите <code>Content-Type: application/json</code>.</p>
   </section>
-  <section class="panel"><h2>Методы</h2>
+  {% include 'admin/_branch-api-guide.html' %}
+  <section class="panel"><h2>Методы владельца сервиса</h2>
     <div class="users-table-container"><table class="users-table"><thead><tr><th>Метод</th><th>Путь от /api/v1</th><th>Право</th></tr></thead>
     <tbody><tr><td>GET</td><td><code>/reviews</code></td><td>{{ scopes.reviews }}</td></tr>
     <tr><td>POST</td><td><code>/branches/{id}/clients/lookup</code></td><td>{{ scopes.client_lookup }}</td></tr>
@@ -29,7 +31,7 @@
   </section>
   <section class="panel"><h2>Проверить клиента филиала</h2>
     <p><code>POST /branches/{id}/clients/lookup</code> · право <code>client_lookup</code></p>
-    <p>Передайте <code>{"phone":"&lt;номер&gt;"}</code>. Если в филиале есть карточка с таким телефоном, ответ будет <code>{"found":true,"name":"Анна"}</code>. Иначе вернётся <code>{"found":false}</code>. В обоих случаях HTTP 200. Проверка не зависит от действия пропуска и не обращается в CRM.</p>
+    <p>Передайте <code>{"phone":"&lt;номер&gt;"}</code>. Если в филиале есть карточка с таким телефоном, ответ будет <code>{"found":true,"name":"Анна","role":"Клиент"}</code>. Другой вариант роли — «Сотрудник». Иначе вернётся <code>{"found":false}</code>. В обоих случаях HTTP 200. Проверка не зависит от действия пропуска и не обращается в CRM.</p>
   </section>
   <section class="panel"><h2>Подтвердить телефон входящим звонком</h2>
     <p><code>POST /calls/verify</code> · право <code>call_verification</code></p>

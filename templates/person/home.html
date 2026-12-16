@@ -17,7 +17,7 @@
 {% endfor %}</div>
 <p>Уведомления настраиваются отдельно для каждого салона.</p>
 {% else %}
-  <p>Настройте уведомления в личном профиле. Вы можете подключить Telegram, MAX или подтвердить email.</p>
+  <p>Настройте уведомления в личном профиле. Вы можете подтвердить email{% if 'telegram' in available_bots %} или подключить Telegram{% endif %}{% if 'max' in available_bots %} или подключить MAX{% endif %}.</p>
 {% endif %}
 </section>
 <div class="person-nav"><a href="{{ url_for('person.profile') }}" class="btn-primary">Настроить личный профиль</a>{{ logout() }}</div>

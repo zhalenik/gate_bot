@@ -54,6 +54,28 @@ def test_bad_proxy_and_stale_sample_are_not_marked_healthy(monkeypatch):
     assert bot_health.snapshot()['proxy']=={'state':'unknown'}
 
 
+def test_client_views_use_last_healthy_bot_snapshot_independently(hours_web, healthy_bots):
+    site = hours_web
+    client = site.app.test_client()
+    path = '/opn/' + site.token_a
+    pwa = '/pwa/' + site.token_a + '/gate'
+    for state in ('error', 'unknown', 'queued', 'delayed', 'off'):
+        healthy_bots['telegram']['state'] = state
+        markup = client.get(path).text
+        assert 'id="telegramLink"' not in markup and 'https://t.me/' not in markup
+        assert 'id="maxLink"' in markup
+    healthy_bots['max']['state'] = 'error'
+    markup = client.get(pwa).text
+    assert 'class="bot-links"' not in markup and 'Подключите удобный мессенджер' not in markup
+    assert 'data-button-id' in markup and 'data-bot-start' not in client.get('/person/login').text
+    healthy_bots['telegram']['state'] = 'ok'
+    markup = client.get(pwa).text
+    assert 'id="maxLink"' not in markup and 'id="telegramLink"' in markup
+    login = client.get('/person/login').text
+    assert '/person/bot/telegram/start' in login and '/person/bot/max/start' not in login
+    assert not site.calls
+
+
 @pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1', reason='Opt-in Chromium')
 def test_health_markers_fit_authenticated_desktop_and_mobile_header(hours_web,browser_ui,monkeypatch):
     web = hours_web

@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}API филиалов{% endblock %}
+{% block content %}
+<main class="admin-container"><section class="admin-content">
+  <div class="page-heading"><h1>API филиалов</h1><a href="/admin/service-api">API GateBot</a></div>
+  <form class="panel admin-form" action="/admin/branch-api">
+    <label class="form-group">Филиал<select name="branch_id" required>
+      {% for key, name in branches|dictsort(by='value') %}<option value="{{ key }}">{{ name }} · {{ key }}</option>{% endfor %}
+    </select></label>
+    <button class="btn-primary">Открыть API-доступ</button>
+  </form>
+</section></main>
+{% endblock %}

@@ -2,9 +2,9 @@
 .notices-workspace .panel,.notices-workspace .page-heading {margin:0; min-width:0}
 .notices-workspace .admin-form {display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; max-width:none; margin:0}
 .notices-workspace .admin-form>button {justify-self:start}
-.notices-workspace .panel summary {cursor:pointer}
-.notices-workspace .panel details[open]>summary {margin-bottom:1.2rem}
-.notices-workspace .panel form+details {margin-top:1.15rem}
+.notices-workspace .notice-heading {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem}
+.notice-heading svg {width:1.15rem; height:1.15rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.notice-heading .btn-action {display:inline-flex; gap:.55rem; align-items:center}
 .notices-workspace form.notice-branch {grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:1rem; background:var(--soft-lavender)}
 .notices-workspace .notice-branch label {display:grid; gap:.55rem; margin:0; font-weight:650; min-width:0}
 .notices-workspace .notice-branch :is(select,button) {width:100%; min-width:0; margin:0; height:2.9rem; background:var(--surface)}
@@ -19,7 +19,7 @@
 .notice-event[open]>summary::after {transform:rotate(225deg); margin-top:.3rem}
 .notice-event[open] {border-color:var(--lavender)}
 .notice-event[open]>summary {border-radius:1rem 1rem 0 0; background:var(--soft-lavender)}
-.notice-event [data-pass-templates] {padding:1.15rem}
+.notice-event .admin-form {padding:1.15rem}
 .notice-hint {margin:0; color:var(--muted); line-height:1.45; font-size:.92rem}
 .notice-hint kbd {padding:.1rem .35rem; border:1px solid var(--line); border-radius:.3rem}
 .notice-channels {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem}
@@ -41,4 +41,68 @@
   .notice-event>summary::after {grid-area:1/2/3}
   .notice-event [data-pass-templates] {padding:.75rem}
   .notice-event .admin-form>button {width:100%}
+}
+
+.notices-workspace :is(h2,p,form,fieldset) {margin:0}
+.notices-workspace :is(form,fieldset,div,section,summary,strong,span) {min-width:0; overflow-wrap:anywhere}
+.notices-workspace :is(.notice-settings,.delivery-queue) {display:grid; gap:1.25rem; padding:1.25rem; border:1px solid var(--line); border-radius:1.1rem}
+.notices-workspace fieldset {border:0; padding:0}
+.notices-workspace legend {font-size:1rem; font-weight:650; margin-bottom:.75rem; padding:0}
+.notice-minutes {display:grid; gap:.5rem; max-width:22rem}
+.notice-policy>summary {cursor:pointer; font-size:1rem}
+.notice-policy>summary small {display:inline-block; margin-left:.6rem; color:var(--muted)}
+.notice-policy[open] .admin-form {margin-top:1.15rem}
+.notice-toggle,.delivery-count,.delivery-global,.delivery-toolbar,.notice-actions {display:flex; align-items:center; flex-wrap:wrap; gap:.85rem}
+.notice-toggle,.delivery-global {justify-content:space-between}
+.notice-toggle p,.delivery-recipient div,.delivery-message small,.delivery-empty,.delivery-global p {color:var(--muted); font-size:.9rem; line-height:1.5}
+.notice-toggle p,.delivery-recipient div {margin-top:.25rem}
+.notice-switch {display:inline-flex; align-items:center; gap:.65rem; background:none; border:none; font:inherit; font-weight:600; padding:.45rem 0; cursor:pointer; color:var(--ink)}
+.notice-switch span {display:flex; align-items:center; width:3rem; padding:.2rem; border-radius:3rem; background:var(--secondary)}
+.notice-switch span::after {content:""; width:1.35rem; height:1.35rem; border-radius:50%; background:var(--surface)}
+.notice-switch[aria-checked=true] span {justify-content:flex-end; background:var(--green)}
+.notice-choices {display:grid; gap:.6rem; grid-template-columns:repeat(2,minmax(0,1fr))}
+.notice-choice {display:flex; align-items:center; gap:.7rem; margin:0; font-size:.95rem; line-height:1.4; padding:.95rem; cursor:pointer; border-radius:.85rem; background:var(--milk)}
+.notice-choice:has(:checked) {background:var(--soft-lavender)}
+.notice-choice input[type=checkbox] {margin:0; flex:none}
+.notice-choice small {display:block; color:var(--muted)}
+.notice-actions [role=status] {color:var(--green)}
+.delivery-count {background:var(--soft-lavender); padding:1rem; border-radius:.9rem; gap:1rem}
+.delivery-count>strong {font-size:2rem; line-height:1.2; font-variant-numeric:tabular-nums}
+.delivery-count>div {flex:1 1 11rem}
+.delivery-count small {display:block; margin-top:.25rem}
+.delivery-count .btn-action {background:var(--surface)}
+.delivery-global {align-items:baseline}
+.delivery-global summary {cursor:pointer; color:var(--red); font-size:.9rem; font-weight:600}
+.delivery-global .admin-form {margin-top:.75rem; max-width:24rem}
+.delivery-global .btn-danger {white-space:normal; height:auto}
+.delivery-journal {scroll-margin-top:6rem}
+.delivery-toolbar {margin:.75rem 0 1rem}
+.delivery-toolbar h2 {margin-right:auto}
+.delivery-filter {display:flex; align-items:center; gap:.25rem; padding:.25rem; border-radius:.85rem; background:var(--milk)}
+.delivery-filter a {font-size:.875rem; line-height:1.3; font-weight:600; padding:.6rem .8rem; color:var(--muted); text-decoration:none; text-align:center; border-radius:.65rem}
+.delivery-filter a[aria-current],.delivery-filter a:hover {background:var(--surface); color:var(--ink)}
+.delivery-empty {text-align:center; padding:2.5rem 1rem; border-radius:1rem; background:var(--milk)}
+.delivery-record {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,11rem); align-items:start; gap:1.2rem; padding:1.15rem 0; border-top:1px solid var(--line)}
+.delivery-recipient time {display:inline-block; font-variant-numeric:tabular-nums}
+.delivery-message p {line-height:1.5; font-size:.95rem; white-space:pre-wrap}
+.delivery-message small {display:block; margin-bottom:.25rem}
+.delivery-badge {justify-self:end; display:inline-flex; align-items:center; gap:.5rem; font-size:.85rem; font-weight:600; line-height:1.3; padding:.4rem .7rem; border-radius:1rem; background:var(--milk)}
+.delivery-badge::before {content:""; flex:none; width:.5rem; height:.5rem; border-radius:50%; background:var(--muted)}
+.delivery-badge:is([data-state=sent],[data-state=success],[data-state=accepted],[data-state=network_accepted])::before {background:var(--green)}
+.delivery-badge:is([data-state=failed],[data-state=error],[data-state=unknown],[data-state=expired])::before {background:var(--red)}
+.delivery-badge:is([data-state=pending],[data-state=queued],[data-state=sending],[data-state=submitting_sms]) {background:var(--soft-lavender)}
+.delivery-journal .notice-actions {margin-top:1rem; justify-content:center}
+@media(max-width:840px) {
+  .delivery-record {grid-template-columns:1fr; gap:.65rem}
+  .delivery-badge {grid-row:2; justify-self:start}
+  .delivery-toolbar h2 {flex-basis:100%}
+}
+@media(max-width:720px) {
+  .notices-workspace :is(.notice-settings,.delivery-queue) {padding:1rem}
+  .notice-choices {grid-template-columns:1fr}
+  .notice-toggle {gap:.4rem}
+  .notice-choice {padding:.8rem}
+  .notice-actions .btn-primary,.delivery-count .btn-action {width:100%}
+  .delivery-filter {width:100%; justify-content:space-between}
+  .delivery-filter a {flex:1 1 auto; font-size:.8rem; padding:.65rem .3rem}
 }

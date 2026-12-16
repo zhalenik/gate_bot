@@ -42,6 +42,15 @@ def pytest_sessionfinish(session, exitstatus):
         audit.removeHandler(handler)
         handler.close()
 
+@pytest.fixture
+def healthy_bots(monkeypatch):
+    """Render client links without enabling the transports or starting any probes."""
+    import bot_health
+    states = {'telegram': {'state': 'ok'}, 'max': {'state': 'ok'}, 'proxy': {'state': 'off'}}
+    monkeypatch.setattr(bot_health, 'snapshot', lambda: states)
+    return states
+
+
 @pytest.fixture(autouse=True)
 def forbid_network(monkeypatch):
     # Individual fixtures opt in with mock transports; exercise legacy fallback

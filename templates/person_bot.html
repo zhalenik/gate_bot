@@ -3,9 +3,13 @@
 {% block panel %}
     {% if mode == 'wait' %}
     <h1 id="personTitle">Вход через {{ label }}</h1>
+    {% if bot_url %}
     <p role="status" id="pair-status">Подтвердите вход в боте {{ label }}. Эта страница откроет кабинет автоматически.</p>
     <img class="person-pair-qr" width="216" height="216" src="{{ url_for('person_bot.qr') }}" alt="QR-код для входа через {{ label }} на телефоне">
     <p><a class="btn-primary" href="{{ bot_url }}" target="_blank" rel="noopener noreferrer">Открыть {{ label }}</a></p>
+    {% else %}
+    <p role="status" id="pair-status">Бот временно недоступен. Обновите страницу позже или выберите другой способ входа.</p>
+    {% endif %}
     <form method="post" id="pair-wait">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     </form>

@@ -19,11 +19,26 @@ TTL = 300
 def bot_url(platform, ticket=''):
     if platform not in PLATFORMS:
         raise ValueError('Неизвестный бот')
-    username = (config.BOT_USERNAME if platform == 'telegram' else config.MAX_BOT_USERNAME).lstrip('@')
+    username = ((config.BOT_USERNAME if platform == 'telegram' else config.MAX_BOT_USERNAME) or '').lstrip('@')
     if not re.fullmatch(r'[A-Za-z0-9_]{1,100}', username):
         raise ValueError(f'Бот {DISPLAY[platform]} пока не настроен.')
     url = ('https://t.me/' if platform == 'telegram' else 'https://max.ru/') + username
     return url + ('?start=' + quote(ticket) if ticket else '')
+
+
+def client_bot_urls(ticket=''):
+    """Only show links backed by a fresh successful runtime probe, without doing I/O."""
+    from bot_health import snapshot
+    states = snapshot()
+    urls = {}
+    for platform in PLATFORMS:
+        if states.get(platform, {}).get('state') != 'ok':
+            continue
+        try:
+            urls[platform] = bot_url(platform, ticket)
+        except ValueError:
+            continue  # Valid bot token but no usable public username.
+    return urls
 
 
 def digest(value):

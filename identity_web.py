@@ -114,7 +114,10 @@ def create_blueprint(provider):
         return jsonify(result)
 
     @bp.get('/preferences/<token>')
-    def preferences_page(token):return page('preferences','Уведомления',token=token,preferences=svc().prefs_for_token(token))
+    def preferences_page(token):
+        from person_bot_auth import client_bot_urls
+        return page('preferences','Уведомления',token=token,preferences=svc().prefs_for_token(token),
+                    available_bots=list(client_bot_urls()))
 
     @bp.get('/preferences/<token>/status')
     def preferences_status(token):

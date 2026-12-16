@@ -54,6 +54,20 @@ def test_event_filter_read_all_and_branch_pause_across_client_pages(web, browser
     expect(page.locator('#admin-client-channel-email')).to_be_disabled()
     page.goto(origin+'/admin/client-notices')
     page.get_by_role('switch').click()
+    for cabinet in ('admin','office'):
+        page.set_viewport_size({'width':350,'height':760})
+        page.goto(origin+'/'+cabinet+'/client-notices')
+        expect(page.get_by_role('heading',name='Рассылка клиентам')).to_be_visible()
+        expect(page.locator('.delivery-journal')).to_have_count(0)
+        page.get_by_role('link',name='Очередь и история').click()
+        assert '/'+cabinet+'/client-delivery' in page.url
+        expect(page.get_by_role('heading',name='Очередь отправки уведомлений')).to_be_visible()
+        expect(page.locator('.notice-editor')).to_have_count(0)
+        page.get_by_role('link',name='Показать очередь').click()
+        expect(page.locator('.delivery-filter [aria-current]')).to_have_text('В очереди')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.get_by_role('link',name='Настроить рассылку').click()
+        expect(page.get_by_role('switch')).to_be_checked()
     page.goto(origin+'/preferences/'+web.token_a)
     expect(page.locator('#clientChannel-email')).to_be_enabled()
 

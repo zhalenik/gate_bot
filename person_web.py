@@ -75,6 +75,11 @@ def create_blueprint(provider):
     def configure(state):
         state.app.extensions['gatebot_person_provider'] = provider
 
+    @bp.context_processor
+    def available_bots():
+        from person_bot_auth import client_bot_urls
+        return {'available_bots': client_bot_urls()}
+
     @bp.app_template_filter('person_date')
     def local_date(stamp):
         return datetime.fromtimestamp(stamp, timezone()).strftime('%d.%m.%Y, %H:%M') if stamp is not None else '—'

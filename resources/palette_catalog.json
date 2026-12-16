@@ -1,5 +1,5 @@
 {
-  "catalog_version": "e0ae9fca287a69606ab7f52c15e1a6088bce238ccdc123667033dddc13c762c0",
+  "catalog_version": "5e15c0683f75ac8d120ebb8581be7d04384fdc13f3d1c876c22b72b70659463d",
   "entries": [
     {
       "id": "theme-sidebar-0e4ee20f4ddc",
@@ -61,6 +61,13 @@
           "file": "static/css/admin.css",
           "line": 126,
           "selector": ".admin-event-matrix input[type=checkbox],.event-options input[type=checkbox]",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 60,
+          "selector": ".notice-switch span",
           "property": "background",
           "context": ""
         },
@@ -392,6 +399,41 @@
           "line": 35,
           "selector": ".notice-channel code",
           "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 53,
+          "selector": ".notice-policy>summary small",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 57,
+          "selector": ".notice-toggle p,.delivery-recipient div,.delivery-message small,.delivery-empty,.delivery-global p",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 67,
+          "selector": ".notice-choice small",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 82,
+          "selector": ".delivery-filter a",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 90,
+          "selector": ".delivery-badge::before",
+          "property": "background",
           "context": ""
         },
         {
@@ -1433,6 +1475,34 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 64,
+          "selector": ".notice-choice",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 81,
+          "selector": ".delivery-filter",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 84,
+          "selector": ".delivery-empty",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 89,
+          "selector": ".delivery-badge",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 6,
           "selector": ".preference-channel-icon",
@@ -1934,6 +2004,20 @@
           "file": "static/css/client-notices.css",
           "line": 33,
           "selector": ".notice-channel [data-tag-menu] button",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 59,
+          "selector": ".notice-switch",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 83,
+          "selector": ".delivery-filter a[aria-current],.delivery-filter a:hover",
           "property": "color",
           "context": ""
         },
@@ -2956,6 +3040,20 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 75,
+          "selector": ".delivery-global summary",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 92,
+          "selector": ".delivery-badge:is([data-state=failed],[data-state=error],[data-state=unknown],[data-state=expired])::before",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/palette.css",
           "line": 3,
           "selector": ".palette-notice[data-error=true]",
@@ -3303,6 +3401,27 @@
           "file": "static/css/client-notices.css",
           "line": 32,
           "selector": ".notice-channel [data-tag-menu]:not([hidden])",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 61,
+          "selector": ".notice-switch span::after",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 73,
+          "selector": ".delivery-count .btn-action",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 83,
+          "selector": ".delivery-filter a[aria-current],.delivery-filter a:hover",
           "property": "background",
           "context": ""
         },
@@ -4015,6 +4134,20 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 48,
+          "selector": ".notices-workspace :is(.notice-settings,.delivery-queue)",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 85,
+          "selector": ".delivery-record",
+          "property": "border-top",
+          "context": ""
+        },
+        {
           "file": "static/css/client-preferences.css",
           "line": 4,
           "selector": ".preference-channel",
@@ -4688,6 +4821,27 @@
           "context": ""
         },
         {
+          "file": "static/css/client-notices.css",
+          "line": 65,
+          "selector": ".notice-choice:has(:checked)",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 69,
+          "selector": ".delivery-count",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 93,
+          "selector": ".delivery-badge:is([data-state=pending],[data-state=queued],[data-state=sending],[data-state=submitting_sms])",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/person.css",
           "line": 17,
           "selector": ".person-branch",
@@ -5121,6 +5275,27 @@
           "line": 36,
           "selector": ".notice-event [role=status]",
           "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 62,
+          "selector": ".notice-switch[aria-checked=true] span",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 68,
+          "selector": ".notice-actions [role=status]",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/client-notices.css",
+          "line": 91,
+          "selector": ".delivery-badge:is([data-state=sent],[data-state=success],[data-state=accepted],[data-state=network_accepted])::before",
+          "property": "background",
           "context": ""
         },
         {

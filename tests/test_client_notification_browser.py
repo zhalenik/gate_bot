@@ -13,7 +13,7 @@ pytestmark=pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1',reaso
 
 
 @pytest.fixture
-def client_preferences(web,tmp_path,monkeypatch):
+def client_preferences(web,tmp_path,monkeypatch,healthy_bots):
     monkeypatch.setattr('storage.config.CLIENT_OUTBOUND_ENABLED',True)
     migrate_legacy(tmp_path,activate=True)
     monkeypatch.setattr(web.auth,'store',DocumentStore(tmp_path/'admins.json'))
@@ -151,7 +151,7 @@ def test_email_is_connected_from_switch_and_verified_state_refreshes(web,browser
     assert web.calls==[]
 
 
-def test_bot_connection_flow_uses_link_and_readiness_without_external_navigation(web,browser_ui,client_preferences):
+def test_bot_connection_flow_uses_link_and_readiness_without_external_navigation(web,browser_ui,client_preferences,healthy_bots):
     page,origin,expect,errors=browser_ui;identity=client_preferences.identity
     web.links.set_mailing_enabled(web.token_a,False)
     def connect(route):
@@ -159,6 +159,11 @@ def test_bot_connection_flow_uses_link_and_readiness_without_external_navigation
         web.links.bind_identity('max','81002',token=web.token_a)
         route.fulfill(json={'link':origin+'/preferences/'+web.token_a})
     page.route('**/preferences/'+web.token_a+'/bot-link',connect)
+    healthy_bots['max']['state']='error'
+    page.goto(origin+'/pwa/'+web.token_a+'/preferences')
+    expect(page.get_by_role('switch',name='Telegram Bot',exact=True)).to_be_visible()
+    expect(page.get_by_role('switch',name='MAX Bot',exact=True)).to_have_count(0)
+    healthy_bots['max']['state']='ok'
     page.goto(origin+'/preferences/'+web.token_a)
     toggle=page.get_by_role('switch',name='MAX Bot',exact=True)
     toggle.click();expect(toggle).not_to_be_checked()
@@ -166,6 +171,9 @@ def test_bot_connection_flow_uses_link_and_readiness_without_external_navigation
     page.get_by_role('button',name='Открыть MAX Bot',exact=True).click()
     expect(toggle).to_be_checked()
     assert identity.prefs_for_token(web.token_a)['effective_channels']['max']
+    healthy_bots['max']['state']='off'
+    page.reload()
+    expect(toggle).to_be_checked()
     assert not identity.bot_admin('max','81002')
     assert web.calls==[] and client_preferences.sent==[]
 

@@ -8,7 +8,7 @@ from urllib.parse import parse_qsl
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 import legal_documents as legal
-from person_bot_auth import DISPLAY, PLATFORMS, bot_url, digest
+from person_bot_auth import DISPLAY, PLATFORMS, client_bot_urls, digest
 from storage import config
 
 
@@ -140,10 +140,7 @@ def blueprint(provider):
         if action == 'state':
             with identity.product.connect() as db:
                 documents = legal.current(db, legal.PERSON_DOCS)
-            try:
-                chat = bot_url(platform)
-            except ValueError:
-                chat = None
+            chat = client_bot_urls().get(platform)
             return jsonify(registered=bool(phone), sections=services['access'].menu_for_identity(platform, uid) if phone else [],
                            documents=documents if not phone else [], chat=chat,
                            pending=auth.pending_contact(platform, uid) if not phone else None)

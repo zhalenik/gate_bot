@@ -63,9 +63,12 @@ class BotStateStore:
             # Keep delivery state from earlier local builds. The immediate
             # transaction serializes startup migrations between the two bots.
             db.execute("BEGIN IMMEDIATE")
-            if 'cleanup_at' not in {row[1] for row in db.execute('PRAGMA table_info(chat_messages)')}:
+            chat_columns = {row[1] for row in db.execute('PRAGMA table_info(chat_messages)')}
+            if 'cleanup_at' not in chat_columns:
                 db.execute('ALTER TABLE chat_messages ADD COLUMN cleanup_at REAL')
                 db.execute('UPDATE chat_messages SET cleanup_at=sent+?', (CHAT_KEEP_SECONDS,))
+            if 'deletable_at' not in chat_columns:
+                db.execute('ALTER TABLE chat_messages ADD COLUMN deletable_at REAL NOT NULL DEFAULT 0')
             db.execute('CREATE INDEX IF NOT EXISTS chat_cleanup ON chat_messages(namespace,cleanup_at)')
             columns = {row[1] for row in db.execute("PRAGMA table_info(bot_claims)")}
             for name, definition in (
@@ -90,12 +93,34 @@ class BotStateStore:
         # MAX returns opaque strings. Prefix them to avoid SQLite numeric affinity.
         return 'mid:' + mid if isinstance(mid, str) else mid
 
-    def track_chat_message(self, namespace, chat, message_id, sent):
+    def track_chat_message(self, namespace, chat, message_id, sent, *, deletable_at=0):
         if not (type(message_id) is int and message_id > 0 or isinstance(message_id,str) and message_id):
             return
         with self._connect() as db:
-            db.execute('INSERT OR IGNORE INTO chat_messages VALUES(?,?,?,?,?)',
-                       (namespace, str(chat), self._chat_id(message_id), sent, sent + CHAT_KEEP_SECONDS))
+            db.execute('INSERT OR IGNORE INTO chat_messages '
+                       '(namespace,chat,message_id,sent,cleanup_at,deletable_at) VALUES(?,?,?,?,?,?)',
+                       (namespace, str(chat), self._chat_id(message_id), sent, sent + CHAT_KEEP_SECONDS, deletable_at))
+
+    def request_telegram_cleanup(self, namespace, chat, through):
+        """Queue this dialog up to /clear, returning only the first Bot API batch."""
+        now = time.time()
+        scope = (namespace, str(chat), through, now - 48 * 3600)
+        with self._connect() as db:
+            db.execute('UPDATE chat_messages SET cleanup_at=MAX(?,deletable_at) '
+                       'WHERE namespace=? AND chat=? AND message_id<=? AND sent>?', (now, *scope))
+            return [row[0] for row in db.execute(
+                'SELECT message_id FROM chat_messages WHERE namespace=? AND chat=? AND message_id<=? '
+                'AND sent>? AND cleanup_at<=? ORDER BY message_id DESC LIMIT 100', (*scope, now))]
+
+    def pause_chat_cleanup(self, namespace, chat, retry_ids, delay):
+        until = time.time() + delay
+        with self._connect() as db:
+            db.execute('UPDATE chat_messages SET cleanup_at=MAX(?,cleanup_at),deletable_at=MAX(?,deletable_at) '
+                       'WHERE namespace=? AND chat=?', (until, until, namespace, str(chat)))
+            # Menu replacement can request an early delete ahead of the normal 47-hour cleanup.
+            db.executemany('UPDATE chat_messages SET cleanup_at=deletable_at '
+                           'WHERE namespace=? AND chat=? AND message_id=?',
+                           [(namespace, str(chat), mid) for mid in retry_ids])
 
     def message_time(self, namespace, chat, message_id):
         with self._connect() as db:

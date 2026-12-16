@@ -52,6 +52,33 @@ def test_scoped_settings_and_direct_public_endpoints(hours_web):
     assert len(site.calls)==1
 
 
+def test_selective_sharing_is_scoped_and_guest_cannot_inherit_it(hours_web):
+    site = hours_web
+    client = site.app.test_client()
+    csrf = login(client)
+    site.branches.update_settings(12, {'sharing_enabled':False})
+    site.branches.update_settings(123, {'sharing_enabled':False})
+    update = '/admin/api/update-user'
+    assert post(client,csrf,update,{'token':site.token_b,'sharing_exempt':True}).status_code==404
+    assert post(client,csrf,update,{'token':site.token_a,'sharing_exempt':'true'}).status_code==400
+    share = '/api/pass/'+site.token_a+'/share'
+    request = {'key':'share-selected','no_phone':True}
+    assert post(client,csrf,share,{**request,'sharing_exempt':True}).status_code==403
+    assert post(client,csrf,update,{'token':site.token_a,'sharing_exempt':True}).status_code==200
+    card = next(u for u in client.get('/admin/api/users').json['users'] if u['token']==site.token_a)
+    assert card['sharing_exempt'] and not card['branch_sharing_enabled']
+    assert not site.links.get_link(site.token_b).get('sharing_exempt')
+    for path in ('/opn/'+site.token_a, '/pwa/'+site.token_a+'/gate'):
+        assert 'data-desk-share' in client.get(path).text
+    assert post(client,csrf,'/api/access/status',{'token':site.token_a}).json['sharing_enabled']
+    guest = post(client,csrf,share,request).json['path'].rsplit('/',1)[1]
+    assert not client.get('/api/pass/'+guest+'/desk').json['sharing_enabled']
+    assert post(client,csrf,'/api/pass/'+guest+'/share',request).status_code==403
+    assert post(client,csrf,update,{'token':site.token_a,'sharing_exempt':False}).status_code==200
+    assert post(client,csrf,share,request).status_code==403
+    assert site.links.verify_token(guest) and not site.calls
+
+
 @pytest.mark.parametrize('platform',['telegram','max'])
 def test_stale_bot_sharing_and_new_guest_do_not_bypass_controls(product,platform):
     p = product
@@ -72,6 +99,12 @@ def test_stale_bot_sharing_and_new_guest_do_not_bypass_controls(product,platform
             flows.action(platform,'77',value)
     with pytest.raises(PermissionError):
         desk.share(p.token,no_phone=True,key='guest-first')
+    p.links.update_user(p.token,{'sharing_exempt':True})
+    assert any(a.get('callback')==callback for a in flows.actions(platform,'77'))
+    pending = flows.action(platform,'77',callback)['actions'][0]['callback']
+    p.links.update_user(p.token,{'sharing_exempt':False})
+    with pytest.raises(PermissionError):
+        flows.action(platform,'77',pending)
     assert p.links.verify_token(guest)
     gate = p.branches.get_branch(10).buttons[0].id
     closed(p.branches,10)
@@ -141,6 +174,7 @@ def test_controls_in_browser_and_pwa(hours_web,browser_ui):
     closed(site.branches,12)
     sign_in(page,origin,'tenant-a')
     page.locator('#usersTableBody .client-name-link').first.click()
+    expect(page.locator('[name=sharing_exempt]')).to_have_count(0)
     page.get_by_label('Доступ вне зависимости от расписания').check()
     with page.expect_response('**/admin/api/update-user') as saved:
         page.get_by_role('button',name='Сохранить',exact=True).click()
@@ -162,6 +196,14 @@ def test_controls_in_browser_and_pwa(hours_web,browser_ui):
     expect(page.locator('.button-gate')).to_be_enabled()
     page.locator('[data-desk-open]').click()
     expect(page.locator('[data-desk-open-chat]')).to_be_visible()
+    page.goto(origin+'/admin/users')
+    page.locator('#usersTableBody .client-name-link').first.click()
+    page.get_by_label('Разрешить делиться ссылкой',exact=True).check()
+    with page.expect_response('**/admin/api/update-user') as saved:
+        page.get_by_role('button',name='Сохранить',exact=True).click()
+    assert saved.value.status==200
+    page.goto(origin+'/opn/'+site.token_a)
+    expect(page.locator('[data-desk-share]')).to_be_visible()
     gate = site.branches.get_branch(12).buttons[0]
     services = site.module.product_services()
     qr = services.provider(site.auth,site.module.access_service)['gate_qr']

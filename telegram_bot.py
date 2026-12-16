@@ -133,19 +133,29 @@ class TelegramBot:
         if type(mid) is int:
             stamp = getattr(message, 'date', None)
             try:
-                self.state.track_chat_message(self.namespace, user_id, mid, stamp.timestamp() if stamp else time.time())
+                sent = stamp.timestamp() if stamp else time.time()
+                # Private dice cannot be deleted in the first 24 hours.
+                after = sent + 24 * 3600 + 1 if getattr(message, 'dice', None) is not None else 0
+                self.state.track_chat_message(self.namespace, user_id, mid, sent, deletable_at=after)
             except Exception as error:
                 # The provider may already have delivered this message. Never retry its send for a local bookkeeping failure.
                 _audit('BOT_CHAT_HISTORY_ERROR', level='WARNING', error_type=type(error).__name__)
 
     async def _delete_messages(self, user_id, ids):
-        from telegram.error import TelegramError
+        from telegram.error import RetryAfter, TelegramError
         if not ids or self.bot is None:
             return
         for offset in range(0, len(ids), 100):
             batch = ids[offset:offset+100]
             try:
                 await self.bot.delete_messages(chat_id=int(user_id), message_ids=batch)
+            except RetryAfter as error:
+                delay = error.retry_after
+                if hasattr(delay, 'total_seconds'):
+                    delay = delay.total_seconds()
+                self.state.pause_chat_cleanup(self.namespace, user_id, ids[offset:], delay + 1)
+                _audit('BOT_CHAT_CLEANUP_ERROR', level='WARNING', error_type=type(error).__name__)
+                return
             except TelegramError as error:
                 self.state.reschedule_cleanup(self.namespace, user_id, batch)
                 _audit('BOT_CHAT_CLEANUP_ERROR', level='WARNING', error_type=type(error).__name__)
@@ -164,7 +174,8 @@ class TelegramBot:
         self.state.discard_checkpoint(self.namespace, 'controls:' + user_id)
         await self._delete_messages(user_id,[mid for mid in (old,sent.message_id) if type(mid) is int])
 
-    async def _publish(self, message, user_id, text, keyboard, *, workflow=False, page=0, expanded=False):
+    async def _publish(self, message, user_id, text, keyboard, *, workflow=False, page=0, expanded=False,
+                       clear_through=0):
         from bot_menu import save_menu, fingerprint
         previous = self.state.get_checkpoint(self.namespace, 'menu:' + user_id, {})
         due = self.state.get_checkpoint(self.namespace, 'lift:' + user_id)
@@ -182,7 +193,7 @@ class TelegramBot:
         if due is not None:
             self.state.discard_checkpoint(self.namespace, 'lift:' + user_id, expected=due)
         old = previous.get('message_id')
-        if type(old) is int and old != mid and not previous.get('workflow'):
+        if type(old) is int and old > clear_through and old != mid and not previous.get('workflow'):
             await self._delete_messages(user_id, [old])
 
     async def _send_menu(self, message: Any, user_id: str, *, prefix="", branch_id=None, page=0) -> None:
@@ -294,17 +305,43 @@ class TelegramBot:
                 self.workflows.restart_menu('telegram', user_id)
             await self._send_menu(update.effective_message, user_id,branch_id='')
 
+    async def remember_message(self, update: Any, context: Any) -> None:
+        """Include attachments and other unhandled messages without retaining their content."""
+        user_id = _private_user(update)
+        if user_id is not None and update.effective_message is not None:
+            self.track_message(user_id, update.effective_message)
+
+    async def on_clear(self, update: Any, context: Any) -> None:
+        user_id = _private_user(update)
+        message = update.effective_message
+        through = getattr(message, 'message_id', None)
+        if (user_id is None or type(through) is not int or through <= 0
+                or getattr(update.effective_chat, 'id', None) != int(user_id)):
+            return
+        self.track_message(user_id, message)
+        if getattr(message, 'forward_origin', None) is not None or getattr(message, 'via_bot', None) is not None:
+            return
+        async with self._lock(user_id):
+            if self.workflows:
+                self.workflows.restart_menu('telegram', user_id)
+            text, keyboard = self.menu(user_id, branch_id='')
+            # Publish first. The command's own ID keeps this menu and any later notifications safe.
+            await self._publish(message, user_id, text, keyboard, clear_through=through)
+            batch = self.state.request_telegram_cleanup(self.namespace, user_id, through)
+            await self._delete_messages(user_id, batch)
+
     async def on_message(self, update: Any, context: Any) -> None:
         user_id = _private_user(update)
         message = update.effective_message
         if user_id is None or message is None:
             return
+        if message.contact is None and message.text == CLEAR_CHAT:
+            await self.on_clear(update, context)
+            return
         self.track_message(user_id, message)
-        if message.contact is None and (message.text or '') in {CLEAR_CHAT, REFRESH_ACCESS}:
+        if message.contact is None and message.text == REFRESH_ACCESS:
             if self.workflows:
                 self.workflows.restart_menu('telegram', user_id)
-            if message.text == CLEAR_CHAT:
-                await self._delete_messages(user_id, self.state.recent_chat_messages(self.namespace, user_id))
             await self._send_menu(message, user_id, branch_id='')
             return
         if self.workflows and message.contact is None:
@@ -507,8 +544,10 @@ async def _run(stop_event: threading.Event, service: Any = None, inbox=None) -> 
         inbox=BotInbox.configured('telegram')
     application.add_handler(CommandHandler("start", runtime.on_start))
     application.add_handler(CommandHandler(["menu", "help"], runtime.on_menu))
+    application.add_handler(CommandHandler("clear", runtime.on_clear, filters=filters.UpdateType.MESSAGE))
     application.add_handler(CallbackQueryHandler(runtime.on_callback))
     application.add_handler(MessageHandler(filters.CONTACT | (filters.TEXT & ~filters.COMMAND), runtime.on_message))
+    application.add_handler(MessageHandler(filters.UpdateType.MESSAGE & ~filters.StatusUpdate.ALL, runtime.remember_message))
     application.add_error_handler(runtime.on_error)
 
     global _RUNTIME, _LOOP

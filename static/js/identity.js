@@ -182,7 +182,13 @@
   const intro=element('p','page-description','Выберите, где получать ссылку на пропуск. Изменения сохраняются автоматически.'),state=element('p','preference-state'),list=element('div','preference-channels');state.id='clientMailingState';state.setAttribute('role','status');root.append(intro,state,list);
   const reasonText={sms_only:'Филиал использует СМС. Вы можете включить канал «СМС».',client_id_missing:'Для этого клиента отправка через сервис филиала пока недоступна. Обратитесь к администратору.',credentials_missing:'Администратор ещё не подключил рассылку филиала.',not_configured:'Администратор ещё не подключил рассылку филиала.',chatpush_not_configured:'Администратор ещё не подключил рассылку филиала.',yclients_not_configured:'Администратор ещё не подключил рассылку филиала.',provider_unavailable:'Рассылка филиала пока недоступна.',unsupported_branch:'Рассылка филиала пока недоступна.'};
   function allowedChannels(){return prefs.allowed_channels||Object.keys(channelNames);}
-  function visibleChannels(){return allowedChannels().filter(channel=>channel!=='push'||window.GateBotPWA?.canPush);}
+  function visibleChannels(){
+   return allowedChannels().filter(channel=>{
+    if(channel==='push')return window.GateBotPWA?.canPush;
+    if(channel==='telegram'||channel==='max')return prefs.connected?.[channel]||data.available_bots?.includes(channel);
+    return true;
+   });
+  }
   function channelChange(channel,enabled){
    const channels=Object.fromEntries(allowedChannels().map(key=>[key,Boolean(prefs.enabled&&prefs.channels?.[key])]));
    channels[channel]=enabled;return {enabled:enabled||prefs.enabled,channels};

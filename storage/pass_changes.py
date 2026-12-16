@@ -24,7 +24,7 @@ def _rights(client):
     parsed=_moment(expiry)
     return (str(client.get('branch_id') or ''), client.get('gate_access') is True,
             bool(client.get('admin_blocked')), client.get('admin_role_active') is True,
-            client.get('schedule_exempt') is True,
+            client.get('schedule_exempt') is True, client.get('sharing_exempt') is True,
             parsed.isoformat() if parsed else expiry or None,
             client.get('access_source') or 'manual', bool(client.get('is_temporary')))
 

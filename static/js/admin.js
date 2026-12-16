@@ -419,13 +419,19 @@ function openEditUserModal(token) {
     formField(view.body, 'Telegram — подтвержденная привязка', user.tg_id || 'Не привязан', 'text', true);
     formField(view.body, 'MAX — подтвержденная привязка', user.max_id || 'Не привязан', 'text', true);
     view.body.append(element('p', 'form-hint', 'После смены телефона пользователь заново привязывает мессенджер по персональной ссылке или своему контакту.'));
-    const exempt = element('input');
-    exempt.type = 'checkbox';
-    exempt.name = 'schedule_exempt';
-    exempt.checked = user.schedule_exempt === true;
-    const exemptionLabel = element('label', '', ' Доступ вне зависимости от расписания');
-    exemptionLabel.prepend(exempt);
-    view.body.append(exemptionLabel);
+    const exceptions = [];
+    function addException(key, title) {
+        const input = element('input');
+        input.type = 'checkbox';
+        input.name = key;
+        input.checked = user[key] === true;
+        const label = element('label', '', ' ' + title);
+        label.prepend(input);
+        view.body.append(label);
+        exceptions.push(input);
+    }
+    addException('schedule_exempt', 'Доступ вне зависимости от расписания');
+    if (user.branch_sharing_enabled === false) addException('sharing_exempt', 'Разрешить делиться ссылкой');
     const save = button('Сохранить', async () => {
         if (lookupBusy) return;
         if (!email.reportValidity()) return;
@@ -434,7 +440,9 @@ function openEditUserModal(token) {
             const newRole=roleSelect.value,roleChanged=newRole!==currentRole;
             if(roleChanged && currentRole==='admin' && !confirm('Отозвать права администратора и сохранить новую роль?'))return;
             const changes={token,user_name:name.value,phone:phone.value,email:email.value,...(crm?{id_ycl:crm.value}:{})};
-            if(exempt.checked !== (user.schedule_exempt === true)) changes.schedule_exempt=exempt.checked;
+            for (const input of exceptions) {
+                if (input.checked !== (user[input.name] === true)) changes[input.name] = input.checked;
+            }
             if(roleChanged && newRole!=='admin'){changes.role=newRole;changes.expected_role=currentRole;}
             await post('/admin/api/update-user',changes);
             view.close();

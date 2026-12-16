@@ -48,7 +48,7 @@ def test_authenticated_local_lookup(api):
     assert api.client.post(path, json=body).status_code == 401
     _, header = api.issue(['client_lookup'])
     assert api.client.post(PATH, headers=header, json=body).status_code == 403
-    assert api.client.post(path, headers=header, json=body).json == {'found':True,'name':'Client A'}
+    assert api.client.post(path, headers=header, json=body).json == {'found':True,'name':'Client A','role':'Клиент'}
     assert api.client.post(path, headers=header, json={'phone':'+70000000202'}).json == {'found':False}
     assert api.client.post(path, headers=header, json={'phone':None}).status_code == 400
     assert api.client.post(path.replace('12','9'), headers=header, json=body).status_code == 404

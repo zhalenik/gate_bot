@@ -15,7 +15,7 @@ import time
 import zipfile
 from collections import deque
 from datetime import date, timedelta
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 from flask import (
     Flask, Response, abort, flash, g, jsonify, redirect, render_template,
@@ -27,7 +27,7 @@ from access_service import AccessService
 from branch_hours import access_hours_state
 from admin_auth import AdminAuth
 from branch_manager import BranchManager
-from link_manager import LinkManager, access_is_active, normalize_phone
+from link_manager import LinkManager, access_is_active, normalize_phone, sharing_allowed
 from marketplace_frame import FRAME_ANCESTORS, MarketplaceSessionInterface
 from storage import config
 from timeutil import now, parse_datetime, timezone
@@ -124,7 +124,8 @@ def protect_request():
     if request.endpoint in {'native_auth.code','native_auth.token','native_auth.revoke'}:
         # Native login proves possession of the SMS code. Logout requires its bearer.
         return None
-    if request.endpoint in {'service_api.send_code', 'service_api.lookup_client', 'service_api.verify_call'}:
+    if request.endpoint in {'service_api.send_code', 'service_api.lookup_client', 'service_api.verify_call',
+                            'service_api.branch_delivery'}:
         request.max_content_length = 16 * 1024
         return None  # These endpoints require scoped service tokens.
     if request.endpoint == 'bot_webhooks.ingress':
@@ -415,24 +416,20 @@ def open_barrier(token):
             phone = normalize_phone(button.phone)
             if re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
                 buttons.append({"id": button.id, "type": "admin", "label": button.label, "phone": phone})
-    def bot_url(platform, username):
-        username = (username or "").lstrip("@")
-        if not re.fullmatch(r"[A-Za-z0-9_]{1,100}", username):
-            return None
-        return f"https://{platform}/{username}?start={quote(token, safe='')}"
+    from person_bot_auth import client_bot_urls
+    bots = client_bot_urls(token)
     logo = branch.logo or ""
     if logo and not (logo.startswith(("/static/", "/media/branch-logos/")) or urlsplit(logo).scheme == "https"):
         logo = ""
     return render_template("access.html", user_name=user.get("user_name", "Клиент"),
                            branch_name=branch.name, branch_logo=logo, buttons=buttons,
                            access_hours=access_hours_state(branch_manager,branch.branch_id,card=user),
-                           sharing_enabled=branch.sharing_enabled,
+                           sharing_enabled=sharing_allowed(branch.sharing_enabled, user),
                            token=token, timeout=config.timeout,
                            expires_at=None if user.get('admin_role_active') else user.get('access_expires'),
                            is_temporary=bool(user.get('is_temporary')),
                            preferences_url=None if user.get('is_temporary') else _client_preferences_url(token),
-                           telegram_url=bot_url("t.me", config.BOT_USERNAME),
-                           max_url=bot_url("max.ru", config.MAX_BOT_USERNAME))
+                           telegram_url=bots.get('telegram'), max_url=bots.get('max'))
 
 
 def _client_preferences_url(token):
@@ -532,7 +529,7 @@ def access_status():
                for b in branch.buttons if b.type == 'admin' or active]
     return jsonify(active=active, buttons=buttons, expires_at=None if user.get('admin_role_active') else user.get('access_expires'),
                    access_hours=access_hours_state(branch_manager,branch.branch_id,card=user),
-                   sharing_enabled=branch.sharing_enabled,
+                   sharing_enabled=sharing_allowed(branch.sharing_enabled, user),
                    server_time=now().isoformat(), retry_after=remaining,
                    cooldown_until=(now()+timedelta(seconds=remaining)).isoformat(),
                    is_temporary=bool(user.get('is_temporary')),
@@ -580,101 +577,18 @@ def read_all_notifications():
     return jsonify(status='success')
 
 
-@app.route('/admin/client-notices', methods=['GET','POST'])
+@app.route('/admin/client-notices', methods=['GET', 'POST'])
 @admin_auth.require_auth
 def client_notices_page():
-    import message_templates as templates
-    from storage.sql_documents import read_document, write_document
-    from notification_policy import CLIENT_EVENTS, QUEUE_POLICY, expire_waiting, queue_policy
-    services = product_services()
-    username = session['admin_username']
-    page = request.args.get('page',1,type=int)
-    if not 1 <= page <= 1000000:
-        abort(400)
-    with services.store.connect() as db:
-        actor = services.identity._admin(db,username)
-        branches = read_document(db,'branches.json')
-        choices = {key:value.get('name',key) for key,value in branches.items()
-                   if actor.get('is_super') or key in actor['branch_ids']}
-        action = request.form.get('action', 'toggle')
-        global_action = action in ('queue_policy', 'clear_queue')
-        if request.method == 'POST' and global_action and not actor.get('is_super'):
-            abort(403)
-        if request.method=='POST' and not global_action and not request.form.get('branch_id'):
-            abort(400)
-        branch_id = (request.form if request.method=='POST' else request.args).get('branch_id') or next(iter(choices),None)
-        if branch_id:
-            if branch_id not in choices:
-                abort(403)
-            services.identity._scope(db,username,branch_id)
-        if request.method == 'POST':
-            selected = request.form.getlist('events')
-            if any(event not in CLIENT_EVENTS for event in selected):
-                abort(400)
-            if action=='queue_policy':
-                minutes = request.form.get('minutes',type=int)
-                if minutes is None or not 1<=minutes<=525600:
-                    abort(400)
-                policy = {**queue_policy(db), 'minutes':minutes,'events':list(dict.fromkeys(selected))}
-                write_document(db,QUEUE_POLICY,policy)
-                expire_waiting(db)
-            elif action=='clear_queue':
-                expire_waiting(db, clear=True)
-            elif action == 'templates' and branch_id:
-                template_event = request.form.get('template_event')
-                if template_event not in CLIENT_EVENTS:
-                    abort(400)
-                try:
-                    saved = {key: templates.validate_pass_template(request.form['tpl_'+key], key, template_event)
-                             for key in templates.CHANNELS}
-                except ValueError as error:
-                    abort(400, description=str(error))
-                branches[branch_id].setdefault('notice_templates', {})[template_event] = {key: text for key, text in saved.items() if text}
-                write_document(db,'branches.json',branches)
-                return redirect(url_for('client_notices_page', branch_id=branch_id, saved=template_event,
-                                        _anchor='notice-'+template_event))
-            elif action=='events' and branch_id:
-                branches[branch_id]['client_notice_events'] = list(dict.fromkeys(selected))
-                write_document(db,'branches.json',branches)
-            elif action=='toggle' and branch_id and request.form.get('enabled') in ('1','0'):
-                branches[branch_id]['client_notifications_enabled'] = request.form['enabled']=='1'
-                write_document(db,'branches.json',branches)
-            else:
-                abort(400)
-            return redirect(url_for('client_notices_page',branch_id=branch_id))
-        policy = queue_policy(db)
-        waiting = 0
-        if actor.get('is_super'):
-            waiting = db.execute("""SELECT count(*) FROM message_outbox WHERE audience IN ('client','desk_reply')
-                                    AND state IN ('pending','queued')""").fetchone()[0]
-            waiting += db.execute("""SELECT count(*) FROM client_direct_notices n JOIN message_effects e ON e.id=n.id
-                                     WHERE e.state='queued'""").fetchone()[0]
-        rows = db.execute("""SELECT channel,payload,created,state,id FROM message_outbox
-            WHERE branch_id=? AND audience IN ('client','desk_reply')
-            UNION ALL SELECT n.channel,n.payload,n.created,e.state,n.id FROM client_direct_notices n
-            JOIN message_effects e ON e.id=n.id WHERE n.branch_id=?
-            ORDER BY created DESC,id DESC LIMIT 51 OFFSET ?""",(branch_id,branch_id,(page-1)*50)).fetchall()
-        items = []
-        from timeutil import timezone as branch_zone
-        from datetime import datetime
-        zone=branch_zone(branches.get(branch_id,{}).get('timezone','Europe/Moscow'))
-        clients=read_document(db,'links.json')
-        for row in rows[:50]:
-            detail = services.notifications._decrypt(row['payload'])
-            card=clients.get(detail.get('token')) or {}
-            recipient=(card.get('user_name') if str(card.get('branch_id'))==branch_id else '') or ''
-            if not recipient and row['channel']!='push':
-                recipient=detail.get('target','')
-            items.append({'channel':row['channel'],'text':detail['text'],'state':row['state'],
-                          'recipient':recipient,
-                          'time':datetime.fromtimestamp(row['created'],zone).strftime('%d.%m.%Y %H:%M:%S')})
-    return _admin_template('admin/client-notices.html', choices=choices, branch_id=branch_id, items=items, page=page,
-                           policy=policy, waiting=waiting, event_labels=CLIENT_EVENTS,
-                           template_channels=templates.CHANNELS, template_tags=templates.TAGS, saved_event=request.args.get('saved'),
-                           notice_templates=branches.get(branch_id,{}).get('notice_templates',{}),
-                           branch_events=branches.get(branch_id,{}).get('client_notice_events',CLIENT_EVENTS),
-                           has_next=len(rows)>50, enabled=branches.get(branch_id,{}).get('client_notifications_enabled',True),
-                           system_enabled=config.outbound_enabled('client'))
+    from client_notice_views import settings
+    return settings(product_provider())
+
+
+@app.route('/admin/client-delivery', methods=['GET', 'POST'])
+@admin_auth.require_auth
+def client_delivery_page():
+    from client_notice_views import delivery
+    return delivery(product_provider())
 
 
 @app.post('/api/access/contact')
@@ -1177,6 +1091,8 @@ def api_get_users():
         user.update(branch_name=branch.name if branch else "Филиал не настроен",
                     pass_changed_at=changed_at(user),
                     schedule_exempt=user.get('schedule_exempt') is True,
+                    branch_sharing_enabled=bool(branch and branch.sharing_enabled),
+                    sharing_exempt=user.get('sharing_exempt') is True,
                     access_expires_days=days, gate_access=active,
                     access_available=bool(active and branch is not None and branch.enabled),
                     branch_access_reason=('branch_missing' if branch is None else
@@ -1329,6 +1245,8 @@ def api_update_user():
         updates["email"] = _client_email(data["email"])
     if "schedule_exempt" in data:
         updates["schedule_exempt"] = _boolean(data["schedule_exempt"], "Доступ вне зависимости от расписания")
+    if "sharing_exempt" in data:
+        updates["sharing_exempt"] = _boolean(data["sharing_exempt"], "Разрешить делиться ссылкой")
     if "tg_id" in data or "max_id" in data:
         abort(400, description="Привязка мессенджера выполняется пользователем через личную ссылку")
     for key in ("id_ycl",):
@@ -1343,7 +1261,7 @@ def api_update_user():
     sql_active = is_sql_active(link_manager.store.path.parent)
     if role is not None and not sql_active:
         abort(409, description="Перезапустите приложение для подготовки управления ролями")
-    if sql_active and ("email" in updates or "schedule_exempt" in updates or role is not None):
+    if sql_active and ({"email", "schedule_exempt", "sharing_exempt"} & updates.keys() or role is not None):
         services = product_services()
         try:
             with link_manager.store.lock, services.store.connect():

@@ -4,7 +4,7 @@ import re
 import secrets
 from datetime import datetime, timezone
 
-from link_manager import access_is_active, normalize_phone
+from link_manager import access_is_active, normalize_phone, sharing_allowed
 from storage.sql_documents import read_document
 from timeutil import pass_expiry
 from identity_service import valid_phone
@@ -59,9 +59,10 @@ class BranchDesk:
         with self.store.connect() as db:
             row, data = self._client_thread(db, token)
             branch = self.branches.get_branch(data['branch_id'])
+            can_share = sharing_allowed(branch.sharing_enabled, data)
             return {'messages':self._messages(db,row),'active':access_is_active(data),'branch':branch.name,'branch_id':row['branch_id'] if row else str(data['branch_id']),
-                    'sharing_enabled':branch.sharing_enabled,
-                    'share_delivery':branch.sharing_enabled and bool(self._guest_channel(db, branch)),
+                    'sharing_enabled':can_share,
+                    'share_delivery':can_share and bool(self._guest_channel(db, branch)),
                     'contacts':[{'phone':b.phone,'label':b.label} for b in branch.buttons if b.type=='admin' and normalize_phone(b.phone)],
                     'gates':[{'id':b.id,'label':b.label} for b in branch.buttons if b.type=='gate'] if branch.enabled and access_is_active(data) else []}
 
@@ -193,8 +194,8 @@ class BranchDesk:
         with self.links.store.lock, self.store.connect() as db:
             data = self._client(db,token)
             branch = self.branches.get_branch(data['branch_id'])
-            if not branch.sharing_enabled:
-                raise PermissionError('В этом филиале нельзя делиться ссылкой')
+            if not sharing_allowed(branch.sharing_enabled, data):
+                raise PermissionError('Для этого пропуска нельзя создать гостевую ссылку')
             if not branch.enabled or not access_is_active(data):
                 raise PermissionError('Для передачи ссылки нужен действующий пропуск')
             stamp = self.identity.clock()
@@ -240,7 +241,7 @@ class BranchDesk:
     def authorizes_request(self, db, request_id, token, data, gate):
         row=db.execute('SELECT * FROM desk_shares WHERE request_id=? AND expires>?',(request_id,self.identity.clock())).fetchone()
         return bool(row and row['token']==token and self._matches(row,data,gate)
-                    and read_document(db,'branches.json')[row['branch_id']].get('sharing_enabled',True))
+                    and sharing_allowed(read_document(db,'branches.json')[row['branch_id']].get('sharing_enabled',True), data))
 
     def shared(self, raw, access=None):
         with self.store.connect() as db:
@@ -250,7 +251,7 @@ class BranchDesk:
             data=self._client(db,row['token'])
             branch=self.branches.get_branch(row['branch_id'])
             gate=next((b for b in branch.buttons if b.type=='gate' and b.stable_id==row['gate_id']),None) if branch and branch.enabled else None
-            if not self._matches(row,data,gate) or not branch.sharing_enabled:
+            if not self._matches(row,data,gate) or not sharing_allowed(branch.sharing_enabled, data):
                 raise PermissionError('Доступ невозможен')
             if access is None:
                 view={'branch':branch.name,'branch_id':row['branch_id'],'gate':gate.label}

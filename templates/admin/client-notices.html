@@ -1,44 +1,55 @@
 {% extends 'base.html' %}{% set admin_page = true %}
-{% block title %}Уведомления клиентов — GateBot{% endblock %}
+{% block title %}Рассылка клиентам — GateBot{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/client-notices.css">{% endblock %}
+{% macro event_choices(selected, service=False) %}
+  <div class="notice-choices">
+    {% for key, label in event_labels.items() %}
+    <label class="notice-choice">
+      <input type="checkbox" name="events" value="{{ key }}"{% if key in selected %} checked{% endif %}>
+      <span>{{ label }}{% if not service and key not in policy.events %}<small>Отключено в сервисе</small>{% endif %}</span>
+    </label>
+    {% endfor %}
+  </div>
+{% endmacro %}
 {% block content %}
 <main class="admin-container"><section class="admin-content notices-workspace">
-  <div class="page-heading"><h1>Уведомления клиентов</h1></div>
+  {% include 'admin/_notice-heading.html' %}
   {% if is_super %}
-  <section class="panel"><details><summary><strong>Правила отправки для всех филиалов</strong></summary>
+  <details class="panel notice-policy"{% if saved_event == 'policy' %} open{% endif %}>
+    <summary><strong>Правила отправки для всех филиалов</strong><small>Ожидание до {{ policy.minutes }} мин</small></summary>
     <form method="post" class="admin-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="queue_policy">
       {% if branch_id %}<input type="hidden" name="branch_id" value="{{ branch_id }}">{% endif %}
-      <label class="form-group">Срок ожидания отправки, минут<input type="number" name="minutes" min="1" max="525600" required value="{{ policy.minutes }}"></label>
-      <fieldset><legend>События клиентов</legend>{% for key,label in event_labels.items() %}
-        <label class="form-check"><input type="checkbox" name="events" value="{{ key }}"{% if key in policy.events %} checked{% endif %}> {{ label }}</label>
-      {% endfor %}</fieldset>
-      <button class="btn-primary">Сохранить</button>
+      <label class="notice-minutes">Срок ожидания отправки, минут<input type="number" name="minutes" min="1" max="525600" required value="{{ policy.minutes }}"></label>
+      <fieldset><legend>Разрешённые события</legend>{{ event_choices(policy.events, True) }}</fieldset>
+      {% if saved_event == 'policy' %}<span role="status">Правила сохранены</span>{% endif %}
+      <button class="btn-primary">Сохранить правила</button>
     </form>
-  </details></section>
-  <section class="panel"><h2>Очередь клиентов</h2><p>Ожидают отправки · {{ waiting }}</p>
-    {% if waiting %}<details><summary>Очистить очередь</summary>
-      <form method="post" class="admin-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="clear_queue">
-        {% if branch_id %}<input type="hidden" name="branch_id" value="{{ branch_id }}">{% endif %}
-        <p>Отменить ожидающие уведомления клиентов во всех филиалах?</p><button class="btn-action btn-danger">Очистить очередь</button>
-      </form></details>{% endif %}
+  </details>
+  {% endif %}
+  {% if branch_id %}
+  <section class="notice-settings">
+    <form method="post" class="notice-toggle">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch_id" value="{{ branch_id }}">
+      <input type="hidden" name="enabled" value="{{ '0' if enabled else '1' }}">
+      <div>
+        <h2>Уведомления филиала</h2>
+        <p>{% if not system_enabled %}Отправка отключена администрацией сервиса GateBot.{% elif enabled %}Клиенты получают сообщения по выбранным каналам.{% else %}Рассылка приостановлена. Настройки клиентов сохранены.{% endif %}</p>
+      </div>
+      <button type="submit" class="notice-switch" role="switch" aria-label="Рассылка клиентам" aria-checked="{{ 'true' if enabled else 'false' }}">
+        {{ 'Включена' if enabled else 'Выключена' }}<span aria-hidden="true"></span>
+      </button>
+    </form>
+    <form method="post" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="events"><input type="hidden" name="branch_id" value="{{ branch_id }}">
+      <fieldset><legend>Когда отправлять</legend>{{ event_choices(branch_events) }}</fieldset>
+      <div class="notice-actions">
+        <button class="btn-primary">Сохранить события</button>
+        {% if saved_event == 'events' %}<span role="status">События сохранены</span>{% endif %}
+      </div>
+    </form>
   </section>
   {% endif %}
-  {% if is_super and choices %}<form class="admin-form panel notice-branch" method="get"><label class="form-group">Филиал<select name="branch_id">{% for key,label in choices.items() %}<option value="{{ key }}"{% if key == branch_id %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label><button class="btn-action">Показать</button></form>{% endif %}
-  {% if branch_id %}<section class="panel"><form method="post" class="admin-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch_id" value="{{ branch_id }}">
-    <input type="hidden" name="enabled" value="{{ '0' if enabled else '1' }}">
-    <button type="submit" class="btn-action" role="switch" aria-checked="{{ 'true' if enabled else 'false' }}">Уведомления филиала · {{ 'включены' if enabled else 'выключены' }}</button>
-    {% if not system_enabled %}<p class="form-hint">Отправка отключена администрацией сервиса GateBot.</p>{% endif %}
-  </form>
-    <details><summary><strong>События клиентов филиала</strong></summary>
-      <form method="post" class="admin-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="events"><input type="hidden" name="branch_id" value="{{ branch_id }}">
-        {% for key,label in event_labels.items() %}<label class="form-check"><input type="checkbox" name="events" value="{{ key }}"{% if key in branch_events %} checked{% endif %}> {{ label }}{% if key not in policy.events %} · отключено в сервисе{% endif %}</label>{% endfor %}
-        <button class="btn-primary">Сохранить</button>
-      </form>
-    </details>
-  </section>{% endif %}
   {% if branch_id %}<section class="notice-editor"><h2>Шаблоны уведомлений</h2>
     {% for event, event_label in event_labels.items() %}
     {% set current = notice_templates.get(event,{}) %}
@@ -64,12 +75,5 @@
       <button class="btn-primary">Сохранить шаблоны</button>
     </form>
   </details>{% endfor %}</section>{% endif %}
-  <section class="panel"><h2>История отправки</h2>
-  {% set channels={'sms':'СМС','push':'Push','email':'Email','chatpush':'Сервис рассылки','yclients':'YCLIENTS','telegram':'Telegram Bot','max':'MAX Bot'} %}
-  {% set states={'pending':'Ожидает отправки','queued':'В очереди','sending':'Отправляется','submitting_sms':'Отправляется','expired':'Истёк срок отправки','cancelled':'Отменено','accepted':'Принято сервисом','sent':'Отправлено','success':'Отправлено','network_accepted':'Принято оператором','skipped':'Пропущено','failed':'Ошибка','error':'Ошибка','unknown':'Результат неизвестен'} %}
-  {% for item in items %}<article class="notification-item"><div class="notification-content"><div class="notification-heading"><h2>{{ channels.get(item.channel,item.channel) }}{% if item.recipient %} · {{ item.recipient }}{% endif %}</h2><time>{{ item.time }}</time></div><p>{{ states.get(item.state,item.state) }}</p><p class="notification-text">{{ item.text }}</p></div></article>{% else %}<p class="empty-state">Исходящих уведомлений пока нет.</p>{% endfor %}
-  {% if page>1 %}<a class="btn-action" href="{{ url_for('client_notices_page',branch_id=branch_id,page=page-1) }}">Новее</a>{% endif %}
-  {% if has_next %}<a class="btn-action" href="{{ url_for('client_notices_page',branch_id=branch_id,page=page+1) }}">Старее</a>{% endif %}
-  </section>
 </section></main>{% endblock %}
 {% block scripts %}<script src="/static/js/pass-templates.js"></script>{% endblock %}

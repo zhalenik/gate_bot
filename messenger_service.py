@@ -5,6 +5,17 @@ from link_manager import normalize_phone
 from storage import config
 from storage.sql_documents import read_document, write_document
 
+# Installed direct-to-phone transports. CRM campaigns require a CRM ID and
+# metered SMS has a separate permission. Neither is an implicit fallback.
+PHONE_SERVICES = {'chatpush': 'chatpush'}
+
+
+def phone_service(identity, branch_id, branch):
+    provider = branch.get('delivery_service', 'chatpush')
+    if provider in PHONE_SERVICES and identity.integration_credentials(branch_id, provider).get('token'):
+        return PHONE_SERVICES[provider]
+    return None
+
 
 class MessengerService:
     def __init__(self, identity):

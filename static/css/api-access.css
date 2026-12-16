@@ -1,0 +1,25 @@
+.admin-content.api-access,.api-access .panel,.api-access .admin-form,.api-scopes{display:grid;min-width:0;gap:16px}
+.api-access .panel{margin:0;grid-template-columns:minmax(0,1fr)}
+.api-access .admin-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.api-access .admin-form>*{grid-column:1/-1;margin:0}
+.api-access #apiTokenForm>.form-group{grid-column:auto}
+.api-access .admin-form button{justify-self:start}
+.api-access .admin-form[hidden],.api-access [hidden]{display:none}
+.api-scopes{border:0;padding:0;gap:10px}
+.api-scopes legend{font-weight:650;margin-bottom:12px}
+.api-scopes label,.api-access .api-lookup{min-height:36px;margin:0;display:flex;gap:12px;align-items:center}
+.api-scopes input,.api-access .api-lookup input{flex-shrink:0}
+.api-access .api-lookup:has(:disabled){opacity:.6}
+.api-access #apiTokenResult:not([hidden]){display:flex;flex-wrap:wrap;gap:12px}
+.api-access #apiTokenResult label{flex:1 0 100%;min-width:0}
+.api-access #apiTokenStatus:empty{display:none}
+.api-access .users-table-container{overflow:auto}
+.api-access .users-table td,.api-access .users-table th[scope=row]{white-space:normal;overflow-wrap:anywhere;min-width:110px}
+.api-access .users-table td:nth-child(2){min-width:210px}
+.api-guide{scroll-margin:90px;overflow-wrap:anywhere;line-height:1.55}
+.api-guide p,.api-guide h2{margin:0}
+.api-guide h3{margin:10px 0 0}
+@media(max-width:640px){
+  .api-access .admin-form{grid-template-columns:minmax(0,1fr)}
+  .api-access .admin-form button{justify-self:stretch}
+}

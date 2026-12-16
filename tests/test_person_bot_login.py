@@ -180,7 +180,7 @@ def test_telegram_inline_contact_keeps_the_browser_pair_confirmation(hours_web,m
 
 
 @pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in Chromium')
-def test_desktop_bot_login_updates_original_tab_after_phone_scan(hours_web, browser_ui):
+def test_desktop_bot_login_updates_original_tab_after_phone_scan(hours_web, browser_ui, healthy_bots):
     page, origin, expect, _ = browser_ui
     auth = hours_web.module.product_services().identity.person_bots
     phone = hours_web.links.get_link(hours_web.token_a)['phone']

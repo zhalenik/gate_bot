@@ -48,11 +48,14 @@ def test_approval_is_scoped_idempotent_and_replies_follow_current_identity(produ
         desk.admin_view('branchtest',thread['id'])
 
 
-@pytest.mark.parametrize('change',['expiry','revision','phone','gate'])
+@pytest.mark.parametrize('change',['expiry','revision','phone','gate','sharing_permission'])
 def test_pre_upgrade_one_use_links_rechecked_before_hardware(product,change,monkeypatch):
     p=product
     p.services.attach(p.access)
     desk=p.services.desk
+    if change=='sharing_permission':
+        p.branches.update_settings(10,{'sharing_enabled':False})
+        p.links.update_user(p.token,{'sharing_exempt':True})
     gate=p.branches.get_branch(10).buttons[0]
     raw='legacy-test-share'
     owner=p.links.load_links()[p.token]
@@ -73,6 +76,8 @@ def test_pre_upgrade_one_use_links_rechecked_before_hardware(product,change,monk
         p.links.toggle_user_access(p.token,True)
     elif change=='phone':
         p.links.update_user(p.token,{'phone':'+15550100996'})
+    elif change=='sharing_permission':
+        p.links.update_user(p.token,{'sharing_exempt':False})
     else:
         p.branches.update_settings(10,{'buttons':[{'type':'gate','label':'Replacement','phone':'+15550100995'}]})
     assert not p.access.authorize_command(command,start=True)

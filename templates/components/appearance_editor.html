@@ -1,7 +1,7 @@
 {% if global_appearance | default(false) %}<details class="panel appearance-defaults" id="appearanceDefaults"><summary>Клиентские страницы по умолчанию</summary>
 {% else %}<section id="branch-panel-appearance" data-branch-panel="appearance" role="tabpanel" aria-labelledby="branch-tab-appearance" hidden>{% endif %}
   <div class="appearance-layout">
-    <form id="appearanceForm" class="panel appearance-form" enctype="multipart/form-data">
+    <form id="appearanceForm" class="panel appearance-form" enctype="multipart/form-data" data-hide-at-zero="{{ appearance_hide_at_zero|join(' ') }}">
       <fieldset disabled>
         <legend>Оформление клиентских страниц</legend>
         <label class="checkbox-label"><input type="checkbox" name="hide_logo"> Скрыть логотип GateBot</label>
@@ -10,10 +10,15 @@
           <label>Скругление кнопок, px<input type="number" min="0" max="40" name="radius" placeholder="По умолчанию"></label>
           <label>Скругление блока, px<input type="number" min="0" max="80" name="card_radius" data-appearance-px placeholder="По умолчанию"></label>
           <label>Расстояние между кнопками, px<input type="number" min="0" max="64" name="button_gap" placeholder="По умолчанию"></label>
+          {% for key, label in [('gate_height','Высота кнопок ворот и шлагбаумов'),('admin_height','Высота кнопок связи с администратором')] %}
+          <label>{{ label }}, px<input type="number" name="{{ key }}" min="{{ appearance_dimensions[key][0] }}" max="{{ appearance_dimensions[key][1] }}" data-appearance-px placeholder="По умолчанию"></label>
+          {% endfor %}
+          <small>От 32 до 200 px. Если подпись займёт несколько строк, кнопка станет выше.</small>
           <label>Выравнивание текста кнопки<select name="button_align" aria-label="Выравнивание текста кнопки">{% include 'components/appearance_align.html' %}</select></label>
           <label class="checkbox-label"><input type="checkbox" name="button_icon"> Иконка шлагбаума на кнопках ворот</label>
         </div></details>
         <details><summary>Размеры текста</summary><div class="appearance-fields">
+          <small>Задайте 0, чтобы скрыть текст. На кнопках пропуска останутся значки. Очистите поле, чтобы вернуть размер по умолчанию.</small>
           {% for key,label in appearance_font_sizes.items() %}<label>{{ label }}, px<input type="number" name="{{ key }}" min="{{ appearance_dimensions[key][0] }}" max="{{ appearance_dimensions[key][1] }}" data-appearance-px placeholder="По умолчанию"></label>{% endfor %}
         </div></details>
         <details><summary>Название и логотип филиала</summary><div class="appearance-fields">
@@ -32,6 +37,10 @@
         <details><summary>Изображения</summary><div class="appearance-fields">
           {% for key,label,formats in [('pwa','Иконка приложения','image/png,image/jpeg,image/webp,image/svg+xml'),('favicon','Значок браузера · SVG','image/svg+xml'),('barrier','Изображение шлагбаума','image/png,image/jpeg,image/webp,image/svg+xml'),('background','Фон страницы','image/png,image/jpeg,image/webp,image/svg+xml'),('card_background','Фон карточки с кнопками ворот','image/png,image/jpeg,image/webp,image/svg+xml')] %}
           <div class="appearance-upload"><label>{{ label }}<input type="file" name="{{ key }}" accept="{{ formats }}"></label>
+            {% if key=='barrier' %}
+            <label>Высота изображения шлагбаума, px<input type="number" name="barrier_size" min="{{ appearance_dimensions.barrier_size[0] }}" max="{{ appearance_dimensions.barrier_size[1] }}" data-appearance-px placeholder="По умолчанию"></label>
+            <small>Пропорции сохраняются. Укажите 0, чтобы скрыть изображение.</small>
+            {% endif %}
             {% if key=='pwa' %}{% include 'components/icon_frame.html' %}{% endif %}
             <div>{% if key!='pwa' %}<img data-asset-preview="{{ key }}" alt="" hidden>{% endif %}<button type="button" data-reset-asset="{{ key }}" class="btn-action" hidden>{{ 'Вернуть общий вариант' if not global_appearance | default(false) else 'Сбросить изображение' }}</button></div></div>
           {% endfor %}<small>До 5 МБ на изображение. Для PWA автоматически создаются квадратные иконки Android и iOS.</small>
@@ -39,7 +48,8 @@
         <details><summary>Баннер над кнопками</summary><div class="appearance-fields">
           <label>Текст баннера<textarea name="banner" maxlength="400" rows="3" placeholder="Например, после въезда поверните направо"></textarea></label>
           <label>Выравнивание<select name="banner_align"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></label>
-          <label>Размер текста, px<input type="number" min="12" max="36" name="banner_size"></label>
+          <label>Размер текста, px<input type="number" min="0" max="36" name="banner_size" placeholder="По умолчанию"></label>
+          <small>Укажите 0, чтобы скрыть баннер и сохранить его текст.</small>
           <label>Цвет текста<input type="color" name="banner_color"></label><label>Цвет фона<input type="color" name="banner_bg"></label>
         </div></details>
         <details><summary>Цвета интерфейса</summary><div class="appearance-fields">

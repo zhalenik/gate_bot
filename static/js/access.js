@@ -12,7 +12,23 @@
     }
     function applyButtons(buttons){
         const gates=(buttons || []).filter(b=>b.type==='gate'),signature=JSON.stringify(gates);
-        if(signature!==buttonSignature){buttonSignature=signature;$('gateActions').replaceChildren();for(const item of gates){const control=document.createElement('button');control.type='button';control.className='gate-action button-gate';control.dataset.buttonId=item.id;const title=document.createElement('span');title.textContent=item.label;control.append(title,$('gateButtonIcon').content.cloneNode(true));control.onclick=()=>openGate(item.id);$('gateActions').append(control);}}
+        if(signature!==buttonSignature){
+            buttonSignature=signature;
+            $('gateActions').replaceChildren();
+            const iconOnly=document.body.matches('[data-client-hidden~="button_size"]');
+            for(const item of gates){
+                const control=document.createElement('button');
+                control.type='button';
+                control.className='gate-action button-gate';
+                control.dataset.buttonId=item.id;
+                if(iconOnly)control.title=item.label;
+                const title=document.createElement('span');
+                title.textContent=item.label;
+                control.append(title,$('gateButtonIcon').content.cloneNode(true));
+                control.onclick=()=>openGate(item.id);
+                $('gateActions').append(control);
+            }
+        }
         $('adminContacts').replaceChildren();
         const contacts=(buttons||[]).filter(b=>b.type==='admin');
         for(const contact of contacts){

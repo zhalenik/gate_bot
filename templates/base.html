@@ -32,7 +32,8 @@
 </head>
 <body class="{% block body_class %}{% endblock %}{% if client_appearance %} custom-client{% endif %}" {% if appearance_preview %}inert{% endif %}
   {% if client_appearance %} data-client-font="{{ client_appearance.settings.font }}" data-logo-position="{{ client_appearance.settings.logo_position }}" data-button-align="{{ client_appearance.settings.button_align }}"
-  data-client-dimensions="{% for key in appearance_dimensions if client_appearance.settings[key] is not none %}{{ key }} {% endfor %}"
+  data-client-dimensions="{% for key in appearance_dimensions if client_appearance.settings[key] is not none and not (key in appearance_hide_at_zero and client_appearance.settings[key] == 0) %}{{ key }} {% endfor %}"
+  data-client-hidden="{% for key in appearance_hide_at_zero if client_appearance.settings[key] == 0 %}{{ key }} {% endfor %}"
   {% if client_appearance.settings.button_gap is not none %} data-client-gap{% endif %}
   {% if not client_appearance.settings.button_icon %} data-hide-gate-icon{% endif %}{% if client_appearance.settings.font_size %} data-client-size{% endif %}
   {% if client_appearance.settings.radius is not none %} data-client-radius{% endif %}{% if client_appearance.settings.hide_logo %} data-hide-brand{% endif %}

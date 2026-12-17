@@ -53,6 +53,9 @@ jobs:
         run: |
           google-chrome --version
           python -m pytest -q --tb=short tests/test_phone_contacts.py tests/test_setup_guide.py \
+            tests/test_branch_appearance.py::test_live_sizes_and_hidden_text_in_chrome \
+            tests/test_branch_appearance.py::test_live_preview_and_saved_page_in_chrome \
+            tests/test_branch_appearance.py::test_default_editor_preview \
             tests/test_branch_api.py::test_branch_api_in_browser tests/test_service_api.py::test_owner_and_branch_settings_in_browser \
             tests/test_admin_notification_browser.py::test_event_filter_read_all_and_branch_pause_across_client_pages \
             tests/test_client_notification_browser.py::test_bot_connection_flow_uses_link_and_readiness_without_external_navigation \

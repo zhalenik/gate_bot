@@ -1,7 +1,11 @@
 <div class="desk-tools" data-client-desk="{{ contact_token or token }}"{% if contact_token %} data-awaiting-pass{% endif %}>
-  <button type="button" class="btn-action" data-desk-open>Обратиться к администратору</button>
+  <button type="button" class="btn-action" data-desk-open>
+    {% if client_appearance %}<svg class="pass-action-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2ZM8 9h9M8 13h6"/></svg>{% endif %}
+    Обратиться к администратору</button>
   {% set can_share = not contact_token and sharing_enabled | default(true) %}
-  {% if can_share %}<button type="button" class="btn-action" data-desk-share>Поделиться ссылкой</button>{% endif %}
+  {% if can_share %}<button type="button" class="btn-action" data-desk-share>
+    {% if client_appearance %}<svg class="pass-action-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M8 11H5v10h14V11h-3"/></svg>{% endif %}
+    Поделиться ссылкой</button>{% endif %}
   <dialog class="desk-panel" data-desk-dialog aria-labelledby="desk-title">
     <div class="desk-heading"><h2 id="desk-title">Обратиться к администратору</h2><button type="button" class="icon-button" aria-label="Закрыть" data-desk-close>×</button></div>
     <section data-desk-actions class="desk-actions">

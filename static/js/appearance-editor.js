@@ -4,6 +4,7 @@
   if (!form) return;
   const fields=form.elements, frame=document.getElementById('appearancePreview');
   const dimensions=Array.from(form.querySelectorAll('[data-appearance-px]'),input=>input.name);
+  const hideAtZero=form.dataset.hideAtZero.split(' ');
   const copyFields=Array.from(form.querySelectorAll('[data-appearance-copy]'),input=>input.name);
   const tab=document.getElementById('branch-tab-appearance'), status=document.getElementById('appearanceStatus');
   const globalEditor=document.getElementById('appearanceDefaults');
@@ -59,7 +60,8 @@
       hide_branch_logo:fields.hide_branch_logo.checked,
       button_gap:number('button_gap'),button_align:fields.button_align.value,button_icon:fields.button_icon.checked,
       title_align:fields.title_align.value,logo_position:fields.logo_position.value,logo_align:fields.logo_align.value,
-      icon_frame:window.GateBotIconFrame.read(form),hide_logo:fields.hide_logo.checked,banner:fields.banner.value,banner_size:number('banner_size'),
+      icon_frame:window.GateBotIconFrame.read(form),hide_logo:fields.hide_logo.checked,banner:fields.banner.value,
+      banner_size:number('banner_size') ?? state.base_settings.banner_size,
       banner_align:fields.banner_align.value,banner_bg:fields.banner_bg.value,banner_color:fields.banner_color.value,colors};
   }
   function preview(){
@@ -75,7 +77,9 @@
     for(const entry of state.palette)set(entry.variable,draft.colors[entry.id] || state.base_settings.colors[entry.id]);
     set('--client-font',fonts[draft.font]);body.dataset.clientFont=draft.font;
     set('--client-unit',draft.font_size==null?null:draft.font_size+'px');
-    body.dataset.clientDimensions=dimensions.filter(key=>draft[key]!=null).join(' ');
+    const hidden=hideAtZero.filter(key=>draft[key]===0);
+    body.dataset.clientHidden=hidden.join(' ');
+    body.dataset.clientDimensions=dimensions.filter(key=>draft[key]!=null&&!hidden.includes(key)).join(' ');
     for(const key of dimensions)set('--client-'+key.replace('_','-'),draft[key]==null?null:draft[key]+'px');
     body.toggleAttribute('data-hide-branch-logo',draft.hide_branch_logo);
     for(const node of doc.querySelectorAll('[data-pass-copy]')){

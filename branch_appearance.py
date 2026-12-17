@@ -22,7 +22,12 @@ FONT_SIZES = {
     'button_size':'Текст кнопок', 'caption_size':'Статусы и мелкие подписи',
     'footer_size':'Подпись внизу страницы',
 }
-DIMENSIONS = {'card_radius':(0,80), 'logo_size':(16,160), **dict.fromkeys(FONT_SIZES,(10,64))}
+DIMENSIONS = {
+    'card_radius': (0, 80), 'logo_size': (16, 160),
+    'gate_height': (32, 200), 'admin_height': (32, 200), 'barrier_size': (0, 480),
+    **dict.fromkeys(FONT_SIZES, (0, 64)),
+}
+HIDE_AT_ZERO = (*FONT_SIZES, 'banner_size', 'barrier_size')
 PASS_COPY = {
     'tools_title':'Всегда под рукой',
     'tools_description':'Подключите удобный мессенджер, чтобы пользоваться пропуском в боте.',
@@ -100,7 +105,7 @@ def validate_settings(raw):
     if type(result['button_icon']) is not bool:
         raise ValueError('Проверьте настройки иконки')
     result['icon_frame']=frame_settings(frame)
-    limits={'font_size':(12,24),'radius':(0,40),'button_gap':(0,64),'banner_size':(12,36),**DIMENSIONS}
+    limits={'font_size':(12,24),'radius':(0,40),'button_gap':(0,64),'banner_size':(0,36),**DIMENSIONS}
     for key,(minimum,maximum) in limits.items():
         value = result[key]
         if value is None and key!='banner_size':

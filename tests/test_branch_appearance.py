@@ -6,7 +6,7 @@ import os
 import pytest
 from PIL import Image
 
-from branch_appearance import DEFAULTS
+from branch_appearance import DEFAULTS, FONT_SIZES, validate_settings
 from test_branch_hours_web import hours_web
 from test_web_security import web, login
 from test_ui_browser import browser_ui, sign_in
@@ -19,6 +19,127 @@ def appearance(hours_web):
     plan=services.billing.catalog.get('plan','trial')
     services.billing.catalog.save('plan',{**plan,'personalization':True},actor='super')
     return hours_web,services
+
+
+def test_appearance_dimension_limits_and_explicit_zero():
+    hidden = dict.fromkeys((*FONT_SIZES, 'banner_size', 'barrier_size'), 0)
+    settings = validate_settings({**hidden, 'gate_height':32, 'admin_height':200})
+    assert all(settings[key] == 0 for key in hidden)
+    assert settings['gate_height'] == 32 and settings['admin_height'] == 200
+    assert validate_settings({'barrier_size':480})['barrier_size'] == 480
+    for key, invalid in {
+        'gate_height': (0, 31, 201, True),
+        'admin_height': (0, 31, 201, 60.5),
+        'barrier_size': (-1, 481, False),
+        'branch_size': (-1, 65, False),
+        'banner_size': (-1, 37, False),
+    }.items():
+        for value in invalid:
+            with pytest.raises(ValueError):
+                validate_settings({key:value})
+
+
+def test_zero_overrides_and_inherited_sizes(appearance):
+    _, services = appearance
+    editor = services.appearance
+    common = editor.editor('super', 'default')
+    original = {**common['settings'], 'branch_size':23, 'gate_height':64,
+                'admin_height':52, 'barrier_size':120, 'banner':'Welcome', 'banner_size':16}
+    editor.save('super', 'default', common['revision'], original, {}, [])
+    branch = editor.editor('tenant-a', 12)
+    overrides = {'branch_size':0, 'banner_size':0, 'barrier_size':0, 'admin_height':76}
+    editor.save('tenant-a', 12, branch['revision'], {**branch['settings'], **overrides}, {}, [])
+    common = editor.editor('super', 'default')
+    editor.save('super', 'default', common['revision'],
+                {**common['settings'], 'gate_height':80, 'branch_size':28, 'barrier_size':133}, {}, [])
+    effective = editor.public('12')['settings']
+    assert effective['gate_height'] == 80
+    assert effective['banner'] == 'Welcome'
+    assert all(effective[key] == value for key, value in overrides.items())
+    other = editor.public('123')['settings']
+    assert other['branch_size'] == 28 and other['barrier_size'] == 133 and other['admin_height'] == 52
+
+
+@pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1', reason='Opt-in Chromium')
+def test_live_sizes_and_hidden_text_in_chrome(appearance, browser_ui):
+    web, _ = appearance
+    page, origin, expect, errors = browser_ui
+    sign_in(page, origin, 'tenant-a')
+    page.goto(origin+'/admin/settings')
+    page.get_by_role('tab', name='Персонализация').click()
+    form = page.locator('#appearanceForm')
+    preview = page.frame_locator('#appearancePreview')
+    expect(preview.locator('.pass-brand h1')).to_be_visible()
+    form.locator('[name=gate_height]').fill('83')
+    form.locator('[name=admin_height]').fill('71')
+    form.locator('[name=button_icon]').uncheck()
+    expect(preview.locator('.button-gate .gate-button-icon').first).to_be_hidden()
+    form.get_by_text('Размеры текста', exact=True).click()
+    form.locator('[name=branch_size]').fill('0')
+    form.locator('[name=footer_size]').fill('0')
+    form.locator('[name=button_size]').fill('0')
+    form.locator('[name=heading_size]').fill('0')
+    form.locator('[name=text_size]').fill('0')
+    form.locator('[name=caption_size]').fill('0')
+    form.locator('[name=client_size]').fill('0')
+    expect(preview.locator('.pass-brand p')).to_be_hidden()
+    form.locator('[name=client_size]').fill('')
+    form.get_by_text('Баннер над кнопками', exact=True).click()
+    form.locator('[name=banner]').fill('Въезд справа')
+    expect(preview.locator('[data-branch-banner]')).to_be_visible()
+    form.locator('[name=banner_size]').fill('0')
+    form.get_by_text('Изображения', exact=True).click()
+    size = form.locator('[name=barrier_size]')
+    size.fill('0')
+    expect(preview.locator('.gate-illustration')).to_be_hidden()
+    size.fill('74')
+    expect(preview.locator('.gate-illustration svg')).to_have_css('height','74px')
+    image = io.BytesIO()
+    Image.new('RGB',(140,140),'green').save(image,'PNG')
+    form.locator('input[name=barrier]').set_input_files({
+        'name':'barrier.png','mimeType':'image/png','buffer':image.getvalue()})
+
+    def check(view):
+        expect(view.locator('.branch-barrier-image')).to_have_css('height', '74px')
+        expect(view.locator('.gate-illustration svg')).to_be_hidden()
+        gate = view.locator('.button-gate').first
+        expect(gate).to_have_css('min-height','83px')
+        expect(gate.locator('.gate-button-icon')).to_be_visible()
+        # A visually hidden label may remain in the accessibility tree.
+        assert gate.locator('span').first.evaluate("""node => {
+            const rect = node.getBoundingClientRect();
+            return rect.width <= 1 || rect.height <= 1 || getComputedStyle(node).fontSize === '0px';
+        }""")
+        expect(view.locator('[data-desk-open]')).to_have_css('min-height','71px')
+        expect(view.locator('[data-desk-open] .pass-action-icon')).to_be_visible()
+        for selector in ('#accessHeading','#accessDescription','.pass-topline'):
+            expect(view.locator(selector)).to_be_hidden()
+        expect(view.locator('.pass-brand h1')).to_be_hidden()
+        expect(view.locator('.pass-brand p')).to_be_visible()
+        expect(view.locator('.access-footer')).to_be_hidden()
+        expect(view.locator('[data-branch-banner]')).to_be_hidden()
+
+    check(preview)
+    form.get_by_role('button',name='Сохранить оформление').click()
+    expect(form.locator('#appearanceStatus')).to_have_text('Оформление сохранено')
+    page.reload()
+    page.get_by_role('tab',name='Персонализация').click()
+    expect(form.locator('[name=branch_size]')).to_have_value('0')
+    expect(form.locator('[name=banner_size]')).to_have_value('0')
+    expect(size).to_have_value('74')
+    if not form.locator('[name=banner_size]').is_visible():
+        form.get_by_text('Баннер над кнопками', exact=True).click()
+    form.locator('[name=banner_size]').fill('')
+    expect(preview.locator('[data-branch-banner]')).to_be_visible()
+    expect(preview.locator('[data-branch-banner]')).to_have_text('Въезд справа')
+    for path in ('/opn/'+web.token_a, '/pwa/'+web.token_a+'/gate'):
+        page.goto(origin+path)
+        check(page)
+        expect(page.locator('.button-gate').first).to_have_accessible_name('Въезд')
+        page.locator('[data-desk-open]').click()
+        expect(page.locator('.button-admin').first).to_have_css('min-height','71px')
+        expect(page.locator('[data-desk-open-chat]')).to_be_visible()
+    assert not web.calls and not errors
 
 
 def test_appearance_for_each_entry_scope_assets_and_revocation(appearance):

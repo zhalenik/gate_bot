@@ -95,7 +95,7 @@ class LinkManager:
                 continue
             return token
 
-    def create_link(self, user_data, expires_days=None, expires_at=None, *, notify=False):
+    def create_link(self, user_data, expires_days=None, expires_at=None):
         branch = user_data.get('branch_id')
         if branch is None or not str(branch).isdigit() or int(branch) <= 0:
             raise ValueError('A valid branch_id is required')
@@ -126,8 +126,6 @@ class LinkManager:
                 links[token]['system_phone'] = True
             if user_data.get('mailing_enabled') is False and not links[token]['is_temporary']:
                 links[token]['mailing_opted_out'] = True
-        if notify:
-            _emit_event(dict(links[token], token=token, event='granted'))
         return token
 
     def promote_guest(self, token, *, name, expiry):
@@ -142,7 +140,6 @@ class LinkManager:
             card.update(user_name=name, is_temporary=False, client_role='client', role_override=True,
                         access_source='manual', gate_access=True, access_expires=expiry.isoformat() if expiry else None,
                         access_revision=card.get('access_revision', 0)+1, pass_changed_at=now().isoformat())
-        _emit_event(dict(card, token=replacement, event='granted'))
         return replacement
 
     def create_guest(self, branch, phone, *, name='Гость', email='', system_phone=False, at=None):

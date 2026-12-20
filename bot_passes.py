@@ -124,18 +124,23 @@ def _grant(flow, platform, user, dialog):
             expiry = pass_expiry(branch)
         elif kind == 'temp':
             expiry = now(branch.timezone) + timedelta(days=dialog['days'])
-        if token and card.get('is_temporary') and kind != 'once':
-            token = links.promote_guest(token, name=dialog['name'], expiry=expiry)
-        elif token:
+        promote_guest = card.get('is_temporary') and kind != 'once'
+        if token and not promote_guest:
             if dialog['name'] != card.get('user_name'):
                 links.update_user(token, {'user_name': dialog['name']})
             links.set_expiry_at(token, expiry)
         else:
-            guest = kind == 'once'
-            token = links.create_link({'branch_id': branch_id, 'phone': phone,
-                                       'user_name': dialog['name'], 'is_temporary': guest,
-                                       'access_source': 'guest' if guest else 'manual'},
-                                      expires_at=expiry, notify=True)
+            # A new card can inherit paid SMS by default. As in the web form,
+            # send its initial link only on the administrator's explicit request.
+            if token:
+                token = links.promote_guest(token, name=dialog['name'], expiry=expiry)
+            else:
+                guest = kind == 'once'
+                token = links.create_link({'branch_id': branch_id, 'phone': phone,
+                                           'user_name': dialog['name'], 'is_temporary': guest,
+                                           'access_source': 'guest' if guest else 'manual'}, expires_at=expiry)
+            flow.access._emit('access_changed', branch_id, client_name=dialog['name'],
+                              message='Пропуск выдан', event_id=dialog['nonce'])
     actions = [{'label': 'К филиалу', 'callback': 'x:branch:' + branch_id}]
     if branch.sms_notifications_enabled:
         offer = {'branch_id': branch_id, 'token': token, 'phone': phone}

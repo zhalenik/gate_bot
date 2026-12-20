@@ -60,6 +60,9 @@ jobs:
             tests/test_branch_appearance.py::test_default_editor_preview \
             tests/test_branch_api.py::test_branch_api_in_browser tests/test_service_api.py::test_owner_and_branch_settings_in_browser \
             tests/test_admin_notification_browser.py::test_event_filter_read_all_and_branch_pause_across_client_pages \
+            tests/test_admin_notification_browser.py::test_inbox_filter_selection_and_delete_on_desktop_and_in_office \
+            tests/test_ui_browser.py::test_notification_inbox_filters_safe_text_and_read_action \
+            tests/test_client_table_controls_browser.py::test_notification_status_icons_modal_scope_connections_and_mobile \
             tests/test_client_notification_browser.py::test_bot_connection_flow_uses_link_and_readiness_without_external_navigation \
             tests/test_beta5_browser.py tests/test_branch_exceptions.py::test_controls_in_browser_and_pwa \
             tests/test_person_bot_login.py::test_telegram_main_app_launch_at_root_without_query_id_or_external_sdk \

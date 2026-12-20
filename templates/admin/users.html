@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% set admin_page = true %}
 {% block title %}Админка - Пользователи{% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/client-preferences.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/client-preferences.css?v={{ appearance_version }}">{% endblock %}
 {% block content %}
 <div class="admin-container" id="clientDirectory" data-branch-only="{{ 'false' if is_super else 'true' }}">
         <div class="admin-content">
@@ -117,6 +117,6 @@
 <script nonce="{{ g.script_nonce }}">
         window.BASE_URL = {{ (BASE_URL or "") | tojson }};
     </script>
-<script src="/static/js/client-notification-admin.js"></script>
-<script src="/static/js/admin.js"></script>
+<script src="/static/js/client-notification-admin.js?v={{ appearance_version }}"></script>
+<script src="/static/js/admin.js?v={{ appearance_version }}"></script>
 {% endblock %}

@@ -19,6 +19,7 @@ from storage.sql_documents import read_document
 TITLES = {
     'transport_lost':'Соединение потеряно', 'transport_recovered':'Соединение восстановлено',
     'client_message': 'Сообщение клиента', 'pass_requested': 'Клиент запрашивает пропуск',
+    'client_preferences_changed': 'Клиент изменил каналы уведомлений',
     'pass_request_auto_granted': 'Пропуск под запрос выдан автоматически',
     'gate_requested': 'Запрос открытия ворот', 'gate_denied': 'Доступ к воротам отклонён',
     'gate_error': 'Ошибка команды ворот', 'admin_contact_requested': 'Запрошен контакт администратора',
@@ -56,6 +57,8 @@ class ProductNotifications:
             setup(db)
             db.execute('CREATE TABLE IF NOT EXISTS message_outbox(id TEXT PRIMARY KEY,audience TEXT NOT NULL,event TEXT NOT NULL,branch_id TEXT,channel TEXT NOT NULL,recipient TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL,created REAL NOT NULL,updated REAL NOT NULL,result TEXT)')
             db.execute('CREATE TABLE IF NOT EXISTS notification_inbox(id TEXT PRIMARY KEY,person_id TEXT NOT NULL,branch_id TEXT,event TEXT NOT NULL,payload TEXT NOT NULL,created REAL NOT NULL,read_at REAL)')
+            db.execute('CREATE INDEX IF NOT EXISTS inbox_person_time ON notification_inbox(person_id,created DESC,id DESC)')
+            db.execute('CREATE INDEX IF NOT EXISTS inbox_person_type ON notification_inbox(person_id,event,read_at)')
             db.execute('CREATE TABLE IF NOT EXISTS message_effects(id TEXT PRIMARY KEY,state TEXT NOT NULL,result TEXT,created REAL NOT NULL)')
             db.execute("CREATE INDEX IF NOT EXISTS queued_effects ON message_effects(id) WHERE state='queued'")
             db.execute('CREATE TABLE IF NOT EXISTS client_direct_notices(id TEXT PRIMARY KEY,branch_id TEXT NOT NULL,channel TEXT NOT NULL,payload TEXT NOT NULL,created REAL NOT NULL)')

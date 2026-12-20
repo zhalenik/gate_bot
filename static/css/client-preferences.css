@@ -21,3 +21,5 @@
 .client-preferences>.preference-unsubscribe{padding:13px 17px;font-size:13px;margin-bottom:20px}
 @media(max-width:600px){.client-preferences{padding:14px}.preference-channel{padding:14px;border-radius:16px}.preference-channel-row{gap:10px}.preference-channel-icon{width:34px;height:34px;flex-basis:34px;font-size:12px}.preference-channel-label{font-size:14px}.preference-dialog-actions>*{width:100%}}
 @media(prefers-reduced-motion:reduce){.client-preferences input.preference-switch:before{transition:none}}
+.users-table td[data-label="Боты"] img{vertical-align:middle}
+.users-table td[data-label="Боты"] img+img{margin-inline-start:5px}

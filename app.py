@@ -14,6 +14,7 @@ import threading
 import time
 import zipfile
 from collections import deque
+from contextlib import nullcontext
 from datetime import date, timedelta
 from urllib.parse import urlsplit
 
@@ -545,36 +546,31 @@ def notifications_page():
 @app.get('/admin/api/notification-inbox')
 @admin_auth.require_auth
 def notification_inbox():
-    from identity_service import admin_receives_event
+    from notification_inbox import Inbox
     services = product_services()
-    admin = services.identity.web_admin(session['admin_username'])
-    if not admin.get('person_id'):
-        return jsonify(items=[])
     with services.store.connect() as db:
-        rows = db.execute('SELECT * FROM notification_inbox WHERE person_id=? ORDER BY created DESC LIMIT 100', (admin['person_id'],)).fetchall()
-        unread = sum(r['n'] for r in db.execute('SELECT branch_id,event,count(*) AS n FROM notification_inbox WHERE person_id=? AND read_at IS NULL GROUP BY branch_id,event',
-                     (admin['person_id'],)) if admin_receives_event(admin,r['branch_id'],r['event']))
-    items = []
-    for row in rows:
-        if not admin_receives_event(admin, row['branch_id'], row['event']):
-            continue
-        items.append({'id': row['id'], 'event': row['event'], 'created': row['created'], 'read': bool(row['read_at']),
-                      **services.notifications._decrypt(row['payload'])})
-    return jsonify(items=items, unread=unread)
+        return jsonify(Inbox(services, db, session['admin_username']).page(request.args))
+
+
+def _change_inbox(selection=None):
+    from notification_inbox import Inbox
+    services = product_services()
+    with services.store.connect() as db:
+        inbox = Inbox(services, db, session['admin_username'])
+        changed = inbox.read_all() if selection is None else inbox.bulk(selection)
+    return jsonify(status='success', changed=changed)
 
 
 @app.post('/admin/api/notification-inbox/read-all')
 @admin_auth.require_auth
 def read_all_notifications():
-    from identity_service import admin_receives_event
-    services = product_services()
-    admin = services.identity.web_admin(session['admin_username'])
-    with services.store.connect() as db:
-        rows = db.execute('SELECT id,branch_id,event FROM notification_inbox WHERE person_id=? AND read_at IS NULL',
-                          (admin.get('person_id'),)).fetchall()
-        db.executemany('UPDATE notification_inbox SET read_at=? WHERE id=? AND person_id=?',
-                       [(time.time(),r['id'],admin['person_id']) for r in rows if admin_receives_event(admin,r['branch_id'],r['event'])])
-    return jsonify(status='success')
+    return _change_inbox()
+
+
+@app.post('/admin/api/notification-inbox/bulk')
+@admin_auth.require_auth
+def bulk_notifications():
+    return _change_inbox(_json_body())
 
 
 @app.route('/admin/client-notices', methods=['GET', 'POST'])
@@ -608,16 +604,7 @@ def access_contact():
 @app.post('/admin/api/notification-inbox/<identifier>/read')
 @admin_auth.require_auth
 def read_notification(identifier):
-    from identity_service import admin_receives_event
-    services = product_services()
-    admin = services.identity.web_admin(session['admin_username'])
-    with services.store.connect() as db:
-        row = db.execute('SELECT branch_id,event FROM notification_inbox WHERE id=? AND person_id=?',
-                         (identifier, admin.get('person_id'))).fetchone()
-        if not row or not admin_receives_event(admin, row['branch_id'], row['event']):
-            abort(404)
-        db.execute('UPDATE notification_inbox SET read_at=? WHERE id=? AND person_id=?', (time.time(), identifier, admin.get('person_id')))
-    return jsonify(status='success')
+    return _change_inbox({'action': 'read', 'ids': [identifier]})
 
 
 @app.route("/office/login", methods=["GET", "POST"])
@@ -1500,8 +1487,12 @@ def unsubscribe():
         abort(404)
     g.client_appearance_branch = user.get('branch_id')
     if request.method == "POST":
-        if not link_manager.set_mailing_enabled(token, False):
-            abort(404)
+        # The unsubscribe link also works while branch deliveries are paused.
+        track = (product_services().identity.track_client_channels(token)
+                 if is_sql_active(link_manager.store.path.parent) else nullcontext())
+        with link_manager.store.lock, track:
+            if not link_manager.set_mailing_enabled(token, False):
+                abort(404)
         logger.log_user_action("UNSUBSCRIBE", "web", {"branch_id": user.get("branch_id")})
         return render_template("unsubscribe_success.html", user_name=user.get("user_name", "Клиент"))
     return render_template("unsubscribe.html", user_name=user.get("user_name", "Клиент"), token=token)

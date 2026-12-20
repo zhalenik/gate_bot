@@ -14,6 +14,15 @@ function element(tag, className = '', text = null) {
     return value;
 }
 
+function botBrandImage(channel, size, label = '') {
+    const image = element('img');
+    image.src = channel === 'telegram' ? '/static/images/telegram.svg' : '/static/images/max.svg';
+    image.width = image.height = size;
+    image.alt = label;
+    if (label) image.title = label;
+    return image;
+}
+
 function showAlert(message, type = 'info') {
     const banner = element('div', 'alert alert-' + type + ' admin-toast', message);
     banner.setAttribute('role',type==='error'?'alert':'status');
@@ -242,7 +251,10 @@ function displayUsers(users) {
             time.dateTime=expires;time.dataset.passExpires='';time.title=new Date(expires).toLocaleString('ru-RU');
             expiryCell.replaceChildren(time);
         }
-        cell('Боты', [user.has_telegram ? 'TG' : '', user.has_max ? 'MAX' : ''].filter(Boolean).join(' · ') || '—');
+        const bots = cell('Боты');
+        if (user.has_telegram) bots.append(botBrandImage('telegram', 20, 'Telegram'));
+        if (user.has_max) bots.append(botBrandImage('max', 20, 'MAX'));
+        if (!bots.childElementCount) bots.textContent = '—';
         cell('YCLIENTS', user.has_yclients ? '✓' : '').hidden=hideCrm;
         cell('Уведомления').append(clientNotificationStatusButton(user));
         const actions = cell('Действия');

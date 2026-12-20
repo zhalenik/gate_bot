@@ -103,3 +103,4 @@
   position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
 }
 .custom-client[data-client-hidden~="button_size"] :is(.gate-button-icon,.pass-action-icon){display:block}
+.bot-links img.bot-mark{display:block;flex:none;border-radius:0;background:none}

@@ -32,8 +32,12 @@
     {% endif %}
     {% if has_bots %}
     <div class="bot-links">
-      {% if telegram_url %}<a id="telegramLink" href="{{ telegram_url }}" rel="noreferrer"><span class="bot-mark">↗</span><span>Telegram<small>Открыть бота</small></span><span aria-hidden="true">›</span></a>{% endif %}
-      {% if max_url %}<a id="maxLink" href="{{ max_url }}" rel="noreferrer"><span class="bot-mark max">М</span><span>MAX<small>Открыть бота</small></span><span aria-hidden="true">›</span></a>{% endif %}
+      {% if telegram_url %}<a id="telegramLink" href="{{ telegram_url }}" rel="noreferrer">
+        <img class="bot-mark" src="/static/images/telegram.svg" width="30" height="30" alt="">
+        <span>Telegram<small>Открыть бота</small></span><span aria-hidden="true">›</span></a>{% endif %}
+      {% if max_url %}<a id="maxLink" href="{{ max_url }}" rel="noreferrer">
+        <img class="bot-mark" src="/static/images/max.svg" width="30" height="30" alt="">
+        <span>MAX<small>Открыть бота</small></span><span aria-hidden="true">›</span></a>{% endif %}
     </div>
     {% endif %}
     <a id="preferencesLink" class="preferences-link" href="{{ preferences_url | default('#', true) }}" {% if not preferences_url | default(false) or is_temporary | default(false) %}hidden{% endif %}>

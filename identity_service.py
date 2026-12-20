@@ -31,11 +31,13 @@ ADMIN_EVENTS = ('gate_requested', 'gate_denied', 'gate_error', 'admin_contact_re
                 'modem_error', 'modem_recovered', 'delivery_failed', 'subscription_expiring',
                 'subscription_expired', 'quota_warning', 'quota_exhausted', 'sms_received', 'call_received',
                 'branch_registered', 'person_registered', 'marketplace_disconnected','pass_request_auto_granted')
-ADMIN_EVENTS += ('transport_lost','transport_recovered')
+ADMIN_EVENTS += ('transport_lost','transport_recovered','client_preferences_changed')
 GLOBAL_ADMIN_EVENTS = frozenset(('sms_received', 'call_received', 'branch_registered', 'person_registered',
                                  'transport_lost','transport_recovered'))
 CHANNELS = ('email', 'telegram', 'max', 'chatpush', 'sms')
 CLIENT_CHANNELS = ('email', 'telegram', 'max', 'messengers', 'sms', 'push')
+CLIENT_CHANNEL_NAMES = dict(email='Email', telegram='Telegram Bot', max='MAX Bot',
+                            messengers='Мессенджеры', sms='СМС', push='Push')
 ADMIN_CHANNELS = ('email', 'telegram', 'max')
 DEFAULT_ADMIN_EVENTS = frozenset(('subscription_expiring', 'subscription_expired', 'quota_warning', 'quota_exhausted'))
 
@@ -123,6 +125,17 @@ class IdentityService:
                 for account in db.execute('SELECT DISTINCT person_id FROM web_accounts').fetchall():
                     self._seed_admin_preferences(db, account['person_id'], legacy=True)
                 db.execute('INSERT INTO identity_migrations(name,applied) VALUES(?,?)', ('admin_notification_defaults_v2', self.clock()))
+            # Saved event matrices from earlier versions cannot contain this
+            # event. Add it to the inbox only, respecting an explicit opt-out.
+            if not db.execute("SELECT 1 FROM identity_migrations WHERE name='client_preference_events_v1'").fetchone():
+                for row in db.execute("SELECT person_id,payload FROM notification_preferences WHERE audience='admin' AND branch_id=''").fetchall():
+                    prefs = json.loads(row['payload'])
+                    active = prefs.get('active_events')
+                    if active and 'client_preferences_changed' not in prefs.get('events', {}) and 'client_preferences_changed' not in active:
+                        active.append('client_preferences_changed')
+                        db.execute("UPDATE notification_preferences SET payload=? WHERE person_id=? AND audience='admin' AND branch_id=''",
+                                   (json.dumps(prefs), row['person_id']))
+                db.execute("INSERT INTO identity_migrations VALUES('client_preference_events_v1',?)", (self.clock(),))
             registration_columns={row['name'] for row in db.execute('PRAGMA table_info(branch_registrations)')}
             if 'grant_client_pass' not in {row['name'] for row in db.execute('PRAGMA table_info(identity_invitations)')}:
                 db.execute('ALTER TABLE identity_invitations ADD COLUMN grant_client_pass INTEGER NOT NULL DEFAULT 1')
@@ -950,7 +963,54 @@ class IdentityService:
             if not actor.get('is_super') and any(admin.get('is_super') for admin in self._person_admins(db,row['person_id'])):
                 raise PermissionError('Недостаточно прав для изменения email этой учётной записи')
 
-    def save_prefs_for_token(self,token,payload,*,actor_username=None):
+    def _notify_client_channels(self, before, after):
+        """One notice per committed choice, including the final confirmation of a channel."""
+        if not self.event_sink or not before or before['person_id'] != after['person_id'] or before['branch_id'] != after['branch_id']:
+            return
+
+        def state(prefs, channel):
+            if not prefs['enabled'] or not prefs['channels'].get(channel):
+                return 'off'
+            return 'on' if prefs['connected'].get(channel) else 'pending'
+
+        changed = {'Включены': [], 'Отключены': [], 'Ожидают подключения': [], 'Подключение отменено': []}
+        for channel in CLIENT_CHANNELS:
+            old, new = state(before, channel), state(after, channel)
+            if old == new:
+                continue
+            if new == 'off':
+                group = 'Отключены' if old == 'on' else 'Подключение отменено'
+            else:
+                group = 'Включены' if new == 'on' else 'Ожидают подключения'
+            changed[group].append(CLIENT_CHANNEL_NAMES[channel])
+        lines = [label + ' — ' + ', '.join(names) for label, names in changed.items() if names]
+        if not lines:
+            return
+        if before['enabled'] and not after['enabled']:
+            lines.insert(0, 'Клиент отключил все уведомления о пропуске.')
+        name = ' '.join((after.get('name') or 'Клиент').split())[:200]
+        phone = normalize_phone(after.get('phone'))
+        if phone:
+            name += ' · …' + phone[-4:]
+        self.event_sink('client_preferences_changed', after['branch_id'], {
+            'event_id': uuid.uuid4().hex, 'client_name': name, 'message': '\n'.join(lines)})
+
+    @contextmanager
+    def track_client_channels(self, token):
+        """Observe a client action that can activate an already selected channel."""
+        if not self.event_sink:
+            yield
+            return
+        with self.product.connect() as db:
+            card = read_document(db, 'links.json').get(token)
+            if not card or card.get('is_temporary'):
+                yield
+                return
+            before = self.prefs_for_token(token)
+            yield
+            self._notify_client_channels(before, self.prefs_for_token(token))
+
+    def save_prefs_for_token(self,token,payload,*,actor_username=None,admin_edit=False,previous=None):
         channels=payload.get('channels',{});enabled=payload.get('enabled')
         if type(enabled) is not bool or not isinstance(channels,dict) or any(k not in CLIENT_CHANNELS or type(v) is not bool for k,v in channels.items()):raise ValueError('Некорректные настройки каналов')
         with self.product.connect() as db:
@@ -970,6 +1030,8 @@ class IdentityService:
                 if not actor or not (actor.get('is_super') or actor['person_id']==person_id):
                     raise PermissionError('Измените email административного профиля в своём кабинете')
             old_prefs=self._client_prefs(db,person_id,branch_id,client)
+            if self.event_sink and not admin_edit and previous is None:
+                previous = self._prefs_for_client(db,person_id,branch_id,client,client_token=legacy)
             if enabled and channels.get('push') and not self._push_connected(db,person_id,branch_id,legacy):
                 raise ValueError('Сначала разрешите push-уведомления на своём устройстве')
             prefs={'enabled':enabled,'channels':{channel:channels.get(channel,False) if channel in allowed else old_prefs['channels'][channel] for channel in CLIENT_CHANNELS}}
@@ -981,7 +1043,10 @@ class IdentityService:
             links=read_document(db,'links.json');links[legacy]['mailing_enabled']=enabled
             if 'email' in payload:links[legacy].update(email=email,email_override=True)
             write_document(db,'links.json',links)
-        return self.prefs_for_token(token)
+            result = self.prefs_for_token(token)
+            if not admin_edit:
+                self._notify_client_channels(previous, result)
+            return result
 
     def verify_email_request(self,token):
         with self.product.connect() as db:
@@ -1068,9 +1133,10 @@ class IdentityService:
                 person=db.execute('SELECT email FROM persons WHERE id=?',(row['person_id'],)).fetchone()
                 indexed=db.execute('SELECT 1 FROM branch_clients WHERE legacy_token=? AND person_id=? AND branch_id=?',(payload['client_token'],row['person_id'],payload['branch_id'])).fetchone()
                 if client and person and indexed and str(client.get('branch_id'))==payload['branch_id'] and client.get('email',person['email'])==email:
-                    prefs=self._client_prefs(db,row['person_id'],payload['branch_id'],client)
-                    prefs['verified_email']=email
-                    db.execute('INSERT INTO notification_preferences(person_id,audience,branch_id,payload) VALUES(?,"client",?,?) ON CONFLICT(person_id,audience,branch_id) DO UPDATE SET payload=excluded.payload',(row['person_id'],payload['branch_id'],json.dumps(prefs)))
+                    with self.track_client_channels(payload['client_token']):
+                        prefs=self._client_prefs(db,row['person_id'],payload['branch_id'],client)
+                        prefs['verified_email']=email
+                        db.execute('INSERT INTO notification_preferences(person_id,audience,branch_id,payload) VALUES(?,"client",?,?) ON CONFLICT(person_id,audience,branch_id) DO UPDATE SET payload=excluded.payload',(row['person_id'],payload['branch_id'],json.dumps(prefs)))
                 else:
                     raise ValueError('Email или клиент изменился. Запросите новую ссылку подтверждения')
             else:

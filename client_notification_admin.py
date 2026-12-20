@@ -57,7 +57,7 @@ class ClientNotificationAdmin:
             client = self._client(db, username, token)
             self._available(client)
             # Keep the existing administrative-profile email protections intact.
-            return self.identity.save_prefs_for_token(token, payload, actor_username=username)
+            return self.identity.save_prefs_for_token(token, payload, actor_username=username, admin_edit=True)
 
     def verify_email(self, username, token):
         with self.identity.product.connect() as db:

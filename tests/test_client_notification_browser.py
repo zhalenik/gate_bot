@@ -163,8 +163,10 @@ def test_bot_connection_flow_uses_link_and_readiness_without_external_navigation
     page.goto(origin+'/pwa/'+web.token_a+'/preferences')
     expect(page.get_by_role('switch',name='Telegram Bot',exact=True)).to_be_visible()
     expect(page.get_by_role('switch',name='MAX Bot',exact=True)).to_have_count(0)
+    expect(page.locator('.preference-channel-icon img')).to_have_attribute('src','/static/images/telegram.svg')
     healthy_bots['max']['state']='ok'
     page.goto(origin+'/preferences/'+web.token_a)
+    expect(page.locator('.preference-channel-icon img[src="/static/images/max.svg"]')).to_be_visible()
     toggle=page.get_by_role('switch',name='MAX Bot',exact=True)
     toggle.click();expect(toggle).not_to_be_checked()
     expect(page.get_by_role('button',name='Открыть MAX Bot',exact=True)).to_be_visible()

@@ -62,7 +62,7 @@ def test_zero_overrides_and_inherited_sizes(appearance):
 
 @pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in mobile browsers')
 @pytest.mark.parametrize('browser_ui', ['iphone-webkit', 'iphone-chrome'], indirect=True)
-def test_mobile_pass_icons_and_heights(appearance, browser_ui):
+def test_mobile_pass_icons_and_heights(appearance, browser_ui, healthy_bots):
     web, services = appearance
     page, origin, expect, errors = browser_ui
     url = origin + '/opn/' + web.token_a
@@ -76,6 +76,13 @@ def test_mobile_pass_icons_and_heights(appearance, browser_ui):
 
     def check_icons(with_text):
         expect(gate.locator('.gate-button-icon')).to_be_visible()
+        for bot, label in [('telegram', 'Telegram'), ('max', 'MAX')]:
+            link = page.get_by_role('link', name=label)
+            logo = link.locator('img.bot-mark')
+            expect(logo).to_have_attribute('src', f'/static/images/{bot}.svg')
+            expect(logo).to_be_visible()
+            assert logo.evaluate("""img => img.complete && img.naturalWidth > 0 &&
+                img.width === 30 && img.height === 30 && img.alt === ''""")
         expect(page.locator('.pass-action-icon')).to_have_count(5)
         actions = page.locator('.button-gate, [data-desk-open], [data-desk-share], .pass-tools .preferences-link, [data-client-install]')
         expect(actions).to_have_count(6)

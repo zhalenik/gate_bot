@@ -1,0 +1,53 @@
+#notificationPage .notification-toolbar{margin-bottom:10px;gap:12px}
+#notificationPage .notification-tools{gap:10px}
+#notificationPage .notification-icon{align-self:flex-start}
+#notificationPage input[type=checkbox]{width:18px;height:18px;margin:0;flex:none}
+#notificationPage label{display:flex;align-items:center;gap:10px;min-height:42px;cursor:pointer;font-size:13px;font-weight:550}
+#notificationChips,#notificationBulk,.inbox-dialog-actions,.inbox-dialog-title,.notification-links{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center
+}
+#notificationChips button{display:inline-flex;align-items:center;gap:10px;padding:8px 12px;max-width:100%;text-align:left;overflow-wrap:anywhere}
+#notificationSelection{
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  padding:10px 0;margin-bottom:6px
+}
+#selectAllLabel{padding-inline-start:16px}
+#notificationPage #notificationSelection:has(#notificationBulk:not([hidden])){
+  position:sticky;top:0;z-index:3;background:inherit
+}
+#notificationView{background:inherit}
+#notificationPage .notification-select{min-height:38px;flex-shrink:0;padding:0 6px;margin:0 -6px}
+#notificationView:has(#notificationBulk:not([hidden])) .notification-read{visibility:hidden}
+.notification-links{margin-top:12px}
+#notificationPage .notification-links button,#notificationPage .notification-links a{font-size:12px;padding:8px 12px}
+#moreNotifications{display:flex;margin:14px auto 0}
+#notificationPage dialog{padding:22px;max-height:85dvh}
+#notificationFilterDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px}
+.inbox-dialog-title{justify-content:space-between}
+#notificationPage .inbox-dialog-title h2{margin:0}
+#closeNotificationFilter{font-size:24px;padding:0}
+#notificationTypes{overflow:auto;overscroll-behavior:contain}
+#notificationPage #notificationTypes label{padding:6px 10px;line-height:1.4;border-radius:12px}
+#notificationPage #notificationTypes .badge{justify-content:flex-start;white-space:normal}
+.inbox-dialog-actions{justify-content:flex-end;gap:10px}
+#notificationPage #notificationDeleteDialog p{margin-bottom:20px}
+@media(max-width:759px){
+  #notificationPage .page-heading{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
+  #notificationPage .page-heading h1{font-size:21px}
+  #notificationPage .notification-toolbar{gap:8px}
+  #notificationPage .notification-icon{display:none}
+  #notificationPage .notification-select{min-height:30px}
+  #notificationPage :is(.btn-action,.btn-primary,.btn-deny){padding:9px 11px;font-size:12px}
+  #notificationPage label{font-size:12px}
+  #notificationPage .notification-read{min-width:32px;min-height:32px}
+  #notificationPage dialog{padding:16px}
+  #selectAllLabel{padding-inline-start:10px}
+  #notificationBulk{flex:1 0 100%}
+  #notificationBulk button:first-child{flex:1}
+}
+@media(max-width:440px){
+  #notificationPage :is(.segmented-control,.notification-tools){flex:1 0 100%}
+  #notificationPage .segmented-control button{flex:1}
+  #notificationPage .notification-tools{justify-content:space-between}
+  #notificationFilter{flex:1}
+}

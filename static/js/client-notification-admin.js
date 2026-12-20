@@ -3,13 +3,18 @@
 const CLIENT_CHANNEL_TITLES = {email:'Email',telegram:'Telegram Bot',max:'MAX Bot',messengers:'Мессенджеры (сообщение от администратора)',sms:'СМС',push:'Push'};
 const CLIENT_CHANNEL_PATHS = {
     email:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
-    telegram:'<path d="m21 3-4 18-5-6-4 3 1-7L21 3 3 10l6 1m3 4 4-8"/>',
-    max:'<path d="M5 18 3 21l6-1a9 9 0 1 0-4-2Z"/><path d="M8 15V9l4 4 4-4v6"/>',
     messengers:'<path d="M13 16H7l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6"/><path d="M10 18a3 3 0 0 0 3 3h4l4 2V12a3 3 0 0 0-3-3h-5a3 3 0 0 0-3 3Z"/>',
     sms:'<path d="M4 4h16v13H9l-5 4V4Z"/><path d="M8 8h8M8 12h5"/>',
     push:'<path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9Zm4 12h4"/>'
 };
-function clientChannelIcon(channel,className){const icon=element('span',className);icon.setAttribute('aria-hidden','true');icon.title=CLIENT_CHANNEL_TITLES[channel];icon.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+CLIENT_CHANNEL_PATHS[channel]+'</svg>';return icon;}
+function clientChannelIcon(channel,className){
+    const icon=element('span',className);
+    icon.setAttribute('aria-hidden','true');
+    icon.title=CLIENT_CHANNEL_TITLES[channel];
+    if(channel==='telegram'||channel==='max')icon.append(botBrandImage(channel,className==='client-channel-mini'?18:26));
+    else icon.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+CLIENT_CHANNEL_PATHS[channel]+'</svg>';
+    return icon;
+}
 
 function clientNotificationStatusButton(user) {
     const state=user.notification_status||{},active=Object.keys(CLIENT_CHANNEL_TITLES).filter(channel=>state.effective_channels?.[channel]);

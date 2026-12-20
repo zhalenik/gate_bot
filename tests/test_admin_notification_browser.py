@@ -72,6 +72,70 @@ def test_event_filter_read_all_and_branch_pause_across_client_pages(web, browser
     expect(page.locator('#clientChannel-email')).to_be_enabled()
 
 
+def test_inbox_filter_selection_and_delete_on_desktop_and_in_office(web, browser_ui, tmp_path, monkeypatch):
+    from storage.sql_documents import DocumentStore, migrate_legacy
+    migrate_legacy(tmp_path, activate=True)
+    monkeypatch.setattr(web.auth, 'store', DocumentStore(tmp_path/'admins.json'))
+    services = web.module.product_services()
+    services.identity.attach_console_account('tenant-a', '+15550300108')
+    kinds = ['quota_warning', 'quota_exhausted', 'client_preferences_changed']
+    services.identity.select_admin_events('tenant-a', kinds)
+    for kind in kinds:
+        services.notifications.event(kind, '12', {'event_id':kind, 'message':kind})
+    page, origin, expect, _ = browser_ui
+    sign_in(page, origin, 'tenant-a')
+    page.goto(origin+'/admin/notifications')
+    rows = page.locator('#notificationList article')
+    expect(rows).to_have_count(3)
+
+    def apply_filter(*events):
+        page.locator('#notificationFilter').click()
+        picker = page.get_by_role('dialog', name='Типы событий')
+        expect(picker).to_be_visible()
+        for event in events:
+            picker.locator('input[value="' + event + '"]').check()
+        assert picker.evaluate('node => node.scrollWidth <= node.clientWidth')
+        picker.get_by_role('button', name='Применить').click()
+        expect(page.locator('#notificationChips button')).to_have_count(len(events))
+
+    apply_filter('quota_warning', 'client_preferences_changed')
+    expect(rows).to_have_count(2)
+    expect(page.locator('#readAllNotifications')).to_be_hidden()
+    rows.filter(has_text='quota_warning').get_by_role('checkbox').check()
+    page.get_by_role('button', name='Прочитать выбранное').click()
+    expect(page.locator('#notificationCount')).to_have_text('2')
+    page.locator('#showUnreadNotifications').click()
+    expect(rows).to_have_count(1)
+    expect(rows).to_contain_text('client_preferences_changed')
+    page.locator('#selectAllNotifications').check()
+    page.locator('#readSelectedNotifications').click()
+    expect(rows).to_have_count(0)
+    expect(page.locator('#notificationCount')).to_have_text('1')
+
+    page.set_viewport_size({'width':350, 'height':760})
+    page.goto(origin+'/office/notifications')
+    expect(rows).to_have_count(3)
+    apply_filter('quota_warning', 'client_preferences_changed')
+    expect(rows).to_have_count(2)
+    page.locator('#selectAllNotifications').check()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.locator('#deleteSelectedNotifications').click()
+    dialog = page.get_by_role('dialog', name='Удалить события?')
+    expect(dialog).to_contain_text('(2)')
+    dialog.get_by_role('button', name='Отмена').click()
+    expect(rows).to_have_count(2)
+    page.locator('#deleteSelectedNotifications').click()
+    services.notifications.event('quota_warning', '12', {'event_id':'after-selection','message':'Новое событие'})
+    dialog.get_by_role('button', name='Удалить', exact=True).click()
+    expect(rows).to_have_count(1)
+    expect(rows).to_contain_text('Новое событие')
+    page.locator('#notificationFilter').click()
+    page.locator('#resetNotificationFilter').click()
+    expect(rows).to_have_count(2)
+    expect(rows.filter(has_text='quota_exhausted')).to_have_count(1)
+    assert web.calls == []
+
+
 def test_unbound_max_preference_is_honest_and_survives_save(web, browser_ui, tmp_path, monkeypatch):
     from storage.sql_documents import DocumentStore, migrate_legacy
 

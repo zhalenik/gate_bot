@@ -45,7 +45,7 @@
 {% block scripts %}{% if kind in ['register','accept'] %}<script src="/static/js/legal.js"></script>{% endif %}
 {% if kind == 'preferences' %}{% include 'components/client_pwa_scripts.html' %}{% endif %}
 <script id="identityBootstrap" type="application/json">{{ {'kind':kind,'data':bootstrap,'branches':branches,'is_super':is_super | default(false)}|tojson }}</script>
-<script src="/static/js/admin.js"></script>{% if kind == 'integrations' %}<script src="/static/js/integrations.js"></script>{% else %}<script src="/static/js/identity.js"></script>{% endif %}
+<script src="/static/js/admin.js?v={{ appearance_version }}"></script>{% if kind == 'integrations' %}<script src="/static/js/integrations.js"></script>{% else %}<script src="/static/js/identity.js?v={{ appearance_version }}"></script>{% endif %}
 {% if kind in ['integrations','messenger_only'] %}<script src="/static/js/messenger-settings.js"></script>{% endif %}
 {% if kind == 'integrations' %}<script src="/static/js/integration-test.js"></script><script src="/static/js/yclients-client-sync.js"></script><script src="/static/js/qr-delivery.js"></script>{% endif %}
 {% endblock %}

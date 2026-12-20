@@ -120,24 +120,24 @@ class PwaService:
             if not existing and db.execute('SELECT count(*) FROM pwa_subscriptions WHERE client_token=?', (legacy,)).fetchone()[0] >= 20:
                 raise ValueError('Достигнут предел подключённых устройств')
             self._keys(db)
+            prefs = self.identity.prefs_for_token(token)
             encrypted = self.identity._fernet().encrypt(json.dumps(subscription).encode()).decode()
             now = self.identity.clock()
             db.execute('INSERT INTO pwa_subscriptions VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(endpoint_hash) DO UPDATE SET ciphertext=excluded.ciphertext,updated=excluded.updated',
                 (uuid.uuid4().hex,branch,person,legacy,fingerprint,encrypted,now,now))
-            prefs = self.identity.prefs_for_token(token)
             channels = dict(prefs['channels']) if prefs['enabled'] else {channel:False for channel in prefs['channels']}
             channels['push'] = True
-            self.identity.save_prefs_for_token(token, {'enabled':True, 'channels':channels})
+            self.identity.save_prefs_for_token(token, {'enabled':True, 'channels':channels}, previous=prefs)
         return self.status(token)
 
     def unsubscribe(self, token, endpoint):
         fingerprint = hashlib.sha256(validate_endpoint(endpoint).encode()).hexdigest()
         with self.store.connect() as db:
             person, branch, legacy, _, _ = self._resolve(db, token)
+            prefs = self.identity.prefs_for_token(token)
             db.execute('DELETE FROM pwa_subscriptions WHERE endpoint_hash=? AND branch_id=? AND person_id=? AND client_token=?', (fingerprint,branch,person,legacy))
             if not db.execute('SELECT 1 FROM pwa_subscriptions WHERE branch_id=? AND person_id=? AND client_token=?', (branch,person,legacy)).fetchone():
-                prefs = self.identity.prefs_for_token(token)
-                self.identity.save_prefs_for_token(token, {'enabled':prefs['enabled'], 'channels':{**prefs['channels'], 'push':False}})
+                self.identity.save_prefs_for_token(token, {'enabled':prefs['enabled'], 'channels':{**prefs['channels'], 'push':False}}, previous=prefs)
         return self.status(token)
 
     def targets(self, db, token, branch, person):

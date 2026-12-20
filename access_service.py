@@ -47,7 +47,12 @@ class AccessService:
             except (ValueError, PermissionError) as error:
                 return self._error(str(error))
         try:
-            count = self.links.bind_identity(platform, user_id, token=token)
+            from storage.sql_documents import is_sql_active
+            if self.identity is not None and is_sql_active(Path(self.links.links_file).parent):
+                with self.links.store.lock, self.identity.track_client_channels(token):
+                    count = self.links.bind_identity(platform, user_id, token=token)
+            else:
+                count = self.links.bind_identity(platform, user_id, token=token)
         except ValueError:
             return self._error('Не удалось привязать аккаунт. Обратитесь к администратору.')
         if not count:

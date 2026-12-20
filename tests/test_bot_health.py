@@ -11,6 +11,51 @@ from test_ui_browser import browser_ui, sign_in
 from test_web_security import web
 
 
+@pytest.mark.parametrize('key,minutes,states,expected', [
+    ('telegram', 5, ['error'] * 5 + ['ok'], []),
+    ('proxy', 5, ['error'] * 4 + ['ok'] + ['error'] * 7 + ['ok', 'ok'],
+     [(600, 'transport_lost'), (720, 'transport_recovered')]),
+    ('telegram', 5, ['error', 'delayed'] * 3 + ['ok'],
+     [(300, 'transport_lost'), (360, 'transport_recovered')]),
+    ('proxy', 1, ['error', 'off', 'error', 'error', 'off', 'ok'], [(180, 'transport_lost')]),
+    ('telegram', 0, ['error', 'ok'], [(0, 'transport_lost'), (60, 'transport_recovered')]),
+    ('max', 5, ['error', 'ok'], [(0, 'transport_lost'), (60, 'transport_recovered')]),
+])
+def test_alerts_require_continuous_outage_without_delaying_status(monkeypatch, key, minutes, states, expected):
+    import bot_diagnostics
+    import max_bot
+    import telegram_bot
+
+    class Clock:
+        now = 0
+        step = 0
+
+        def is_set(self):
+            return self.step >= len(states)
+
+        def wait(self, seconds):
+            assert bot_health.snapshot()[key]['state'] == states[self.step]
+            assert 0 < seconds <= 60
+            self.step += 1
+            self.now += seconds
+
+    clock = Clock()
+    events = []
+    monkeypatch.setattr(config, 'TELEGRAM_OUTAGE_DELAY_MINUTES', minutes)
+    monkeypatch.setattr(bot_health, '_sample', {})
+    monkeypatch.setattr(bot_health, 'monotonic', lambda: clock.now)
+    monkeypatch.setattr(bot_health, '_enabled', lambda source: source == key and states[clock.step] != 'off')
+    monkeypatch.setattr(bot_health, '_proxy', lambda: {'state':states[clock.step]})
+    monkeypatch.setattr(telegram_bot, 'status', lambda: {'ready':True})
+    monkeypatch.setattr(max_bot, 'status', lambda: {'ready':True})
+    monkeypatch.setattr(bot_diagnostics, 'check_bots', lambda source: {'bots':{source:{
+        'status': 'error' if states[clock.step] == 'error' else 'ok',
+        'delivery_delayed': states[clock.step] == 'delayed',
+    }}})
+    bot_health._watch(key, clock, lambda event, branch, payload: events.append((clock.now, event)))
+    assert events == expected
+
+
 def test_slow_provider_cannot_hold_another_sample_or_block_shutdown(monkeypatch):
     import bot_diagnostics
     import telegram_bot

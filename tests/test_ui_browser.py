@@ -11,7 +11,7 @@ pytestmark = pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', 
 
 
 @pytest.fixture
-def browser_ui(web, tmp_path, monkeypatch):
+def browser_ui(web, tmp_path, monkeypatch, request):
     import sim800c
     monkeypatch.setattr(sim800c,'_queue',sim800c.CallQueue(enabled=False,dry_run=True))
     if os.environ.get('GATEBOT_BROWSER_TESTS') != '1':
@@ -24,8 +24,15 @@ def browser_ui(web, tmp_path, monkeypatch):
     origin='http://127.0.0.1:'+str(server.server_port)
     try:
         with playwright.sync_playwright() as p:
-            browser=p.chromium.launch(executable_path=executable,headless=True,args=['--disable-background-networking','--disable-component-update','--no-first-run'])
-            page=browser.new_page(viewport={'width':1360,'height':900})
+            profile = getattr(request, 'param', 'desktop')
+            if profile == 'iphone-webkit':
+                browser = p.webkit.launch(headless=True)
+            else:
+                browser=p.chromium.launch(executable_path=executable,headless=True,args=['--disable-background-networking','--disable-component-update','--no-first-run'])
+            options = {'viewport':{'width':1360,'height':900}}
+            if profile in ('iphone-webkit', 'iphone-chrome'):
+                options = {k:v for k,v in p.devices['iPhone 13'].items() if k != 'default_browser_type'}
+            page=browser.new_page(**options)
             page.context.route('**/*',lambda route:route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
             yield page,origin,playwright.expect,errors

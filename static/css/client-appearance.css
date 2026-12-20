@@ -30,7 +30,12 @@
 .custom-client[data-button-align=center] :is(.button-gate,.shared-gate-button):not([hidden]){display:grid;grid-template-columns:22px minmax(0,1fr) 22px;column-gap:8px}
 .custom-client[data-button-align=center] :is(.button-gate,.shared-gate-button)>span:first-child{grid-column:2}
 .custom-client[data-button-align=center] .gate-button-icon{grid-column:3}
-.gate-button-icon{flex:none}
+.gate-button-icon,.pass-action-icon{display:block;width:22px;height:22px;flex:0 0 22px}
+.pass-action-label{min-width:0;overflow-wrap:anywhere}
+.pass-card .desk-tools{grid-template-columns:minmax(0,1fr)}
+.pass-tools .preferences-link{justify-content:flex-start;gap:8px}
+.pass-tools .preferences-link .pass-action-label{font-size:inherit}
+.pass-tools .preferences-link>span[aria-hidden]{margin-inline-start:auto}
 .custom-client[data-hide-gate-icon] .gate-button-icon{display:none}
 .custom-client .button-gate[hidden]{display:none}
 
@@ -54,12 +59,18 @@
 .custom-client[data-client-dimensions~="footer_size"] .access-footer{font-size:var(--client-footer-size)}
 .custom-client [data-pass-copy]{white-space:pre-line;overflow-wrap:anywhere}
 
-/* Let a long label wrap instead of clipping it to the requested button height. */
+/* Use the requested outer height even on native WebKit buttons. Keep enough
+   intrinsic height for wrapped text instead of clipping a second line. */
 .custom-client[data-client-dimensions~="gate_height"] :is(.button-gate,.shared-gate-button){
-  min-height:var(--client-gate-height);padding-block:3px;box-sizing:border-box;align-items:center
+  min-height:var(--client-gate-height)
 }
 .custom-client[data-client-dimensions~="admin_height"] :is(.desk-tools>button,.desk-actions>button,.button-admin,.contact-link,.support-actions>a[href^="tel:"]){
-  min-height:var(--client-admin-height);padding-block:3px;box-sizing:border-box;align-items:center;overflow-wrap:anywhere
+  min-height:var(--client-admin-height)
+}
+.custom-client[data-client-dimensions~="gate_height"] :is(.button-gate,.shared-gate-button),
+.custom-client[data-client-dimensions~="admin_height"] :is(.desk-tools>button,.desk-actions>button,.button-admin,.contact-link,.support-actions>a[href^="tel:"]){
+  -webkit-appearance:none;appearance:none;box-sizing:border-box;height:auto;align-self:center;align-items:center;
+  padding-top:2px;padding-bottom:2px;line-height:1.2;white-space:normal;overflow-wrap:anywhere
 }
 .custom-client[data-client-dimensions~="barrier_size"] :is(.gate-illustration,.qr-gate-symbol){
   display:flex;align-items:center;justify-content:center;padding:0;margin-block:12px
@@ -81,12 +92,12 @@
 .custom-client[data-client-hidden~="branch_size"][data-client-hidden~="client_size"] .pass-brand{justify-content:center}
 
 /* Keep the accessible name and a visible action when the caption is off. */
-.custom-client .pass-action-icon{display:none}
 .custom-client[data-client-hidden~="button_size"] :is(.button-gate,.shared-gate-button):not([hidden]),
 .custom-client[data-client-hidden~="button_size"] :is([data-desk-open],[data-desk-share],[data-client-install],.pass-tools .preferences-link,.bot-links>a){
   display:flex;align-items:center;justify-content:center;gap:0;font-size:0
 }
 .custom-client[data-client-hidden~="button_size"] :is(.button-gate,.shared-gate-button)>span:first-child,
+.custom-client[data-client-hidden~="button_size"] .pass-action-label,
 .custom-client[data-client-hidden~="button_size"] .pass-tools .preferences-link>span,
 .custom-client[data-client-hidden~="button_size"] .bot-links>a>span:not(.bot-mark){
   position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap

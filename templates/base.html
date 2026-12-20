@@ -24,9 +24,9 @@
   <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/branding.css">
   {% if not palette_defaults | default(false) %}<link rel="stylesheet" href="/ui/palette.css" id="savedPaletteStyles">{% endif %}
-{% if client_appearance %}
-  <link rel="stylesheet" href="/static/css/client-fonts.css">
-  <link rel="stylesheet" href="/static/css/client-appearance.css">
+  {% if client_appearance %}<link rel="stylesheet" href="/static/css/client-fonts.css">{% endif %}
+  {% if client_appearance or client_page %}<link rel="stylesheet" href="/static/css/client-appearance.css?v={{ appearance_version }}">{% endif %}
+  {% if client_appearance %}
   <style id="branchAppearanceValues">:root { {% for property,value in client_styles.items() %}{{ property }}:{{ value }};{% endfor %} }</style>
   {% endif %}
 </head>

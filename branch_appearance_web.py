@@ -1,11 +1,13 @@
 import json
 import re
+from pathlib import Path
 
 from flask import Blueprint, Response, abort, jsonify, render_template, request, session
 from branch_appearance import ASSETS, DIMENSIONS, FONT_SIZES, FONTS, GLOBAL, HIDE_AT_ZERO, PASS_COPY, client_colors
 from branch_logos import MAX_UPLOAD_BYTES
 
 MAX_APPEARANCE_REQUEST_BYTES = len(ASSETS) * MAX_UPLOAD_BYTES + 65536
+APPEARANCE_VERSION = Path(__file__).with_name('VERSION').read_text(encoding='utf-8').strip()
 
 
 def css_values(theme):
@@ -39,7 +41,7 @@ def create_blueprint(provider):
 
     @bp.app_context_processor
     def appearance_fields():
-        return {'appearance_dimensions':DIMENSIONS,'appearance_font_sizes':FONT_SIZES,
+        return {'appearance_version':APPEARANCE_VERSION,'appearance_dimensions':DIMENSIONS,'appearance_font_sizes':FONT_SIZES,
                 'appearance_hide_at_zero':HIDE_AT_ZERO,'appearance_copy':PASS_COPY}
 
     def admin():

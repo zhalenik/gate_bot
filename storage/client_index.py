@@ -19,6 +19,7 @@ def sync_client_index(db, links, previous=None):
     # This is an index of current clients, not a second archive. Keep persons,
     # memberships and historical analytics independent, but remove dead links.
     removed = set(rows)-set(links)
+    retained_people = {card.get('person_id') for card in links.values() if isinstance(card, dict)} if removed else set()
     tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")} if removed else set()
     for token in removed:
         db.execute('DELETE FROM branch_clients WHERE legacy_token=?',(token,))
@@ -35,7 +36,7 @@ def sync_client_index(db, links, previous=None):
                 db.execute('DELETE FROM gate_qr_challenges WHERE client_token=?',(token,))
                 db.execute('DELETE FROM gate_qr_devices WHERE client_token=?',(token,))
             person = rows[token]
-            if not any(db.execute('SELECT 1 FROM '+table+' WHERE person_id=?',(person,)).fetchone()
+            if person not in retained_people and not any(db.execute('SELECT 1 FROM '+table+' WHERE person_id=?',(person,)).fetchone()
                        for table in ('branch_clients','web_accounts','branch_memberships','system_roles')):
                 for table in ('notification_preferences','identity_tickets','bot_bindings'):
                     db.execute('DELETE FROM '+table+' WHERE person_id=?',(person,))

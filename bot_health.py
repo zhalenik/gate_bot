@@ -1,6 +1,7 @@
 """Runtime-owned read-only network probes. Admin requests only read the last sample."""
 from threading import Lock, Thread
 from time import monotonic
+from uuid import uuid4
 
 from storage import config
 
@@ -28,7 +29,10 @@ def _watch(key, stop, event_sink=None):
     import telegram_bot
     last_pending = 0
     backlog_since = None
-    previous_health = None
+    alert_delay = config.TELEGRAM_OUTAGE_DELAY_MINUTES * 60 if key in ('telegram', 'proxy') else 0
+    outage_since = None
+    outage_id = None
+    reported = False
     while not stop.is_set():
         try:
             if not _enabled(key):
@@ -57,18 +61,40 @@ def _watch(key, stop, event_sink=None):
             result = {'state':'error'}
         if stop.is_set():
             return
+        now = monotonic()
         with _lock:
-            _sample[key] = (monotonic(), result)
-        healthy = None if result['state']=='off' else result['state']=='ok'
-        if event_sink and healthy is not None and healthy != previous_health and (previous_health is not None or not healthy):
+            _sample[key] = (now, result)
+
+        # The live status is immediate. Only a fresh failed probe at or after
+        # the deadline can trigger an alert, never a timer using stale data.
+        state = result['state']
+        event = None
+        wait = 60
+        if state in ('ok', 'off'):
+            if reported and state == 'ok':
+                event = 'transport_recovered'
+            outage_since = None
+            reported = False
+        elif not reported:
+            if outage_since is None:
+                outage_since = now
+                # Keep separate outages distinct in the dispatcher's 10-minute
+                # deduplication window, including retries of the same outage.
+                outage_id = uuid4().hex
+            remaining = alert_delay - (now - outage_since)
+            if remaining > 0:
+                wait = min(wait, remaining)
+            else:
+                event = 'transport_lost'
+        if event_sink and event:
             try:
-                event_sink('transport_recovered' if healthy else 'transport_lost', None,
-                           {'text':{'telegram':'Telegram Bot','max':'MAX Bot','proxy':'Прокси Telegram'}[key]})
+                event_sink(event, None, {'event_id':outage_id,
+                                        'text':{'telegram':'Telegram Bot','max':'MAX Bot','proxy':'Прокси Telegram'}[key]})
+                reported = event == 'transport_lost'
             except Exception:
                 import logger
                 logger.event('BOT_HEALTH_NOTICE_ERROR',level='WARNING',details={'platform':key})
-        previous_health = healthy
-        stop.wait(60)
+        stop.wait(wait)
 
 
 def monitor(stop, event_sink=None):

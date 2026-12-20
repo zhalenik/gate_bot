@@ -37,11 +37,11 @@
     </div>
     {% endif %}
     <a id="preferencesLink" class="preferences-link" href="{{ preferences_url | default('#', true) }}" {% if not preferences_url | default(false) or is_temporary | default(false) %}hidden{% endif %}>
-      {% if client_appearance %}<svg class="pass-action-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17h16l-2-3v-4a6 6 0 0 0-12 0v4zM10 20a2.5 2.5 0 0 0 4 0M12 4V2"/></svg>{% endif %}
-      Настроить уведомления <span aria-hidden="true">›</span></a>
+      <svg class="pass-action-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17h16l-2-3v-4a6 6 0 0 0-12 0v4zM10 20a2.5 2.5 0 0 0 4 0M12 4V2"/></svg>
+      <span class="pass-action-label">Настроить уведомления</span><span aria-hidden="true">›</span></a>
     <a class="preferences-link" href="{{ '#' if appearance_preview else url_for('person.from_pass', token=token) }}">
-      {% if client_appearance %}<svg class="pass-action-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>{% endif %}
-      Личный кабинет <span aria-hidden="true">›</span></a>
+      <svg class="pass-action-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
+      <span class="pass-action-label">Личный кабинет</span><span aria-hidden="true">›</span></a>
   </section>
   <p class="access-footer" data-pass-copy="footer_text"{% if not copy.footer_text %} hidden{% endif %}>{{ copy.footer_text }}</p>
   {% include 'components/client_install_card.html' %}
@@ -51,5 +51,5 @@
 {% block scripts %}
 {% include 'components/client_pwa_scripts.html' %}
 <script id="accessConfig" type="application/json">{{ {'token':token,'cooldown':timeout | default(20),'buttons':buttons,'expires_at':expires_at | default(none),'preferences_url':preferences_url | default(none),'is_temporary':is_temporary | default(false),'telegram_url':telegram_url,'max_url':max_url,'access_hours':working_hours} | tojson }}</script>
-<script src="/static/js/access.js"></script>
+<script src="/static/js/access.js?v={{ appearance_version }}"></script>
 {% endblock %}

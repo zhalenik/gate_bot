@@ -101,9 +101,10 @@ def test_proxy_credentials_survive_legacy_import_and_encrypted_reexport(system_w
     legacy['format'] = 'gatebot-settings-v1'
     legacy['values']['TELEGRAM_PROXY_URL'] = proxy
     for key in ('TELEGRAM_PROXY_ENABLED','TELEGRAM_PROXY_INTERVAL','TELEGRAM_PROXY_PERIODIC',
-                'TELEGRAM_PROXY_PRUNE','TELEGRAM_PROXY_FAILOVER','TELEGRAM_API_BASE_URL'):
+                'TELEGRAM_PROXY_PRUNE','TELEGRAM_PROXY_FAILOVER','TELEGRAM_API_BASE_URL','TELEGRAM_OUTAGE_DELAY_MINUTES'):
         legacy['values'].pop(key)
     assert restore(legacy) == 200
+    assert store.read()['values']['TELEGRAM_OUTAGE_DELAY_MINUTES'] == '5'
     assert store.read()['values']['TELEGRAM_PROXY_URL'] == proxy
     upgraded = export()
     assert restore(upgraded) == 200

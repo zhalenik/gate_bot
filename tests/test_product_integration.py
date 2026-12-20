@@ -164,12 +164,19 @@ def test_bot_admin_requires_verified_binding_and_keeps_branch_scope(product):
     assert any(a.get('callback','').startswith('x:admin') for a in flows.actions('telegram','91'))
     with pytest.raises(PermissionError):
         flows.action('telegram','91','x:issue:20')
-    flows.action('telegram','91','x:issue:10')
-    confirm=flows.message('telegram','91','+70000000123')
+    branch=flows.action('telegram','91','x:branch:10')
+    issue=next(a['callback'] for a in branch['actions'] if a['label']=='Выдать пропуск')
+    flows.action('telegram','91',issue)
+    kinds=flows.message('telegram','91','+70000000123')
+    assert [a['label'] for a in kinds['actions'][:3]]==['Разовый','Временный','Постоянный']
+    flows.action('telegram','91',kinds['actions'][0]['callback'])
+    confirm=flows.message('telegram','91','Тестовый гость')
     callback=confirm['actions'][0]['callback']
     before=len(p.links.load_links())
     result=flows.action('telegram','91',callback)
     assert '/opn/' in result['text'] and len(p.links.load_links())==before+1
+    (_, guest),=p.links.get_users_by_phone('+70000000123')
+    assert guest['is_temporary'] and guest['user_name']=='Тестовый гость'
     with pytest.raises(ValueError):
         flows.action('telegram','91',callback)
     assert len(p.links.load_links())==before+1

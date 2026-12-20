@@ -29,6 +29,19 @@ def settings(identities,tmp_path,monkeypatch):
 def field(snapshot,key):return next(item for item in snapshot['fields'] if item['key']==key)
 
 
+def test_telegram_outage_delay_setting(settings):
+    key = 'TELEGRAM_OUTAGE_DELAY_MINUTES'
+    current = settings.public('owner')
+    assert field(current, key)['value'] == 5
+    assert field(current, key)['group'] == 'telegram'
+    for value in (-1, 0.5, 1441):
+        with pytest.raises(ValueError):
+            settings.save('owner', {'revision':current['revision'], 'values':{key:value}})
+    saved = settings.save('owner', {'revision':current['revision'], 'values':{key:0}})
+    assert field(saved, key)['value'] == 0
+    assert key in saved['restart_keys']
+
+
 def test_private_encrypted_overrides_never_hot_apply_or_echo_secrets(settings):
     current=settings.public('owner');old=config.PORT
     result=settings.save('owner',{'revision':current['revision'],'values':{'PORT':6789,'BOT_TOKEN':'new-synthetic-token','DEV_REGISTRATION_SMS_REDIRECT_ENABLED':True}})

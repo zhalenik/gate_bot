@@ -60,6 +60,8 @@ FIELDS = [
     item('TELEGRAM_PROXY_PERIODIC','Периодически выбирать самый быстрый профиль','telegram',False,'bool'),
     item('TELEGRAM_PROXY_INTERVAL','Интервал сравнения, минут','telegram',60,'int',minimum=1,maximum=10080),
     item('TELEGRAM_PROXY_PRUNE','Удалять недоступные при периодической проверке','telegram',False,'bool'),
+    item('TELEGRAM_OUTAGE_DELAY_MINUTES','Задержка уведомлений о сбоях Telegram и прокси, минут','telegram',5,'int',minimum=0,maximum=1440,
+         help='Если связь восстановится раньше, уведомление не придёт. Укажите 0 для немедленного оповещения.'),
     item('BOT_USERNAME','Имя Telegram Bot','telegram'),
     item('BOT_MODE','Режим Telegram Bot','telegram','polling','select',options=['polling','webhook']),
     item('TELEGRAM_WEBHOOK_URL','Webhook URL Telegram','telegram','','url',optional=True,

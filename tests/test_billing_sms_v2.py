@@ -209,19 +209,24 @@ def test_branch_switch_is_scoped_and_manual_guest_delivery_requires_optin(web,tm
     assert post(client,csrf,'/admin/api/send-link',{'token':web.token_b,'channel':'sms'}).status_code==404
 
 
-def test_bot_sms_offer_is_explicit_and_cannot_be_replayed(product,monkeypatch):
+@pytest.mark.parametrize(('outcome', 'notice'), [('success', 'очередь'), ('failed', 'не удалось')])
+def test_bot_sms_offer_is_explicit_and_cannot_be_replayed(product,monkeypatch,outcome,notice):
     from bot_state import BotStateStore
     from bot_workflows import BotWorkflows
     p=product;flows=BotWorkflows(p.access,BotStateStore(p.root/'sms-bot.sqlite3'))
     p.branches.update_settings('10',{'sms_notifications_enabled':True})
-    send=Mock(return_value={'status':'success','delivery':'queued'})
+    send=Mock(return_value={'status':outcome})
     monkeypatch.setattr(p.services.identity,'_send',send)
     flows.action('telegram','91','x:issue:10')
-    confirm=flows.message('telegram','91',PHONE)
+    kinds=flows.handle_contact('telegram','91',PHONE,'Тест СМС')
+    confirm=flows.action('telegram','91',kinds['actions'][0]['callback'])
     granted=flows.action('telegram','91',confirm['actions'][0]['callback'])
     send.assert_not_called()
     callback=next(row['callback'] for row in granted['actions'] if row['callback'].startswith('x:sms:'))
-    assert 'очередь' in flows.action('telegram','91',callback)['text']
+    receipt=flows.action('telegram','91',callback)['text']
+    assert notice in receipt
+    link=granted['text'].splitlines()[-1]
+    assert '/opn/' in link and receipt.splitlines()[-1]==link
     with pytest.raises(ValueError):flows.action('telegram','91',callback)
     assert send.call_count==1 and send.call_args.args[3]['branch_id']=='10'
 

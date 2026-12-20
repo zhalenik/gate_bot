@@ -66,4 +66,4 @@
 </main>
 <dialog id="paletteResetDialog" class="palette-reset-dialog"><h2>Вернуть стандартные цвета?</h2><p>Все настроенные цвета будут заменены исходной палитрой GateBot. Сначала вы увидите результат в предпросмотре; для публикации нажмите «Сохранить палитру».</p><div class="palette-dialog-actions"><button class="btn-action" type="button" id="paletteCancelReset">Оставить как есть</button><button class="btn-primary" type="button" id="paletteConfirmReset">Вернуть стандартные</button></div></dialog>
 {% endblock %}
-{% block scripts %}<script src="/static/js/palette.js"></script><script src="/static/js/icon-frame.js"></script><script src="/static/js/branding.js"></script><script src="/static/js/appearance-editor.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/palette.js"></script><script src="/static/js/icon-frame.js"></script><script src="/static/js/branding.js"></script><script src="/static/js/appearance-editor.js?v={{ appearance_version }}"></script>{% endblock %}

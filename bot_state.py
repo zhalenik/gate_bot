@@ -236,8 +236,9 @@ class BotStateStore:
     def discard_checkpoint(self, namespace, key, *, expected=None):
         with self._connect() as db:
             encoded = json.dumps(expected, ensure_ascii=False, allow_nan=False) if expected is not None else None
-            db.execute('DELETE FROM bot_checkpoints WHERE namespace=? AND checkpoint_key=? AND (? IS NULL OR value=?)',
-                       (namespace, key, encoded, encoded))
+            deleted = db.execute('DELETE FROM bot_checkpoints WHERE namespace=? AND checkpoint_key=? AND (? IS NULL OR value=?)',
+                                 (namespace, key, encoded, encoded))
+            return deleted.rowcount == 1
 
     def enqueue_webhook(self, namespace, key, payload):
         now = time.time()

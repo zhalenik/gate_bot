@@ -344,15 +344,22 @@ class TelegramBot:
                 self.workflows.restart_menu('telegram', user_id)
             await self._send_menu(message, user_id, branch_id='')
             return
-        if self.workflows and message.contact is None:
+        contact = message.contact
+        if self.workflows:
             try:
-                view = await asyncio.to_thread(self.workflows.message, 'telegram', user_id, message.text or '')
+                if contact is None:
+                    view = await asyncio.to_thread(self.workflows.message, 'telegram', user_id, message.text or '')
+                else:
+                    # A client's contact is form input only while the administrator is issuing a pass.
+                    name = ' '.join(filter(None, (getattr(contact, 'first_name', None),
+                                                  getattr(contact, 'last_name', None))))
+                    view = await asyncio.to_thread(self.workflows.handle_contact, 'telegram', user_id,
+                                                   contact.phone_number, name)
             except (ValueError, PermissionError) as error:
                 view = {'text': str(error), 'actions': []}
             if view:
                 await self._workflow_view(message, user_id, view)
                 return
-        contact = message.contact
         if contact is not None:
             # Telegram only proves this is the sender's contact when user_id is
             # present and matches. Address-book contacts and forwards do not bind.
@@ -417,6 +424,8 @@ class TelegramBot:
         destination=navigation(value)
         if destination or value in ('menu:more','menu:back'):
             await query.answer()
+            if value == 'm:0' and getattr(self.workflows, 'cancel_input', None):
+                await asyncio.to_thread(self.workflows.cancel_input, 'telegram', user_id)
             expanded = value == 'menu:more'
             branch, page = destination or (None,0)
             async with self._lock(user_id):

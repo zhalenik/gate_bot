@@ -155,14 +155,23 @@ def normalize_update(raw: Any) -> IncomingUpdate | None:
     )
 
 
-def verified_contact_phone(update: IncomingUpdate, bot_token: str) -> str | None:
-    """Verify MAX's request_contact HMAC before parsing its exact VCF text."""
+def _contact_payload(update: IncomingUpdate) -> dict[str, Any]:
     contacts = [a for a in update.attachments if a.get("type") == "contact"]
-    if update.forwarded or len(contacts) != 1:
+    payload = contacts[0].get("payload") if len(contacts) == 1 else None
+    return payload if isinstance(payload, dict) else {}
+
+
+def verified_contact_phone(update: IncomingUpdate, bot_token: str) -> str | None:
+    """Return only a verified sender number, never an address-book entry."""
+    verified = _verified_contact(update, bot_token)
+    return verified[0] if verified else None
+
+
+def _verified_contact(update: IncomingUpdate, bot_token: str) -> tuple[str, str] | None:
+    """Verify MAX's request_contact HMAC before parsing its exact VCF text."""
+    if update.forwarded:
         return None
-    payload = contacts[0].get("payload")
-    if not isinstance(payload, dict):
-        return None
+    payload = _contact_payload(update)
     vcf, proof = payload.get("vcf_info"), payload.get("hash")
     if (not isinstance(vcf, str) or not 1 <= len(vcf) <= 16384
             or not isinstance(proof, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", proof)):
@@ -177,12 +186,30 @@ def verified_contact_phone(update: IncomingUpdate, bot_token: str) -> str | None
         owner_id = _id(info.get("user_id"))
         if owner_id is not None and str(owner_id) != update.user_id:
             return None
-    # Unfold only after signature verification; never normalize before HMAC.
+    phone, name = _vcard_contact(vcf)
+    return (phone, name) if phone else None
+
+
+def _vcard_contact(vcf: Any) -> tuple[str, str]:
+    """Read one number and display name. These fields alone never prove ownership."""
+    if not isinstance(vcf, str) or not 1 <= len(vcf) <= 16384:
+        return "", ""
     unfolded = re.sub(r"\r?\n[ \t]", "", vcf)
-    if "BEGIN:VCARD" not in unfolded or "END:VCARD" not in unfolded:
-        return None
+    lines = unfolded.strip().splitlines()
+    if (not lines or lines[0] != "BEGIN:VCARD" or lines[-1] != "END:VCARD"
+            or lines.count("BEGIN:VCARD") != 1 or lines.count("END:VCARD") != 1):
+        return "", ""
     numbers: set[str] = set()
-    for line in unfolded.splitlines():
+    full_name = structured_name = ""
+    for line in lines:
+        field, _, content = line.partition(":")
+        key = field.split(";", 1)[0].upper()
+        if key == "FN":
+            full_name = content.strip()
+        elif key == "N":
+            # vCard N is family;given;additional;prefix;suffix.
+            parts = content.split(";")
+            structured_name = " ".join(parts[1:3] + parts[:1]).strip()
         match = re.fullmatch(r"(?:item\d+\.)?TEL(?:;[^:]*)?:(.*)", line, re.IGNORECASE)
         if not match:
             continue
@@ -190,16 +217,19 @@ def verified_contact_phone(update: IncomingUpdate, bot_token: str) -> str | None
         if value.lower().startswith("tel:"):
             value = value[4:]
         if not re.fullmatch(r"\+?[0-9 ()-]{8,32}", value):
-            return None
+            return "", ""
         digits = re.sub(r"[^0-9]", "", value)
         if len(digits) == 11 and digits.startswith("8"):
             digits = "7" + digits[1:]
         elif len(digits) == 10 and digits.startswith("9"):
             digits = "7" + digits
         if not 8 <= len(digits) <= 15:
-            return None
+            return "", ""
         numbers.add("+" + digits)
-    return numbers.pop() if len(numbers) == 1 else None
+    if len(numbers) != 1:
+        return "", ""
+    name = re.sub(r"\\([\\,;])", r"\1", full_name or structured_name)
+    return numbers.pop(), " ".join(name.split())
 
 
 def _action(kind: str, branch_id: Any, button_id: Any) -> str:
@@ -419,15 +449,25 @@ class MaxBot:
                     prefix = result.get("message", "")
             self._send_menu(update, prefix=prefix, branch_id='')
         elif any(a.get("type") == "contact" for a in update.attachments):
-            phone = verified_contact_phone(update, self._token)
-            if phone is None:
+            verified = _verified_contact(update, self._token)
+            if self.workflows:
+                # Address-book entries may be unsigned. Only the form may use these fields.
+                number, name = verified or _vcard_contact(_contact_payload(update).get("vcf_info"))
+                try:
+                    view = self.workflows.handle_contact("max", update.user_id, number, name)
+                except (ValueError, PermissionError) as error:
+                    view = {"text": str(error), "actions": []}
+                if view:
+                    self._send(update, **self._workflow_menu(view, update.user_id))
+                    return
+            if verified is None:
                 self._send(update, "Не удалось подтвердить номер. Используйте кнопку «Поделиться номером» в этом боте.", attachments=_keyboard([
                     [{"type": "request_contact", "text": "Поделиться номером"}]
                 ]))
             else:
                 auth = getattr(getattr(self.service, 'identity', None), 'person_bots', None)
                 try:
-                    result = (auth.own_contact if auth else self.service.bind_verified_phone)('max', update.user_id, phone)
+                    result = (auth.own_contact if auth else self.service.bind_verified_phone)('max', update.user_id, verified[0])
                 except ValueError as error:
                     result = {'message': str(error)}
                 if 'actions' in result:
@@ -476,6 +516,8 @@ class MaxBot:
         from bot_menu import is_current_menu, navigation
         destination=navigation(value)
         if destination or value in ('menu:more','menu:back'):
+            if value == 'm:0' and getattr(self.workflows, 'cancel_input', None):
+                self.workflows.cancel_input('max', update.user_id)
             expanded = value == 'menu:more'
             branch, page = destination or (None,0)
             with self._lock(update.user_id):

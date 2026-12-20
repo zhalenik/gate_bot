@@ -60,6 +60,69 @@ def test_zero_overrides_and_inherited_sizes(appearance):
     assert other['branch_size'] == 28 and other['barrier_size'] == 133 and other['admin_height'] == 52
 
 
+@pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS') != '1', reason='Opt-in mobile browsers')
+@pytest.mark.parametrize('browser_ui', ['iphone-webkit', 'iphone-chrome'], indirect=True)
+def test_mobile_pass_icons_and_heights(appearance, browser_ui):
+    web, services = appearance
+    page, origin, expect, errors = browser_ui
+    url = origin + '/opn/' + web.token_a
+    gate = page.locator('.button-gate').first
+    contact = page.locator('[data-desk-open]')
+    editor = services.appearance
+
+    def save(**changes):
+        state = editor.editor('tenant-a', 12)
+        editor.save('tenant-a', 12, state['revision'], {**state['settings'], **changes}, {}, [])
+
+    def check_icons(with_text):
+        expect(gate.locator('.gate-button-icon')).to_be_visible()
+        expect(page.locator('.pass-action-icon')).to_have_count(5)
+        actions = page.locator('.button-gate, [data-desk-open], [data-desk-share], .pass-tools .preferences-link, [data-client-install]')
+        expect(actions).to_have_count(6)
+        for action in actions.all():
+            # The install card requires Secure Context + Service Workers.
+            if action.get_attribute('data-client-install') is not None and not page.evaluate(
+                    "isSecureContext && 'serviceWorker' in navigator"):
+                continue
+            expect(action.locator('svg')).to_be_visible()
+            assert action.evaluate("""(node, withText) => {
+                const svg = node.querySelector('svg'), path = svg.querySelector('path');
+                const icon = svg.getBoundingClientRect(), box = node.getBoundingClientRect();
+                const label = node.querySelector('span').getBoundingClientRect();
+                return icon.width >= 21 && icon.height >= 21 && path.getTotalLength() > 0 &&
+                    getComputedStyle(path).stroke !== 'none' && icon.left >= box.left && icon.right <= box.right &&
+                    (withText ? label.width > 1 && (label.right <= icon.left || icon.right <= label.left)
+                              : label.width <= 1 && Math.abs(icon.left+icon.right-box.left-box.right) < 2);
+            }""", with_text)
+
+    def check_height(control, height):
+        assert control.evaluate('node => node.getBoundingClientRect().height') == pytest.approx(height, abs=0.5)
+
+    page.goto(url)
+    check_icons(True)  # No saved appearance yet.
+    save(button_size=13, gate_height=92, admin_height=75)
+    page.reload()
+    check_icons(True)
+    check_height(gate, 92)
+    check_height(contact, 75)
+    save(gate_height=32, admin_height=32, button_icon=False)
+    page.reload()
+    expect(gate.locator('.gate-button-icon')).to_be_hidden()
+    expect(contact.locator('.pass-action-icon')).to_be_visible()
+    check_height(gate, 32)
+    check_height(contact, 32)
+    gate.locator('span').first.evaluate("node => node.textContent = 'Длинное название въезда '.repeat(5)")
+    assert gate.evaluate('node => node.getBoundingClientRect().height > 32 && node.scrollHeight <= node.clientHeight + 1')
+    save(button_size=0, button_align='center')
+    page.goto(origin + '/pwa/' + web.token_a + '/gate')
+    check_icons(False)
+    check_height(gate, 32)
+    check_height(contact, 32)
+    expect(gate).to_have_accessible_name('Въезд')
+    expect(contact).to_have_accessible_name('Обратиться к администратору')
+    assert not errors and not web.calls
+
+
 @pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1', reason='Opt-in Chromium')
 def test_live_sizes_and_hidden_text_in_chrome(appearance, browser_ui):
     web, _ = appearance
@@ -70,8 +133,12 @@ def test_live_sizes_and_hidden_text_in_chrome(appearance, browser_ui):
     form = page.locator('#appearanceForm')
     preview = page.frame_locator('#appearancePreview')
     expect(preview.locator('.pass-brand h1')).to_be_visible()
-    form.locator('[name=gate_height]').fill('83')
-    form.locator('[name=admin_height]').fill('71')
+    for gate_height, admin_height in [(90, 80), (32, 52), (83, 71)]:
+        form.locator('[name=gate_height]').fill(str(gate_height))
+        form.locator('[name=admin_height]').fill(str(admin_height))
+        for selector, height in [('.button-gate', gate_height), ('[data-desk-share]', admin_height)]:
+            actual = preview.locator(selector).first.evaluate('node => node.getBoundingClientRect().height')
+            assert actual == pytest.approx(height, abs=0.5)
     form.locator('[name=button_icon]').uncheck()
     expect(preview.locator('.button-gate .gate-button-icon').first).to_be_hidden()
     form.get_by_text('Размеры текста', exact=True).click()

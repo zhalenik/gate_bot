@@ -35,7 +35,7 @@ jobs:
       - run: python -m compileall -q .
       - run: python -m pytest -q
   browser:
-    name: Chrome on Ubuntu
+    name: Chrome and WebKit on Ubuntu
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -47,12 +47,14 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements-dev.txt playwright==1.65.2
+      - run: python -m playwright install --with-deps webkit
       - name: Check client and administrator screens with synthetic data
         env:
           GATEBOT_BROWSER_TESTS: '1'
         run: |
           google-chrome --version
           python -m pytest -q --tb=short tests/test_phone_contacts.py tests/test_setup_guide.py \
+            tests/test_branch_appearance.py::test_mobile_pass_icons_and_heights \
             tests/test_branch_appearance.py::test_live_sizes_and_hidden_text_in_chrome \
             tests/test_branch_appearance.py::test_live_preview_and_saved_page_in_chrome \
             tests/test_branch_appearance.py::test_default_editor_preview \

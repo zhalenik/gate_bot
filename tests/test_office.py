@@ -29,6 +29,9 @@ def test_office_navigation_login_and_role(web,tmp_path,monkeypatch):
     assert identity.web_admin('super')['person_id']
     assert post(c,csrf,'/office/push/state',{}).status_code==200
     identity.attach_console_account('super','+15550100902')
+    # Changing the phone invalidates the original session on every surface.
+    assert post(c,csrf,'/office/push/state',{}).status_code==401
+    csrf=login(c,'super')
     assert post(c,csrf,'/office/push/state',{}).status_code==200
     for path in ('/office/service-api','/office/branch-api','/office/logs','/office/telephony'):
         assert c.get(path).status_code==200, path

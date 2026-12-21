@@ -19,9 +19,9 @@ FILTERS = {
 
 
 def _url(section, office, branch_id, **params):
-    if office:
-        return url_for('office.page', section=section, **params)
     endpoint = 'client_delivery_page' if section == 'client-delivery' else 'client_notices_page'
+    if office:
+        endpoint += '_office'
     return url_for(endpoint, branch_id=branch_id, **params)
 
 

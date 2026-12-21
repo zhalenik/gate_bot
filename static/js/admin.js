@@ -14,15 +14,6 @@ function element(tag, className = '', text = null) {
     return value;
 }
 
-function botBrandImage(channel, size, label = '') {
-    const image = element('img');
-    image.src = channel === 'telegram' ? '/static/images/telegram.svg' : '/static/images/max.svg';
-    image.width = image.height = size;
-    image.alt = label;
-    if (label) image.title = label;
-    return image;
-}
-
 function showAlert(message, type = 'info') {
     const banner = element('div', 'alert alert-' + type + ' admin-toast', message);
     banner.setAttribute('role',type==='error'?'alert':'status');
@@ -251,10 +242,10 @@ function displayUsers(users) {
             time.dateTime=expires;time.dataset.passExpires='';time.title=new Date(expires).toLocaleString('ru-RU');
             expiryCell.replaceChildren(time);
         }
-        const bots = cell('Боты');
-        if (user.has_telegram) bots.append(botBrandImage('telegram', 20, 'Telegram'));
-        if (user.has_max) bots.append(botBrandImage('max', 20, 'MAX'));
-        if (!bots.childElementCount) bots.textContent = '—';
+        const bots = element('span', 'client-bots');
+        if (user.has_telegram) bots.append(clientChannelIcon('telegram', 'client-bot', 'Telegram'));
+        if (user.has_max) bots.append(clientChannelIcon('max', 'client-bot', 'MAX'));
+        cell('Боты').append(bots.childElementCount ? bots : '—');
         cell('YCLIENTS', user.has_yclients ? '✓' : '').hidden=hideCrm;
         cell('Уведомления').append(clientNotificationStatusButton(user));
         const actions = cell('Действия');
@@ -505,6 +496,7 @@ function onPassButtonClick(user) {
     const targets=actionClients(user);
     if(!targets.length)return;
     const view = createModal('Управление пропуском');
+    view.actions.classList.add('pass-management-actions');
     const change = (label, enable, block, style) => button(label, () => {
         view.close();
         applyToClients(targets,'/admin/api/toggle-access',u=>({enable:enable==='restore'?!!u.admin_role_active:enable,block}),'Доступ обновлён');

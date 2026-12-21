@@ -5,6 +5,7 @@
 <main class="admin-container"><section class="admin-content api-access">
   <div class="page-heading"><h1>{{ 'API-доступ' if branch_id else 'API GateBot' }}</h1>
     {% if branch_id and is_super %}<a href="/admin/branch-api">{{ admin_branch_name }} · Сменить филиал</a>{% endif %}
+    {% if is_super %}<a href="/admin/api-events">События API</a>{% endif %}
     <a href="{{ '#branchApiGuide' if branch_id else url_for('service_api.guide') }}">Документация API</a></div>
   <section class="panel"><h2>Новый токен</h2>
     <form id="apiTokenForm" class="admin-form" data-api="{{ '/admin/api/branch-tokens' if branch_id else '/admin/api/service-tokens' }}" data-branch="{{ branch_id or '' }}">

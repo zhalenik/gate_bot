@@ -1,17 +1,54 @@
-"""Branch administrator's installable workspace. Every page uses current server-side scope."""
+"""Installable administrator workspace with the same views and roles as the browser."""
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
-from flask import Blueprint, abort, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, send_file, session
 
 from branding import BrandingSettings
-from identity_service import ADMIN_EVENTS
+
+# Keep previously installed start URLs, saved links and notification targets.
+# Only allowlisted HTML views get a mobile URL. JSON /admin/api routes, uploads
+# made with fetch(), previews, downloads and public endpoints keep one address.
+SHORT_NAMES = {
+    'users': 'clients', 'add-user': 'new-client', 'create-link': 'new-client',
+    'temp-link': 'guest', 'client-messages': 'messages', 'notification-settings': 'settings',
+    'settings': 'branch', 'subscription': 'billing',
+}
+SCREENS = frozenset({
+    'users', 'add-user', 'temp-link', 'client-messages', 'notifications', 'notification-settings',
+    'client-notices', 'client-delivery', 'settings', 'invitations', 'statistics', 'change-password',
+    'subscription', 'tariffs', 'packages', 'billing-rules', 'integrations', 'branch-api', 'help', 'support',
+    'branch-plans', 'documents', 'documents/<kind>', 'system-settings', 'smtp', 'palette', 'logs',
+    'telephony', 'people', 'people/<person_id>', 'ble-beacons', 'feedback', 'service-api',
+    'service-api/guide', 'api-events', 'setup-guide', 'recover', 'logout',
+})
 
 
-PAGES = {'clients':'admin/users.html','new-client':'admin/create-link.html','guest':'admin/temp-link.html',
-         'notifications':'admin/notifications.html','settings':'identity/page.html','billing':'office/page.html',
-         'client-notices':'admin/client-notices.html','client-delivery':'admin/client-delivery.html',
-         'messages':'office/page.html','help':'office/page.html'}
+def register_office_pages(app):
+    """Mount the original view functions, including decorators and blueprint hooks."""
+    for rule in list(app.url_map.iter_rules()):
+        if not rule.rule.startswith('/admin/'):
+            continue
+        screen = rule.rule[len('/admin/'):]
+        if screen not in SCREENS:
+            continue
+        # A distinct endpoint keeps url_for() and Werkzeug default-value redirects
+        # local to the requested surface. Keep the original blueprint prefix.
+        app.add_url_rule('/office/' + SHORT_NAMES.get(screen, screen),
+                         endpoint=rule.endpoint + '_office', view_func=app.view_functions[rule.endpoint],
+                         methods=rule.methods - {'HEAD', 'OPTIONS'}, defaults=rule.defaults)
+
+
+def office_path(path):
+    """Map only internal administrator page paths. Never accept a URL as a redirect."""
+    if not path.startswith('/admin/'):
+        return path
+    screen = path[len('/admin/'):]
+    if screen in SCREENS or screen in ('login', 'create-link') or re.fullmatch(r'people/[a-zA-Z0-9_-]+', screen):
+        return '/office/' + SHORT_NAMES.get(screen, screen)
+    return path
+
 
 def handle_push(office, action, *, desktop=False):
     data = request.get_json(silent=True)
@@ -38,41 +75,73 @@ def handle_push(office, action, *, desktop=False):
 def create_blueprint(provider):
     bp = Blueprint('office', __name__,url_prefix='/office')
 
-    mobile_sections = {
-        '/admin/users':'clients', '/admin/add-user':'new-client', '/admin/create-link':'new-client',
-        '/admin/temp-link':'guest', '/admin/client-messages':'messages', '/admin/notifications':'notifications',
-        '/admin/client-notices':'client-notices', '/admin/client-delivery':'client-delivery',
-        '/admin/notification-settings':'settings', '/admin/subscription':'billing', '/admin/help':'help',
-    }
-
     @bp.before_app_request
     def mobile_cabinet():
-        if request.method != 'GET':
+        if request.path.startswith('/office/'):
+            if not request.endpoint or request.path in {
+                    '/office/manifest.webmanifest','/office/sw.js','/office/login','/office/recover'}:
+                return
+            if request.path == '/office/' and request.args.get('view') == 'mobile':
+                session.pop('desktop_cabinet', None)
+            services = provider()
+            if not services['auth'].get_current_admin():
+                if request.method != 'GET':
+                    return jsonify(message='Войдите в кабинет.'), 401
+                dest = request.path if request.path[8:] in SCREENS or request.path[8:] in SHORT_NAMES.values() else '/office/'
+                thread = request.args.get('thread', '')
+                if dest == '/office/messages' and re.fullmatch(r'[a-zA-Z0-9_-]{1,80}', thread):
+                    dest += '?thread=' + thread
+                session['office_destination'] = dest
+                return redirect('/office/login')
+            # Keep console accounts without an attached phone usable. The view
+            # checks the role, and Push separately requires a verified identity.
             return
-        if request.path == '/office/' and request.args.get('view') == 'mobile':
-            session.pop('desktop_cabinet', None)
-        section = mobile_sections.get(request.path)
-        if not section or not (request.headers.get('Sec-CH-UA-Mobile') == '?1' or
+        if request.method != 'GET' or not request.path.startswith('/admin/') or not (
+                request.headers.get('Sec-CH-UA-Mobile') == '?1' or
                 re.search(r'Android|iPhone|iPad|iPod|Mobile', request.user_agent.string, re.I)):
             return
-        services = provider()
-        admin = services['auth'].get_current_admin()
-        if not admin or admin.get('is_super'):
+        destination = office_path(request.path)
+        if destination == request.path:
             return
         if request.args.get('view') == 'desktop':
             session['desktop_cabinet'] = True
         if not session.get('desktop_cabinet'):
-            # Older console accounts can use the full cabinet before attaching a phone.
-            if not admin.get('person_id') and not services['service'].web_admin(session['admin_username']).get('person_id'):
+            if request.path in ('/admin/login','/admin/recover'):
+                if request.args or session.get('yc_marketplace_intent'):
+                    return
+            elif not provider()['auth'].get_current_admin():
                 return
-            keys = ('page','status','branch_id','saved') if section in ('client-notices', 'client-delivery') else ('thread','page','resource')
-            params = {key:request.args[key] for key in keys if key in request.args}
-            return redirect(url_for('office.page', section=section, **params))
+            return redirect(destination + ('?' + request.query_string.decode('latin1') if request.query_string else ''))
+
+    @bp.app_context_processor
+    def office_layout():
+        if not request.path.startswith('/office/'):
+            return {}
+        if request.path in ('/office/login', '/office/recover'):
+            return {'office_login': True}
+        admin = provider()['auth'].get_current_admin()
+        if not admin:
+            return {}
+        branch = provider()['branches'].get_branch(admin['branch_id']) if not admin.get('is_super') else None
+        return {'office': True, 'office_section': request.path.split('/')[2] or 'clients',
+                'office_branch': branch.name if branch else 'Все филиалы',
+                'office_names': {page: SHORT_NAMES.get(page, page)
+                                 for page in SCREENS | {'login','create-link'} if '<' not in page},
+                'is_super': bool(admin.get('is_super')), 'admin_page': True}
+
+    @bp.after_app_request
+    def office_redirect(response):
+        if request.path.startswith('/office/') and response.status_code in {301,302,303,307,308} and response.location:
+            target = urlsplit(response.location)
+            if not target.scheme and not target.netloc and target.path.startswith('/admin/'):
+                response.location = target._replace(path=office_path(target.path)).geturl()
+        return response
 
     @bp.get('/manifest.webmanifest')
     def manifest():
         brand = BrandingSettings(provider()['service']).public_view()
-        response = jsonify(id='/office/',scope='/office/',start_url='/office/',lang='ru',name='GateBot · Кабинет филиала',
+        response = jsonify(id='/office/',scope='/office/',start_url='/office/',lang='ru',name='GateBot · Кабинет',
+                orientation='portrait',
                 short_name='Кабинет',display='standalone',background_color='#FFFFFF',theme_color='#EFF0E8',
                 icons=[{'src':brand['icon192_url'],'sizes':'192x192','type':'image/png','purpose':'any'},
                        {'src':brand['icon512_url'],'sizes':'512x512','type':'image/png','purpose':'any'}],
@@ -86,61 +155,17 @@ def create_blueprint(provider):
         response.headers['Service-Worker-Allowed']='/office/'
         return response
 
-    @bp.before_request
-    def check_role():
-        if request.endpoint in {'office.manifest','office.worker'}:return
-        services = provider()
-        if not services['auth'].get_current_admin():
-            if request.method=='GET':
-                dest=request.view_args.get('section','clients')
-                if dest in PAGES:
-                    thread=request.args.get('thread','')
-                    session['office_destination']='/office/'+dest+('?thread='+thread if dest=='messages' and re.fullmatch(r'[a-zA-Z0-9_-]{1,80}',thread) else '')
-                return redirect('/office/login')
-            return jsonify(message='Войдите в кабинет филиала.'),401
-        with services['service'].product.connect() as db:
-            services['pwa'].office.actor(db,session['admin_username'])
-
     @bp.errorhandler(PermissionError)
     def forbidden(error):
-        if request.method=='GET':return render_template('office/denied.html'),403
+        if request.method=='GET':return render_template('office/denied.html',office=False,office_login=True,admin_page=False),403
         return jsonify(message=str(error)),403
 
     @bp.errorhandler(ValueError)
     def invalid(error):return jsonify(message=str(error)),400
 
-    @bp.post('/client-notices')
-    def update_client_notices():
-        from client_notice_views import settings
-        return settings(provider(), office=True)
-
     @bp.get('/')
-    @bp.get('/<section>')
-    def page(section='clients'):
-        if section not in PAGES:abort(404)
-        services = provider()
-        if section in ('client-notices', 'client-delivery'):
-            from client_notice_views import delivery, settings
-            return (delivery if section == 'client-delivery' else settings)(services, office=True)
-        identity = services['service']
-        username=session['admin_username']
-        admin=identity.web_admin(username)
-        branch=services['branches'].get_branch(admin['branch_id'])
-        if not branch:abort(403)
-        options = {'office':True,'office_section':section,'admin_page':True,'is_super':False,'admin_branch_name':branch.name,
-                   'admin_branch_id':int(branch.branch_id)}
-        if section=='settings':
-            prefs=identity.admin_preferences(username)
-            options.update(title='Мои уведомления',kind='admin_preferences',branches=[],
-                           bootstrap={'preferences':prefs,'events':[e for e in ADMIN_EVENTS if e in prefs['events']]})
-        if section=='billing':
-            resource=request.args.get('resource','calls')
-            number=request.args.get('page',1,type=int)
-            if resource not in {'calls','sms'} or not 1<=number<=100000:abort(400)
-            billing=services['billing']
-            options.update(view=billing.subscription_view(branch.branch_id),resource=resource,
-                           details=billing.usage_details([str(branch.branch_id)],resource,page=number,page_size=20))
-        return render_template(PAGES[section],**options)
+    def page():
+        return current_app.view_functions['admin_users']()
 
     @bp.post('/push/<action>')
     def push(action):

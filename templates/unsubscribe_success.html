@@ -4,7 +4,7 @@
 
     <div class="guest-container">
         <div class="guest-card">
-            <span class="guest-symbol" aria-hidden="true">↗</span>
+            {% with symbol='done' %}{% include 'components/guest_symbol.html' %}{% endwith %}
             <h1 class="error-title">Отписка завершена</h1>
             <p class="page-description">
                 {{ user_name }}, уведомления о пропусках на стоянку отключены.

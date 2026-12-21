@@ -78,7 +78,9 @@ def gate_menu(bot, platform, user_id, page, branch_id, gate_action, *, expanded=
         rows.append([{'label':'Назад','callback':'menu:back'}])
         return 'Меню', rows, False
     if choosing:
-        text='Выберите филиал.'
+        # Messenger clients size inline keyboards to the message. Keep the
+        # full prompt on one line and give each branch its own row.
+        text='Выберите филиал, чтобы открыть ворота'
     elif selected:
         text=selected['branch_name']+ (' · Выберите ворота.' if not remaining else '')
     elif compact:

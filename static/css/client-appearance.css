@@ -42,7 +42,7 @@
 .custom-client[data-hide-branch-logo] .pass-brand .branch-logo{display:none}
 .custom-client[data-client-dimensions~="logo_size"] .pass-brand .branch-logo{width:var(--client-logo-size);height:var(--client-logo-size);max-width:100%;object-fit:contain}
 .custom-client[data-client-dimensions~="card_radius"] :is(.pass-card,.guest-card,#identityContent,.client-install-card){border-radius:var(--client-card-radius)}
-.custom-client[data-client-gap] :is(.desk-tools,.desk-actions,.pass-contacts,.bot-links,.support-actions,.client-pwa-dialog-actions,.client-feedback-footer,.client-pwa-tabs,.qr-form,.preference-dialog-actions){gap:var(--client-button-gap)}
+.custom-client[data-client-gap] :is(.desk-tools,.desk-actions,.pass-contacts,.bot-links,.support-actions,.client-pwa-dialog-actions,.client-feedback-footer,.qr-form,.preference-dialog-actions){gap:var(--client-button-gap)}
 .custom-client[data-client-gap] .preferences-link,.custom-client[data-client-gap] .support-preferences,
 .custom-client[data-client-gap] .qr-text-button:not(.qr-form button){margin-top:var(--client-button-gap)}
 .custom-client[data-client-gap] .desk-tools{margin-top:var(--client-button-gap)}
@@ -54,7 +54,7 @@
 .custom-client[data-client-dimensions~="text_size"] :is(p,label,input,select,textarea,.client-pwa-dialog li):where(:not(.pass-brand p,.access-footer,.branch-banner,.form-hint,.gate-cooldown,.status-message,.preference-channel-status)){font-size:var(--client-text-size)}
 .custom-client[data-client-dimensions~="branch_size"] :is(.pass-brand h1,[data-client-branch-name]){font-size:var(--client-branch-size)}
 .custom-client[data-client-dimensions~="client_size"] .pass-brand p{font-size:var(--client-client-size)}
-.custom-client[data-client-dimensions~="button_size"] :is(button,.contact-link,.preferences-link,.bot-links a,.btn-action,.btn-primary,.client-pwa-tabs a,.client-feedback-footer a){font-size:var(--client-button-size);overflow-wrap:anywhere}
+.custom-client[data-client-dimensions~="button_size"] :is(button,.contact-link,.preferences-link,.bot-links a,.btn-action,.btn-primary,.client-feedback-footer a){font-size:var(--client-button-size);overflow-wrap:anywhere}
 .custom-client[data-client-dimensions~="caption_size"] :is(small,.form-hint,.pass-eyebrow,.access-badge,.gate-cooldown,.status-message,.preference-channel-status){font-size:var(--client-caption-size)}
 .custom-client[data-client-dimensions~="footer_size"] .access-footer{font-size:var(--client-footer-size)}
 .custom-client [data-pass-copy]{white-space:pre-line;overflow-wrap:anywhere}
@@ -104,3 +104,10 @@
 }
 .custom-client[data-client-hidden~="button_size"] :is(.gate-button-icon,.pass-action-icon){display:block}
 .bot-links img.bot-mark{display:block;flex:none;border-radius:0;background:none}
+.support-tools{display:grid;gap:var(--client-button-gap,12px);margin-top:20px}
+.support-tools .preferences-link{width:100%;min-height:48px;text-align:left}
+.guest-card .support-tools :is(.preferences-link,.support-preferences){margin:0}
+.guest-card .support-tools .support-preferences{padding:0;border:0}
+.bot-links{flex-wrap:wrap}
+.bot-links>a{flex:1 1 9rem}
+.bot-links>a>span:not([aria-hidden]){min-width:0;overflow-wrap:anywhere}

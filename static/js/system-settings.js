@@ -162,7 +162,7 @@
    if(id!==watchId||snapshot.revision!==revision)return;
    try{
     const response=await GateBotForms.fetch('/admin/api/system-settings',{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(5000)});
-    if(response.status===401||response.redirected){location.assign('/admin/login');return;}
+    if(response.status===401||response.redirected){location.assign(window.gateBotOfficeURL?.('/admin/login') || '/admin/login');return;}
     if(!response.ok)continue;
     const {settings}=await response.json();
     if(settings.instance_id===previousInstance)continue;

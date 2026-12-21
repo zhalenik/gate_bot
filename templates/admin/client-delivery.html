@@ -2,8 +2,7 @@
 {% block title %}Отправки клиентам — GateBot{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/css/client-notices.css">{% endblock %}
 {% macro journal_url(status, number=1) -%}
-  {{ url_for('office.page', section='client-delivery', status=status, page=number) if office else
-     url_for('client_delivery_page', branch_id=branch_id, status=status, page=number) }}
+  {{ url_for('client_delivery_page_office' if office else 'client_delivery_page', branch_id=branch_id, status=status, page=number) }}
 {%- endmacro %}
 {% block content %}
 <main class="admin-container"><section class="admin-content notices-workspace">

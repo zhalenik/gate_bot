@@ -1,7 +1,7 @@
-.client-preferences{max-width:760px;margin-inline:auto}
+.client-preferences{--channel-gap:12px;--channel-radius:20px;max-width:760px;margin-inline:auto}
 .client-preferences .preference-state{font-size:14px;line-height:1.6;margin:18px 0 24px;color:var(--ink)}
-.preference-channels{display:grid;gap:12px;margin-bottom:26px}
-.preference-channel{border:1px solid var(--line);border-radius:20px;padding:19px;background:var(--surface);min-width:0}
+.preference-channels{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--channel-gap);margin-bottom:26px}
+.preference-channel{border:1px solid var(--line);border-radius:var(--channel-radius);padding:19px;background:var(--surface);min-width:0}
 .preference-channel-row{display:flex;align-items:center;gap:15px}
 .preference-channel-icon{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:var(--milk);font-weight:700;font-size:15px;color:var(--ink)}
 .preference-channel-copy{flex:1;min-width:0}
@@ -18,8 +18,19 @@
 .preference-connection .admin-form{max-width:none}
 .preference-connection>.btn-action{margin:12px 8px 0 0}
 .preference-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:22px}
-.client-preferences>.preference-unsubscribe{padding:13px 17px;font-size:13px;margin-bottom:20px}
-@media(max-width:600px){.client-preferences{padding:14px}.preference-channel{padding:14px;border-radius:16px}.preference-channel-row{gap:10px}.preference-channel-icon{width:34px;height:34px;flex-basis:34px;font-size:12px}.preference-channel-label{font-size:14px}.preference-dialog-actions>*{width:100%}}
+#identityContent.client-preferences>.preference-unsubscribe,.client-notifications-modal .client-preferences>.preference-unsubscribe{display:flex;box-sizing:border-box;width:100%;margin:0 0 var(--channel-gap);min-height:46px;padding:13px 17px;border-radius:var(--channel-radius);font-size:14px;line-height:1.4;white-space:normal}
+@media(max-width:600px){.client-preferences{--channel-radius:16px;padding:14px}.preference-channel{padding:14px}.preference-channel-row{gap:10px}.preference-channel-icon{width:34px;height:34px;flex-basis:34px}.preference-channel-label{font-size:14px}.preference-dialog-actions>*{width:100%}}
 @media(prefers-reduced-motion:reduce){.client-preferences input.preference-switch:before{transition:none}}
-.users-table td[data-label="Боты"] img{vertical-align:middle}
-.users-table td[data-label="Боты"] img+img{margin-inline-start:5px}
+.client-bots{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}
+.client-bot,.client-bot svg,.preference-channel-icon svg,.client-channel-mini svg{display:block}
+.preference-channel-label{overflow-wrap:anywhere}
+.client-notifications-modal .client-preferences{padding:0}
+.client-notifications-status{max-width:100%;flex-wrap:wrap}
+#identityPage #backToPass{margin-bottom:18px;min-height:44px}
+@media(max-width:759px){
+  #usersTableBody td[data-label="Уведомления"]{grid-column:1/-1}
+  .client-notifications-modal .modal-content{padding:20px}
+  .client-notifications-modal .modal-buttons{display:grid;grid-template-columns:minmax(0,1fr)}
+  .client-notifications-modal .modal-buttons button{min-height:44px}
+  .client-notifications-modal .preference-connection>.btn-action,.preference-connection>.btn-action{width:100%;margin-inline:0;white-space:normal}
+}

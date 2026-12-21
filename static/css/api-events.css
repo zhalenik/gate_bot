@@ -1,0 +1,34 @@
+.admin-content.api-journal,#journalFilters,#journalItems{display:grid;min-width:0;gap:16px;grid-template-columns:minmax(0,1fr)}
+.api-journal [hidden]{display:none!important}
+.api-journal .panel,.api-journal .form-group{min-width:0;margin:0}
+#journalFilters{grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+#journalFilters :is(input,select){min-width:0;width:100%;max-width:100%;min-height:44px;box-sizing:border-box}
+.journal-actions,.journal-heading{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.journal-heading{justify-content:space-between;align-items:center}
+.journal-actions button{margin:0;flex:1;min-height:44px}
+#journalFilters .journal-request{min-width:0}
+#journalItems{gap:10px}
+#journalItems article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) minmax(0,1fr);align-items:center;gap:14px;padding-block:16px;overflow-wrap:anywhere}
+#journalItems article>div{display:grid;gap:6px;min-width:0;justify-items:start}
+#journalItems small,.api-journal>small{font-size:.84rem;line-height:1.45;opacity:.78}
+#journalItems article>div:last-child{justify-items:end;text-align:end}
+#journalItems .badge{white-space:normal;line-height:1.4;max-width:100%}
+#journalItems .journal-id{background:none;border:0;text-decoration:underline;text-underline-offset:.2em;cursor:pointer;padding:3px 0;margin:0;font:inherit;font-size:.81rem;max-width:100%;overflow-wrap:anywhere;text-align:start}
+#journalConfirmation{box-sizing:border-box;width:min(26rem,calc(100% - 32px));border-radius:1.35rem;padding:24px}
+#journalConfirmation h2{margin:0}
+#journalConfirmation p{margin:16px 0;line-height:1.5}
+@media(max-width:1050px){
+  #journalFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:740px){
+  #journalItems article{grid-template-columns:1fr;gap:10px}
+  #journalItems article>div:last-child{display:flex;align-items:center;flex-wrap:wrap;gap:8px;text-align:start}
+  #journalFilters{gap:12px}
+  #journalFilters :is(input,select){font-size:16px}
+  #journalFilters :is(.journal-request,.journal-actions){grid-column:1/-1}
+  #journalFilters input[type=date]{-webkit-appearance:none}
+}
+@media(max-width:520px){
+  #journalFilters{grid-template-columns:minmax(0,1fr)}
+  .journal-heading button{width:100%;margin:0}
+}

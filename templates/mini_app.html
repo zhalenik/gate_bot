@@ -7,7 +7,7 @@
 {% else %}
 <script id="telegram-bridge" async src="https://telegram.org/js/telegram-web-app.js?65"></script>
 {% endif %}
-<link rel="stylesheet" href="/static/css/access.css"><link rel="stylesheet" href="/static/css/gate-qr.css">
+<link rel="stylesheet" href="/static/css/access.css?v={{ appearance_version }}"><link rel="stylesheet" href="/static/css/gate-qr.css?v={{ appearance_version }}">
 {% endblock %}
 {% block body_class %}access-page{% endblock %}
 {% block content %}

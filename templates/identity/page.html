@@ -2,9 +2,15 @@
 {% set client_page = kind in ['preferences', 'email_verify'] %}
 {% block title %}{{ title }} — GateBot{% endblock %}
 {% block pwa_head %}{% if kind == 'preferences' %}{% include 'components/client_pwa_head.html' %}{% endif %}{% endblock %}
-{% block head %}{% if kind in ['register','accept'] %}<link rel="stylesheet" href="/static/css/legal.css">{% endif %}{% if kind == 'integrations' %}<link rel="stylesheet" href="/static/css/integrations.css">{% endif %}{% if kind == 'preferences' %}<link rel="stylesheet" href="/static/css/client-preferences.css">{% endif %}{% endblock %}
+{% block head %}{% if kind in ['register','accept'] %}<link rel="stylesheet" href="/static/css/legal.css">{% endif %}{% if kind == 'integrations' %}<link rel="stylesheet" href="/static/css/integrations.css">{% endif %}{% if kind == 'preferences' %}<link rel="stylesheet" href="/static/css/client-preferences.css?v={{ appearance_version }}">{% endif %}{% endblock %}
 {% block content %}
 <main class="admin-container" id="identityPage" data-kind="{{ kind }}"><section class="admin-content">
+{% if kind == 'preferences' and bootstrap.token %}
+<a id="backToPass" class="btn-action" href="{{ client_pwa.gate_url if client_pwa and request.endpoint == 'pwa_preferences' else url_for('open_barrier', token=bootstrap.token) }}">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>
+  К пропуску
+</a>
+{% endif %}
 <div class="page-heading"><div><p class="page-eyebrow">GATEBOT</p><h1>{{ title }}</h1><p class="page-description" id="identityDescription"></p></div></div>
 <div id="identityNotice" role="status" class="panel" hidden></div>
 {% if kind == 'messenger_only' and branches %}<input type="hidden" id="integrationBranch" value="{{ branches[0].id }}">{% endif %}
@@ -43,7 +49,7 @@
 </section></main>
 {% endblock %}
 {% block scripts %}{% if kind in ['register','accept'] %}<script src="/static/js/legal.js"></script>{% endif %}
-{% if kind == 'preferences' %}{% include 'components/client_pwa_scripts.html' %}{% endif %}
+{% if kind == 'preferences' %}<script src="/static/js/client-channels.js?v={{ appearance_version }}"></script>{% include 'components/client_pwa_scripts.html' %}{% endif %}
 <script id="identityBootstrap" type="application/json">{{ {'kind':kind,'data':bootstrap,'branches':branches,'is_super':is_super | default(false)}|tojson }}</script>
 <script src="/static/js/admin.js?v={{ appearance_version }}"></script>{% if kind == 'integrations' %}<script src="/static/js/integrations.js"></script>{% else %}<script src="/static/js/identity.js?v={{ appearance_version }}"></script>{% endif %}
 {% if kind in ['integrations','messenger_only'] %}<script src="/static/js/messenger-settings.js"></script>{% endif %}

@@ -13,7 +13,7 @@
     const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;return node;};
     const installCard=document.getElementById('clientInstallCard');
     let offline=false,probeBusy=false,deferredInstall=null,registrationPromise=null,localSubscription=null;
-    let pushState={supported:false},promptKey='',prompted=false,pushBusy=false,tabs=null;
+    let pushState={supported:false},promptKey='',prompted=false,pushBusy=false;
     const offlineNotice=el('div','Отсутствует подключение к интернету');offlineNotice.id='clientOfflineNotice';offlineNotice.hidden=true;offlineNotice.setAttribute('role','status');document.body.append(offlineNotice);
 
     function publish(reason='state',preferences=null){
@@ -141,16 +141,9 @@
     function renderShell(){
         document.body.classList.toggle('client-pwa-installed',installed());
         if(installCard)installCard.hidden=installed()||!isSecureContext||!('serviceWorker' in navigator);
-        if(tabs)tabs.remove();tabs=null;
         if(installed()){
-            tabs=el('nav','','client-pwa-tabs');tabs.setAttribute('aria-label','GateBot');
-            for(const [path,title] of [[gate.pathname,'Ворота'],[preferencesUrl,'Уведомления']]){
-                if(!path)continue;const link=el('a',title);link.href=path;
-                const active=location.pathname===path||(path===gate.pathname&&location.pathname.startsWith('/opn/'))||(path===preferencesUrl&&location.pathname.startsWith('/preferences/'));
-                if(active)link.setAttribute('aria-current','page');tabs.append(link);
-            }
-            document.body.append(tabs);
             const preferenceLink=document.getElementById('preferencesLink');if(preferenceLink&&preferencesUrl)preferenceLink.href=preferencesUrl;
+            const back=document.getElementById('backToPass');if(back)back.href=gate.pathname;
         }
         publish();
     }

@@ -1,6 +1,12 @@
-/* Only the chosen number enters the form. Contact files never leave this page. */
-(() => {
+/* Show the contact action only when the device can supply a phone number. */
+(async () => {
   'use strict';
+  if (!window.isSecureContext || window.top !== window || typeof navigator.contacts?.select !== 'function') return;
+  if (typeof navigator.contacts.getProperties === 'function') {
+    try {
+      if (!(await navigator.contacts.getProperties()).includes('tel')) return;
+    } catch { return; }
+  }
   const selector = 'input[type=tel], input[data-phone]';
   const normalize = window.GateBotPhone.normalize;
   const eligible = field => field.isConnected && !field.matches(':disabled,[readonly],[hidden]');
@@ -31,7 +37,7 @@
   function choose(field, numbers) {
     const values = [...new Set(numbers.map(normalize).filter(value => /^\+[1-9]\d{6,14}$/.test(value)))];
     if (!values.length) {
-      GateBotForms.show(field, 'В контакте нет подходящего номера телефона.');
+      field.focus();
     } else if (values.length === 1) {
       use(field,values[0]);
     } else {
@@ -46,49 +52,23 @@
       }
     }
   }
-  function filePicker(field) {
-    const {modal,list} = dialog('Телефон из контактов');
-    const hint = document.createElement('p');
-    hint.textContent = 'Этот браузер не открывает адресную книгу. Выберите сохранённую карточку контакта (.vcf). Файл обрабатывается на устройстве.';
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.vcf,text/vcard,text/x-vcard';
-    input.setAttribute('aria-label','Карточка контакта');
-    list.append(hint,input);
-    input.onchange = async () => {
-      const file = input.files[0];
-      if (!file) return;
-      try {
-        if (file.size > 256 * 1024) throw Error();
-        const text = (await file.text()).replace(/\r?\n[ \t]/g, '');
-        if (!modal.open) return;
-        const values = [];
-        for (const line of text.split(/\r\n?|\n/)) {
-          const match = /^(?:[\w-]+\.)?TEL(?:;[^:]*)?:(?:tel:)?([^;]+)/i.exec(line);
-          if (match) values.push(match[1]);
-        }
-        if (values.length > 50) throw Error();
-        modal.close();
-        choose(field, values);
-      } catch {
-        input.value = '';
-        GateBotForms.show(input, 'Не удалось прочитать файл. Выберите карточку одного контакта до 256 КБ.');
-      }
-    };
-  }
   async function pick(field) {
     if (!eligible(field)) return;
     GateBotForms.clear(field);
-    if (window.isSecureContext && window.top === window && navigator.contacts?.select) {
-      try {
-        const [contact] = await navigator.contacts.select(['tel'], {multiple:false});
-        if (contact) choose(field,contact.tel || []);
-        return;
-      } catch (error) {
-        if (error.name === 'AbortError' || error.name === 'NotAllowedError') return;
+    try {
+      const [contact] = await navigator.contacts.select(['tel'], {multiple:false});
+      if (contact) choose(field,contact.tel || []);
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      if (['NotSupportedError', 'SecurityError'].includes(error.name)) {
+        observer.disconnect();
+        document.querySelectorAll('.contact-entry').forEach(group => {
+          const input = group.querySelector('input');
+          if (input) group.replaceWith(input);
+        });
       }
+      field.focus();
     }
-    filePicker(field);
   }
   function enhance(input) {
     if (input.closest('.contact-entry') || !input.isConnected) return;
@@ -105,11 +85,12 @@
   }
   document.querySelectorAll(selector).forEach(enhance);
   // Client cards, invites and gates are built after the initial page load.
-  new MutationObserver(records => {
+  const observer = new MutationObserver(records => {
     for (const record of records) for (const element of record.addedNodes) {
       if (element.nodeType !== 1) continue;
       if (element.matches(selector)) enhance(element);
       else element.querySelectorAll(selector).forEach(enhance);
     }
-  }).observe(document.body,{subtree:true,childList:true});
+  });
+  observer.observe(document.body,{subtree:true,childList:true});
 })();

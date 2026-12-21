@@ -5,7 +5,7 @@
 
     <main class="guest-container">
         <div class="guest-card">
-            <span class="guest-symbol" aria-hidden="true">↗</span>
+            {% with symbol='locked' %}{% include 'components/guest_symbol.html' %}{% endwith %}
             <h1 class="error-title">Доступ невозможен</h1>
             <p class="page-description">{% if contact_token %}Сейчас у вас нет действующего пропуска. Вы можете обратиться к администратору филиала.{% else %}Ссылка недействительна или доступ закрыт. Обратитесь к администратору своего филиала.{% endif %}</p>
             {% if contact_token %}
@@ -18,8 +18,7 @@
                 {% endfor %}
             </div>
             {% endif %}
-            {% if preferences_url and not is_temporary | default(false) %}<div class="support-preferences"><a id="preferencesLink" href="{{ preferences_url }}" class="btn-action">Настроить уведомления <span aria-hidden="true">›</span></a></div>{% endif %}
-            {% if contact_token %}<a class="text-link" href="{{ url_for('person.from_pass', token=contact_token) }}">Личный кабинет</a>{% endif %}
+            {% if contact_token %}<div class="pass-tools support-tools">{% include 'components/pass_links.html' %}</div>{% endif %}
             {% if not client_page | default(false) %}<a href="/" class="text-link">На главную</a>{% endif %}
             {% include 'components/client_install_card.html' %}
             {% include 'components/client_footer.html' %}

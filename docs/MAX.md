@@ -2,6 +2,8 @@
 
 GateBot подписывается на `bot_started`, `message_created` и `message_callback` в MAX. События каналов `bot_added` и `bot_removed` игнорируются до чтения данных пользователя. Эта ветка работает и при отсутствии поля `user`. Кнопки MAX привязаны к сообщениям. [Объект Update](https://dev.max.ru/docs-api/objects/Update/) · [Клавиатура MAX](https://dev.max.ru/docs-api/use-cases/sending-messages/keyboard).
 
+Для выбора филиала и в администрировании каждый филиал занимает отдельный ряд кнопок. [Telegram](https://core.telegram.org/bots/api#inlinekeyboardmarkup) и [MAX](https://dev.max.ru/docs-api/use-cases/sending-messages/keyboard/) определяют ширину встроенной клавиатуры на устройстве пользователя. В мини-приложениях кнопки занимают всю ширину блока, длинные названия переносятся.
+
 ## Мини-приложения и единый вход
 
 1. В GateBot укажите публичный HTTPS-адрес сервиса, имена и токены соответствующих ботов. Прокси должен направлять маршруты `/mini/`, `/person/` и статику в тот же GateBot. При настройке Nginx Proxy Manager учитывайте, что внешние заголовки `X-Frame-Options: DENY` для страниц мини-приложений препятствуют их открытию в веб-версии мессенджера.

@@ -6,20 +6,51 @@
   <a href="/office/{{ path }}" {% if office_section==path or (path=='clients' and office_section in ['new-client','guest']) %}aria-current="page"{% endif %}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ label }}
   </a>{% endfor %}
-  <details class="office-menu"><summary {% if office_section in ['billing','settings','help','client-notices','client-delivery'] %}class="office-menu-current"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Меню</summary>
+  <details class="office-menu"><summary {% if office_section not in ['clients','messages','notifications','new-client','guest'] %}class="office-menu-current"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Меню</summary>
     <div class="office-menu-items">
-      <a href="/office/new-client">Новый клиент</a><a href="/office/guest">Разовый пропуск</a>
-      <a href="/office/billing">Подписка</a>
-      <a href="/admin/branch-api?view=desktop">API-доступ</a>
-      <a href="/admin/settings?view=desktop#phones">Номера телефонов</a>
-      <a href="/admin/settings?view=desktop#tour">Гид по настройке</a>
-      <a href="/office/client-notices">Рассылка клиентам</a>
-      <a href="/office/client-delivery">Отправки клиентам</a>
-      <a href="/office/settings">Мои уведомления</a><a href="/office/help">Помощь</a>
-      <a href="/admin/users?view=desktop">Полная версия</a>
-      <button type="button" data-install-office>Установить кабинет</button>
-      <form method="post" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="mobile_office" value="1"><button type="submit">Выйти</button></form>
+      {% macro item(page, name) -%}
+        <a href="/office/{{ page }}"{% if page == office_section %} aria-current="page"{% endif %}>{{ name }}</a>
+      {%- endmacro %}
+      <input type="search" aria-label="Поиск по меню" placeholder="Найти раздел" data-office-search>
+      <p data-office-empty hidden>Нет подходящих разделов</p>
+      <section>
+        <h2>Филиал</h2>
+        {{ item('branch', 'Настройки филиала') }}
+        {{ item('new-client', 'Новый клиент') }}
+        {{ item('guest', 'Разовый пропуск') }}
+        {{ item('invitations', 'Администраторы') }}
+        {{ item('statistics', 'Статистика') }}
+        {% if not is_super %}{{ item('billing', 'Подписка') }}{{ item('branch#phones', 'Номера телефонов') }}{% endif %}
+        {% if admin_yclients_enabled or admin_sms_enabled %}{{ item('integrations', 'Интеграции') }}{% endif %}
+        {{ item('branch-api', 'API филиалов' if is_super else 'API-доступ') }}
+      </section>
+      <section>
+        <h2>Уведомления</h2>
+        {{ item('settings', 'Мои уведомления') }}
+        {{ item('client-notices', 'Рассылка клиентам') }}
+        {{ item('client-delivery', 'Отправки клиентам') }}
+      </section>
+      {% if is_super %}
+      <section>
+        <h2>Управление сервисом</h2>
+        {{ item('telephony', 'Связь') }}{{ item('people', 'Пользователи') }}
+        {{ item('ble-beacons', 'BLE-метки') }}{{ item('branch-plans', 'Тарифы филиалов') }}
+        {{ item('tariffs', 'Тарифы') }}{{ item('packages', 'Пакеты') }}{{ item('documents', 'Документы') }}
+        {{ item('feedback', 'Пожелания и отзывы') }}{{ item('palette', 'Цвета и логотип') }}
+        {{ item('setup-guide', 'Гид по настройке') }}{{ item('system-settings', 'Системные настройки') }}
+        {{ item('service-api', 'API GateBot') }}{{ item('api-events', 'События API') }}{{ item('logs', 'Журнал событий') }}
+      </section>
+      {% endif %}
+      <section>
+        <h2>Кабинет</h2>
+        {{ item('help', 'Помощь') }}{{ item('support', 'Поддержка') }}
+        {% if not is_super %}{{ item('branch#tour', 'Гид по настройке') }}{% endif %}
+        {{ item('change-password', 'Сменить пароль') }}
+        <a href="/admin/users?view=desktop" data-office-desktop>Полная версия</a>
+        <button type="button" data-install-office>Установить кабинет</button>
+        <form method="post" action="/office/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="mobile_office" value="1"><button type="submit">Выйти</button></form>
+      </section>
     </div>
   </details>
 </nav>

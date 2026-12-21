@@ -54,6 +54,10 @@ jobs:
         run: |
           google-chrome --version
           python -m pytest -q --tb=short tests/test_phone_contacts.py tests/test_setup_guide.py \
+            tests/test_api_events.py::test_api_journal_in_browser \
+            tests/test_office.py::test_mobile_office_install_scope_push_and_offline \
+            tests/test_office.py::test_full_office_super_navigation_and_orientation \
+            tests/test_mobile_viewport_browser.py::test_standalone_scrolling_keyboard_and_navigation \
             tests/test_branch_appearance.py::test_mobile_pass_icons_and_heights \
             tests/test_branch_appearance.py::test_live_sizes_and_hidden_text_in_chrome \
             tests/test_branch_appearance.py::test_live_preview_and_saved_page_in_chrome \
@@ -63,6 +67,10 @@ jobs:
             tests/test_admin_notification_browser.py::test_inbox_filter_selection_and_delete_on_desktop_and_in_office \
             tests/test_ui_browser.py::test_notification_inbox_filters_safe_text_and_read_action \
             tests/test_client_table_controls_browser.py::test_notification_status_icons_modal_scope_connections_and_mobile \
+            tests/test_client_table_controls_browser.py::test_selected_clients_and_role_filter \
+            tests/test_client_pwa_browser.py::test_installed_push_needs_click_and_preferences_can_disable_it \
+            tests/test_client_pwa_browser.py::test_personal_worker_never_controls_admin_and_offline_never_replays_gates \
+            tests/test_billing_portal_browser.py::test_super_gifts_package_and_sees_scoped_operations \
             tests/test_client_notification_browser.py::test_bot_connection_flow_uses_link_and_readiness_without_external_navigation \
             tests/test_beta5_browser.py tests/test_branch_exceptions.py::test_controls_in_browser_and_pwa \
             tests/test_person_bot_login.py::test_telegram_main_app_launch_at_root_without_query_id_or_external_sdk \

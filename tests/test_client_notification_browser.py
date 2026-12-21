@@ -163,16 +163,34 @@ def test_bot_connection_flow_uses_link_and_readiness_without_external_navigation
     page.goto(origin+'/pwa/'+web.token_a+'/preferences')
     expect(page.get_by_role('switch',name='Telegram Bot',exact=True)).to_be_visible()
     expect(page.get_by_role('switch',name='MAX Bot',exact=True)).to_have_count(0)
-    expect(page.locator('.preference-channel-icon img')).to_have_attribute('src','/static/images/telegram.svg')
+    telegram_icon=page.locator('.preference-channel-icon[title="Telegram Bot"] svg')
+    expect(telegram_icon).to_have_attribute('stroke','currentColor')
+    expect(page.locator('.preference-channel-icon img')).to_have_count(0)
     healthy_bots['max']['state']='ok'
     page.goto(origin+'/preferences/'+web.token_a)
-    expect(page.locator('.preference-channel-icon img[src="/static/images/max.svg"]')).to_be_visible()
+    expect(page.locator('.preference-channel-icon[title="MAX Bot"] svg')).to_be_visible()
+    assert page.locator('.preference-channel-icon').evaluate_all("""icons=>icons.every(icon=>{
+        const path=icon.querySelector('svg[stroke="currentColor"] path');
+        return path && path.getTotalLength()>0 && !icon.querySelector('img');
+    })""")
     toggle=page.get_by_role('switch',name='MAX Bot',exact=True)
     toggle.click();expect(toggle).not_to_be_checked()
     expect(page.get_by_role('button',name='Открыть MAX Bot',exact=True)).to_be_visible()
     page.get_by_role('button',name='Открыть MAX Bot',exact=True).click()
     expect(toggle).to_be_checked()
     assert identity.prefs_for_token(web.token_a)['effective_channels']['max']
+    page.set_viewport_size({'width':390,'height':844})
+    assert page.locator('#unsubscribeClientNotifications').evaluate("""button=>{
+        const body=document.body;
+        body.classList.add('custom-client');
+        body.setAttribute('data-client-radius','');
+        body.style.setProperty('--client-radius','80px');
+        const first=document.querySelector('.preference-channel');
+        const box=button.getBoundingClientRect(),card=first.getBoundingClientRect();
+        return getComputedStyle(first).borderRadius===getComputedStyle(button).borderRadius &&
+            Math.abs(box.width-card.width)<1 &&
+            Math.abs(card.top-box.bottom-parseFloat(getComputedStyle(first.parentElement).rowGap))<1;
+    }""")
     healthy_bots['max']['state']='off'
     page.reload()
     expect(toggle).to_be_checked()

@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}События API — GateBot{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/api-events.css">{% endblock %}
+{% block content %}
+<main class="admin-container"><section class="admin-content api-journal">
+  <div class="page-heading">
+    <div><p class="page-eyebrow">Интеграции</p><h1>События API</h1></div>
+    <button class="btn-action" type="button" id="journalRefresh">Обновить</button>
+  </div>
+  <form class="panel" id="journalFilters">
+    <label class="form-group">Операция
+      <select name="operation"><option value="">Все операции</option>
+        {% for value, label in operations.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="form-group">Результат
+      <select name="outcome"><option value="">Все результаты</option>
+        <option value="success">Успешные</option><option value="pending">Ожидание</option>
+        <option value="error">Ошибки</option>
+      </select>
+    </label>
+    <label class="form-group">Филиал<select name="branch"><option value="">Все филиалы</option></select></label>
+    <label class="form-group">Ключ API<select name="token"><option value="">Все ключи</option></select></label>
+    <label class="form-group">С даты<input name="start" type="date"></label>
+    <label class="form-group">По дату<input name="end" type="date"></label>
+    <label class="form-group journal-request">ID запроса
+      <input name="request_id" type="text" autocomplete="off" placeholder="Все запросы"
+             maxlength="32" pattern="[a-f0-9]{24,32}" spellcheck="false">
+    </label>
+    <div class="journal-actions">
+      <button class="btn-primary" type="submit">Показать</button>
+      <button class="btn-action" type="reset">Сбросить</button>
+    </div>
+  </form>
+  <div class="journal-heading">
+    <strong id="journalCount" role="status">Загрузка…</strong>
+    <button class="btn-deny" type="button" id="journalClear" disabled>Очистить журнал</button>
+  </div>
+  <div id="journalError" class="alert alert-error" role="alert" hidden></div>
+  <div id="journalItems" role="list"></div>
+  <button class="btn-action" type="button" id="journalMore" hidden>Показать ещё</button>
+  <small>Хранятся до 20 000 последних событий за 30 дней. Время указано для вашего устройства.</small>
+  <dialog id="journalConfirmation" aria-labelledby="journalQuestion">
+    <h2 id="journalQuestion">Удалить события?</h2>
+    <p id="journalDescription"></p>
+    <div class="journal-actions">
+      <button type="button" class="btn-action" id="journalCancel" autofocus>Отмена</button>
+      <button type="button" class="btn-deny" id="journalConfirm">Удалить</button>
+    </div>
+  </dialog>
+</section></main>
+{% endblock %}
+{% block scripts %}<script src="/static/js/api-events.js"></script>{% endblock %}

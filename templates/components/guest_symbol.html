@@ -1,0 +1,13 @@
+<span class="guest-symbol" aria-hidden="true">
+  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  {% if symbol == 'locked' %}
+    <rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14.5v2"/>
+  {% elif symbol == 'missing' %}
+    <circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5m-13-10.5h5"/>
+  {% elif symbol == 'mute' %}
+    <path d="M4 4l16 16M5.5 6.5A7 7 0 0 0 5 9c0 6-2 6-2 8h14M9 3.8A7 7 0 0 1 19 10l.5 4M10 21h4"/>
+  {% else %}
+    <path d="m4 12 5 5 11-11"/>
+  {% endif %}
+  </svg>
+</span>

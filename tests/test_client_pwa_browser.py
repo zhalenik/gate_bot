@@ -90,14 +90,15 @@ def test_installed_push_needs_click_and_preferences_can_disable_it(web,browser_u
     expect(prompt).to_have_count(0)
     assert pwa_client.identity.prefs_for_token(web.token_a)['effective_channels']['push']
     page.set_viewport_size({'width':390,'height':844})
-    expect(page.locator('.client-pwa-tabs a')).to_have_count(2)
-    expect(page.locator('#preferencesLink')).to_be_hidden()
-    page.locator('.client-pwa-tabs').get_by_role('link',name='Уведомления').click()
+    expect(page.locator('.client-pwa-tabs')).to_have_count(0)
+    preferences=page.locator('#preferencesLink')
+    expect(preferences).to_be_visible()
+    assert preferences.bounding_box()['y']>page.get_by_role('link',name='Личный кабинет').bounding_box()['y']
+    preferences.click()
     page.wait_for_url('**'+scope+'preferences')
     toggle=page.get_by_role('switch',name='Push',exact=True);expect(toggle).to_be_checked()
-    bottom = page.locator('.client-pwa-tabs').bounding_box()['y']
-    page.locator('main').evaluate('(main) => {main.scrollTop = main.scrollHeight}')
-    assert abs(page.locator('.client-pwa-tabs').bounding_box()['y']-bottom) < 1
+    expect(page.locator('.client-pwa-tabs')).to_have_count(0)
+    expect(page.get_by_role('link',name='К пропуску')).to_have_attribute('href',scope+'gate')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.screenshot(path=str(tmp_path/'pwa-preferences-mobile.png'),full_page=True)
     with page.expect_response('**/preferences/'+web.token_a):toggle.uncheck()
@@ -108,9 +109,14 @@ def test_installed_push_needs_click_and_preferences_can_disable_it(web,browser_u
     expect(toggle).to_be_checked()
     assert page.evaluate('fakePermissionCalls')==0 and pwa_client.pwa.status(web.token_a)['subscription_count']==1
     web.links.toggle_user_access(web.token_a,False)
-    page.goto(origin+scope+'gate')
+    page.get_by_role('link',name='К пропуску').click()
+    page.wait_for_url('**'+scope+'gate')
     expect(page.get_by_role('heading',name='Доступ невозможен')).to_be_visible()
-    expect(page.locator('.client-pwa-tabs a')).to_have_count(2)
+    expect(page.locator('.guest-symbol svg')).to_be_visible()
+    expect(page.locator('.client-pwa-tabs')).to_have_count(0)
+    expect(preferences).to_have_attribute('href',scope+'preferences')
+    expect(preferences).to_be_visible()
+    assert preferences.bounding_box()['y']>page.get_by_role('link',name='Личный кабинет').bounding_box()['y']
     assert page.locator('link[rel=manifest]').get_attribute('href')==scope+'manifest.webmanifest'
     assert web.calls==[] and not errors
 

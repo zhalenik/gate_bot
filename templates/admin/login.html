@@ -28,8 +28,8 @@
             </form>
             
             <div class="login-footer">
-                <a href="/admin/recover">Не помню пароль</a>
-                <a href="/">← Вернуться на главную</a>
+                <a href="{{ '/office/recover' if office_login else '/admin/recover' }}">Не помню пароль</a>
+                {% if not office_login %}<a href="/">← Вернуться на главную</a>{% endif %}
             </div>
         </div>
     </div>

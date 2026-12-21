@@ -83,6 +83,79 @@ def test_two_minute_window_and_delayed_caller_id(receiver, monkeypatch):
          'received_at':calls.iso(r.now[0]-1),'request_id':data['request_id']})
 
 
+def call_stages(service, request_id):
+    with service.store.connect() as db:
+        rows = db.execute("""SELECT result FROM api_events WHERE request_id=?
+                             AND operation IN ('verify_call','call_event') ORDER BY id""", (request_id,))
+        return [r['result'] for r in rows]
+
+
+@pytest.mark.parametrize('bridge_first', [True, False])
+def test_verified_call_is_archived_without_notifications_in_either_reader_order(api, receiver, monkeypatch, bridge_first):
+    r = receiver
+    notices = r.service.notices
+    api.identity.attach_console_account('super', '+15550100108')
+    notices.bridge_telephony()
+    publish = Mock(wraps=notices.event)
+    monkeypatch.setattr(notices, 'event', publish)
+    deliver = Mock(side_effect=[False, True])
+    monkeypatch.setattr(calls, 'send_webhook', deliver)
+    request_id = r.create().json['request_id']
+    r.now[0] += 119
+    journal, record_id = r.ring(phone=None)
+    r.now[0] += 2
+    notices.bridge_telephony()
+    assert not r.service.process_once()
+    publish.assert_not_called()
+    journal.update(record_id, phone=PHONE)
+    if bridge_first:
+        notices.bridge_telephony()
+    assert r.service.process_once()
+    notices.bridge_telephony()
+    r.now[0] += 4
+    assert r.service.process_once()
+    journal.update(record_id, status='ended')
+    resumed = calls.CallVerification(notices)
+    resumed.clock = r.service.clock
+    notices.bridge_telephony()
+    assert not resumed.process_once()
+    publish.assert_not_called()
+    assert journal.snapshot()['records'][record_id]['phone'] == PHONE
+    assert deliver.call_count == 2 and deliver.call_args.args[2]['request_id'] == request_id
+    assert call_stages(resumed, request_id) == ['waiting','matched','retry','delivered']
+    with resumed.store.connect() as db:
+        for table in ('message_outbox', 'notification_inbox'):
+            assert not db.execute(f"SELECT 1 FROM {table} WHERE event='call_received'").fetchone()
+    # A new physical call from the same number is unrelated to the completed check.
+    r.ring()
+    notices.bridge_telephony()
+    notices.bridge_telephony()
+    publish.assert_called_once()
+    assert publish.call_args.args[0] == 'call_received'
+
+
+def test_unrelated_calls_remain_visible_and_missing_confirmation_expires(receiver, monkeypatch):
+    r = receiver
+    notices = r.service.notices
+    notices.bridge_telephony()
+    publish = Mock()
+    monkeypatch.setattr(notices, 'event', publish)
+    deliver = Mock()
+    monkeypatch.setattr(calls, 'send_webhook', deliver)
+    request_id = r.create().json['request_id']
+    ordinary = [r.ring(offset=-1), r.ring(modem='other'), r.ring(phone=RECEIVER)]
+    r.now[0] += 120
+    ordinary.append(r.ring())
+    notices.bridge_telephony()
+    assert not r.service.process_once()
+    r.now[0] += calls.CALLER_ID_GRACE
+    assert not r.service.process_once()
+    notices.bridge_telephony()
+    assert {args.args[2]['event_id'] for args in publish.call_args_list} == {key for _,key in ordinary}
+    assert call_stages(r.service, request_id) == ['waiting', 'expired']
+    deliver.assert_not_called()
+
+
 def test_serial_ring_then_delayed_clip_to_callback(receiver, monkeypatch):
     from test_sim800c import fake_modem
     import telephony_store

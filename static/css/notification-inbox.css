@@ -50,4 +50,8 @@
   #notificationPage .segmented-control button{flex:1}
   #notificationPage .notification-tools{justify-content:space-between}
   #notificationFilter{flex:1}
+  #notificationBulk,.inbox-dialog-actions{align-items:stretch}
+  #notificationBulk button,.inbox-dialog-actions button{
+    min-width:0;min-height:44px;white-space:normal;text-align:center;justify-content:center;margin:0
+  }
 }

@@ -31,7 +31,7 @@
   saving=true;available();cancel.disabled=true;input.disabled=true;
   try{
    await post('/admin/api/branches/'+encodeURIComponent(preview.branch_id)+'/delete',{confirmation:input.value,revision:preview.revision});
-   location.assign('/admin/settings');
+   location.assign(window.gateBotOfficeURL?.('/admin/settings') || '/admin/settings');
   }catch(error){notice.textContent=error.message;preview=null;}
   finally{saving=false;input.disabled=false;cancel.disabled=false;available();}
  });

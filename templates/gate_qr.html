@@ -32,7 +32,7 @@
     <button id="qrOpen" type="button" class="gate-action button-gate" hidden><span>{{ bootstrap.gate_label }}</span>{% include "components/gate_button_icon.html" %}</button>
     <p id="qrCooldown" class="gate-cooldown" aria-live="polite" hidden></p>
     <p id="qrStatus" class="status-message" role="status" aria-live="polite"></p>
-    <div class="pass-contacts">{% for contact in bootstrap.contacts %}<a class="contact-link" href="tel:{{ contact.phone }}">{{ contact.label }} <span aria-hidden="true">↗</span></a>{% endfor %}</div>
+    <div class="pass-contacts">{% for contact in bootstrap.contacts %}<a class="contact-link" href="tel:{{ contact.phone }}">{{ contact.label }} <span aria-hidden="true">{% include 'components/diagonal.html' %}</span></a>{% endfor %}</div>
     <a id="qrPreferences" class="preferences-link" href="#" hidden>Настроить уведомления <span aria-hidden="true">›</span></a>
     <button id="qrForget" type="button" class="qr-text-button" hidden>Использовать другой номер</button>
     {% endif %}

@@ -104,7 +104,7 @@ class BotWorkflows:
                 actions.append({'label': '← Назад', 'callback': f'x:admin:{page-1}'})
             if (page+1)*15 < len(branches):
                 actions.append({'label': 'Далее →', 'callback': f'x:admin:{page+1}'})
-            return {'text': 'Выберите филиал', 'actions': actions}
+            return {'text': 'Выберите филиал для управления пропусками', 'actions': actions}
         match = re.fullmatch(r'x:branch:([0-9]{1,24})', value)
         if match:
             branch_id = match[1]

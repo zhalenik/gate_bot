@@ -22,8 +22,6 @@ class OfficePush:
         admin = self.identity._admin(db, username)
         if not admin['person_id']:
             raise PermissionError('Свяжите аккаунт с телефоном для получения уведомлений.')
-        if admin.get('is_super') and not desktop:
-            raise PermissionError('Мобильный кабинет доступен администраторам филиала.')
         if not admin.get('is_super'):
             self.identity._scope(db, username, admin['branch_id'])
         return admin

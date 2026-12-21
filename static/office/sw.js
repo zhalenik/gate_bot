@@ -23,12 +23,19 @@ self.addEventListener('notificationclick', event => {
   const target = new URL(destination(event.notification.data?.url),location.origin).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    // Older home-screen shortcuts subscribed on a desktop cabinet page.
+    // A mobile notification still needs to open inside the service worker scope.
+    const url = new URL(target);
+    if(url.pathname.startsWith('/admin/') && (/Android|iPhone|iPad|iPod|Mobile/i.test(self.navigator.userAgent) ||
+      windows.some(client => new URL(client.url).pathname.startsWith('/office/')))) {
+      url.pathname = url.pathname === '/admin/client-messages' ? '/office/messages' : '/office/notifications';
+    }
     for (const client of windows) {
-      const url = new URL(client.url);
-      if (url.origin===location.origin && url.pathname.startsWith(new URL(target).pathname.startsWith('/admin/')?'/admin/':'/office/')) {
-        const navigated = await client.navigate(target); return (navigated || client).focus();
+      const current = new URL(client.url);
+      if (current.origin===location.origin && current.pathname.startsWith(url.pathname.startsWith('/admin/')?'/admin/':'/office/')) {
+        const navigated = await client.navigate(url.href); return (navigated || client).focus();
       }
     }
-    return self.clients.openWindow(target);
+    return self.clients.openWindow(url.href);
   })());
 });

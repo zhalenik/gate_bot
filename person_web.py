@@ -201,7 +201,7 @@ def create_blueprint(provider):
     def manifest():
         from branding import BrandingSettings
         brand = BrandingSettings(_identity()).public_view()
-        return jsonify(id='/person/home', start_url='/person/home', scope='/', display='standalone',
+        return jsonify(id='/person/home', start_url='/person/home', scope='/', display='standalone', orientation='portrait',
                        name='GateBot · Личный кабинет', short_name='GateBot', lang='ru',
                        theme_color='#EFF0E8', background_color='#FFFFFF',
                        icons=[{'src': brand[f'icon{size}_url'], 'sizes': f'{size}x{size}',

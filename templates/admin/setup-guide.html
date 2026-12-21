@@ -72,8 +72,8 @@
             <div>
               <span>Стрелка</span>
               <div role="group" aria-label="Направление стрелки" class="guide-arrows">
-                {% for value, label, icon in [('none','Без стрелки','Нет'),('top-left','Вверх влево','↖'),('top-right','Вверх вправо','↗'),('bottom-left','Вниз влево','↙'),('bottom-right','Вниз вправо','↘')] %}
-                <button type="button" data-arrow-choice="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{{ icon }}</button>
+                {% for value, label in [('none','Без стрелки'),('top-left','Вверх влево'),('top-right','Вверх вправо'),('bottom-left','Вниз влево'),('bottom-right','Вниз вправо')] %}
+                <button type="button" data-arrow-choice="{{ value }}" aria-label="{{ label }}" title="{{ label }}">{% if value == 'none' %}Нет{% else %}{% with direction=value %}{% include 'components/diagonal.html' %}{% endwith %}{% endif %}</button>
                 {% endfor %}
               </div>
             </div>

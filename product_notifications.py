@@ -40,6 +40,7 @@ class ProductNotifications:
         self.store = identity.product
         self.sender = sender or self.send
         self.telephony = telephony
+        self.claim_verification_calls = None
         if pwa is None:
             from pwa_service import PwaService
             pwa = PwaService(identity)
@@ -707,15 +708,20 @@ class ProductNotifications:
             return
         records = self.telephony.store.read().get('records', {})
         with self.store.connect() as db:
+            # Share the same transactional claim with the callback worker. Its
+            # notification_bridge marker must exist before publishing any call.
+            deferred = self.claim_verification_calls(db, records.values()) if self.claim_verification_calls else set()
             initialized = db.execute('SELECT 1 FROM notification_bridge WHERE id="initialized"').fetchone()
             if not initialized:
                 for record in records.values():
+                    if record['id'] in deferred:
+                        continue
                     if record.get('direction') == 'incoming' and (record.get('kind') != 'sms' or record.get('status') == 'received'):
                         db.execute('INSERT OR IGNORE INTO notification_bridge VALUES(?,?)', (record['id'], time.time()))
                 db.execute('INSERT INTO notification_bridge VALUES("initialized",?)', (time.time(),))
                 return
             for record in records.values():
-                if record.get('direction') != 'incoming' or db.execute('SELECT 1 FROM notification_bridge WHERE id=?', (record['id'],)).fetchone():
+                if record.get('direction') != 'incoming' or record['id'] in deferred or db.execute('SELECT 1 FROM notification_bridge WHERE id=?', (record['id'],)).fetchone():
                     continue
                 if record['kind'] == 'sms' and record.get('status') != 'received':
                     continue

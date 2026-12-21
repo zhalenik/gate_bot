@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <script src="/static/js/form-feedback.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  {% if office or office_login or client_pwa %}<script src="/static/js/pwa-viewport.js"></script>{% endif %}
+  {% if office or office_login or client_page %}<script src="/static/js/pwa-viewport.js"></script>{% endif %}
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="theme-color" content="{{ client_appearance.theme_color if client_appearance else '#EFF0E8' }}">
   <title>{% block title %}GateBot{% endblock %}</title>
@@ -18,11 +18,12 @@
   {% endif %}
   <link rel="stylesheet" href="/static/css/ui.css">
   <link rel="stylesheet" href="/static/css/admin.css">
-  {% if (admin_page or office) and (not is_super or request.endpoint == 'product.setup_guide_editor') %}<link rel="stylesheet" href="/static/css/setup-guide.css">{% endif %}
+  {% if (admin_page or office) and (not is_super or request.endpoint in ['product.setup_guide_editor', 'product.setup_guide_editor_office']) %}<link rel="stylesheet" href="/static/css/setup-guide.css">{% endif %}
   {% block head %}{% endblock %}
   {% if admin_page | default(false) %}<link rel="stylesheet" href="/static/css/support.css">{% endif %}
   <link rel="stylesheet" href="/static/css/theme.css">
   <link rel="stylesheet" href="/static/css/branding.css">
+  {% if office or office_login or client_page %}<link rel="stylesheet" href="/static/css/pwa-viewport.css">{% endif %}
   {% if not palette_defaults | default(false) %}<link rel="stylesheet" href="/ui/palette.css" id="savedPaletteStyles">{% endif %}
   {% if client_appearance %}<link rel="stylesheet" href="/static/css/client-fonts.css">{% endif %}
   {% if client_appearance or client_page %}<link rel="stylesheet" href="/static/css/client-appearance.css?v={{ appearance_version }}">{% endif %}
@@ -53,12 +54,13 @@
   <script src="/static/js/phone-input.js"></script>
   <script src="/static/js/contacts.js"></script>
   {% if admin_page | default(false) %}<script src="/static/js/push-subscription.js"></script><script src="/static/js/admin-push.js" data-owner="{{ session.get('admin_username', '') }}"></script>{% endif %}
-  {% if request.path in ['/admin/change-password','/admin/recover','/yclients/marketplace','/register-branch'] or kind|default('') in ['register','accept'] or request.blueprint == 'yclients_marketplace' %}<script src="/static/js/password-fields.js"></script>{% endif %}
+  {% if request.path in ['/admin/change-password','/admin/recover','/office/change-password','/office/recover','/yclients/marketplace','/register-branch'] or kind|default('') in ['register','accept'] or request.blueprint == 'yclients_marketplace' %}<script src="/static/js/password-fields.js"></script>{% endif %}
   {% if kind|default('') in ['register','accept'] or request.blueprint in ['yclients_marketplace','person','mini_apps'] or request.endpoint == 'gate_qr.join_page' %}<script src="/static/js/registration-check.js"></script>{% endif %}
   {% block scripts %}{% endblock %}
   {% if (admin_page or office) and not is_super %}
     <script defer src="/static/js/branch-setup-guide.js" data-guide-key="{{ session.get('branch_setup_guide','') }}"></script>
   {% endif %}
-  {% if office or office_login %}<script src="/static/js/office.js"></script>{% elif admin_page | default(false) %}<script src="/static/js/support.js"></script>{% endif %}
+  {% if office or office_login %}<script src="/static/js/office.js" data-names='{{ office_names | default({}) | tojson }}'></script>{% endif %}
+  {% if admin_page | default(false) and (not office or office_section == 'support') %}<script src="/static/js/support.js"></script>{% endif %}
 </body>
 </html>

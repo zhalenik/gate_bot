@@ -177,6 +177,8 @@ def test_http_pwa_scope_is_personal_and_only_gate_preferences_have_install_hooks
     manifest=client.get(scope+'manifest.webmanifest')
     assert manifest.status_code==200 and manifest.json['id']==scope
     assert manifest.json['scope']==scope and manifest.json['start_url']==scope+'gate'
+    assert manifest.json['orientation']=='portrait'
+    assert client.get('/person/manifest.webmanifest').json['orientation']=='portrait'
     assert client.get('/pwa/'+ticket+'/manifest.webmanifest').json['id']==scope
     assert client.get('/pwa/'+web.token_b+'/manifest.webmanifest').json['id']!=scope
     for url in ('/opn/'+web.token_a,'/preferences/'+web.token_a,'/preferences/'+ticket,scope+'gate',scope+'preferences'):

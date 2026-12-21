@@ -55,3 +55,11 @@
 .branch-hours-interval input{width:100%;min-width:0;max-width:150px}
 .branch-hours-day>.action-buttons{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:600px){.branch-hours-day{padding:12px}.branch-hours-interval{gap:8px}.branch-hours-interval .btn-action{padding-inline:10px}}
+@media(max-width:440px){
+  .branch-hours-interval{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .branch-hours-interval input{box-sizing:border-box;max-width:100%;font-size:16px}
+  .branch-hours-interval .btn-action{grid-column:1/-1}
+  .branch-hours-interval .btn-action,.branch-hours-day>.action-buttons button{
+    width:100%;margin:0;justify-content:center;min-height:44px;min-width:0;white-space:normal
+  }
+}

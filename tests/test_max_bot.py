@@ -193,6 +193,14 @@ def test_keyboard_has_branch_and_button_ids_without_gate_phone(bot):
     assert "+79990000000" not in encoded
 
 
+def test_each_branch_has_a_full_keyboard_row(bot):
+    bot.service.sections[1]['active'] = True
+    view = bot.menu('77')
+    assert 'Выберите филиал' in view['text']
+    rows = view['attachments'][0]['payload']['buttons']
+    assert [[item['payload'] for item in row] for row in rows] == [['b:10:0'], ['b:20:0']]
+
+
 def test_admin_contact_remains_available_for_bound_expired_branch(bot):
     bot.service.sections[1]["buttons"].append({"id": "admin2", "type": "admin", "label": "Помощь", "phone": "+79990000000"})
     assert "a:20:admin2" in str(bot.menu("77")["attachments"])

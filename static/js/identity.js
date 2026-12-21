@@ -178,7 +178,7 @@
   submit(f,'Завершить регистрацию',async values=>{if(sending||!challenge||!ready)throw new Error('Сначала запросите SMS-код и дождитесь отправки');await post(registration?'/register-branch/complete':'/invite/'+data.token+'/accept',{...values,registration_token:registrationToken,challenge_id:challenge,documents:window.registrationChoices()});finished=true;clearInterval(timer);clearInterval(poll);root.replaceChildren(element('p','','Регистрация завершена. Войдите с указанным email и паролем.'));const link=element('a','btn-primary','Войти');link.href='/admin/login';root.append(link);});
  } else if(boot.kind==='preferences'){
   let prefs=data.preferences,busy=false,version=0,connecting=null;
-  const channelNames={email:'Email',telegram:'Telegram Bot',max:'MAX Bot',messengers:'Мессенджеры (сообщение от администратора)',sms:'СМС',push:'Push'},icons={email:'@',messengers:'↗',sms:'SMS',push:'◉'},cards={};
+  const channelNames=CLIENT_CHANNEL_TITLES,cards={};
   description.textContent=prefs.name+' · '+(prefs.phone || '');root.classList.add('client-preferences');
   const intro=element('p','page-description','Выберите, где получать ссылку на пропуск. Изменения сохраняются автоматически.'),state=element('p','preference-state'),list=element('div','preference-channels');state.id='clientMailingState';state.setAttribute('role','status');root.append(intro,state,list);
   const reasonText={sms_only:'Филиал использует СМС. Вы можете включить канал «СМС».',client_id_missing:'Для этого клиента отправка через сервис филиала пока недоступна. Обратитесь к администратору.',credentials_missing:'Администратор ещё не подключил рассылку филиала.',not_configured:'Администратор ещё не подключил рассылку филиала.',chatpush_not_configured:'Администратор ещё не подключил рассылку филиала.',yclients_not_configured:'Администратор ещё не подключил рассылку филиала.',provider_unavailable:'Рассылка филиала пока недоступна.',unsupported_branch:'Рассылка филиала пока недоступна.'};
@@ -205,9 +205,7 @@
   }
   function ensureCards(){for(const [channel,title] of Object.entries(channelNames)){
    if(!visibleChannels().includes(channel)||cards[channel])continue;
-   const card=element('section','preference-channel'),row=element('div','preference-channel-row'),icon=element('span','preference-channel-icon',icons[channel]),text=element('div','preference-channel-copy'),label=element('label','preference-channel-label',title),status=element('p','preference-channel-status'),input=element('input','preference-switch');
-   if(channel==='telegram'||channel==='max')icon.append(botBrandImage(channel,26));
-   if(channel==='push')icon.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9Zm4 12h4"/></svg>';
+   const card=element('section','preference-channel'),row=element('div','preference-channel-row'),icon=clientChannelIcon(channel,'preference-channel-icon'),text=element('div','preference-channel-copy'),label=element('label','preference-channel-label',title),status=element('p','preference-channel-status'),input=element('input','preference-switch');
    input.type='checkbox';input.name=channel;input.id='clientChannel-'+channel;input.setAttribute('role','switch');label.htmlFor=input.id;status.id=input.id+'-status';input.setAttribute('aria-describedby',status.id);icon.setAttribute('aria-hidden','true');text.append(label,status);row.append(icon,text,input);card.append(row);list.append(card);cards[channel]={card,input,status};
    input.addEventListener('change',async()=>{
     if(busy){paint();return;}const requested=input.checked;

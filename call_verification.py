@@ -14,11 +14,15 @@ import uuid
 
 import urllib3
 
+from api_events import record_call
 from identity_service import valid_phone
 from telephony_store import instant
 
 
 WINDOW = 120
+# A RING just before the deadline can acquire a caller ID in a later serial read.
+# Retain the challenge briefly without extending the eligible first-ring time.
+CALLER_ID_GRACE = 20
 RETRIES = (3, 15, 60)
 
 
@@ -91,6 +95,7 @@ class CallVerification:
                 caller_hash TEXT NOT NULL, modem TEXT NOT NULL, created REAL NOT NULL, expires REAL NOT NULL,
                 payload TEXT NOT NULL, received REAL, attempts INTEGER NOT NULL DEFAULT 0, send_after REAL)""")
             db.execute('CREATE INDEX IF NOT EXISTS call_check_due ON service_call_checks(send_after)')
+        notifications.claim_verification_calls = self.claim_calls
 
     def create(self, token_id, body):
         if not isinstance(body, dict) or set(body) - {'phone','webhook_url','webhook_secret','reference'}:
@@ -139,51 +144,86 @@ class CallVerification:
             result['webhook_secret'] = secret
         return result
 
-    def _match(self, pending, now):
+    def claim_calls(self, db, records):
+        """Either reader can win. Claim a single ring and schedule its callback atomically."""
+        now = self.clock()
+        by_modem = {}
+        for row in db.execute('SELECT id,token_id,modem,caller_hash,created,expires FROM service_call_checks WHERE received IS NULL'):
+            by_modem.setdefault(row['modem'], []).append(row)
+        deferred = set()
+        if not by_modem:
+            return deferred
+        matches = {}
+        for record in records:
+            if record.get('kind') != 'call' or record.get('direction') != 'incoming':
+                continue
+            checks = by_modem.get(record.get('modem_id'))
+            if not checks:
+                continue
+            at = instant(record.get('timestamp'))
+            if not now - WINDOW - 300 <= at <= now:
+                continue
+            eligible = [row for row in checks if row['created'] <= at < row['expires']]
+            if not eligible:
+                continue
+            key = record['id']
+            if db.execute('SELECT 1 FROM notification_bridge WHERE id=?', (key,)).fetchone():
+                continue
+            if not record.get('phone'):
+                if record.get('status') != 'ended' and now - at < CALLER_ID_GRACE:
+                    deferred.add(key)
+                continue
+            try:
+                digest = self.notices.identity._hash('call:' + valid_phone(record['phone']))
+            except ValueError:
+                continue
+            for row in eligible:
+                if row['caller_hash'] != digest:
+                    continue
+                previous = matches.get(row['id'])
+                if previous is None or at < previous[0]:
+                    matches[row['id']] = (at, key, row['token_id'])
+        for request_id, (at, key, token_id) in matches.items():
+            db.execute('UPDATE service_call_checks SET received=?,send_after=? WHERE id=? AND received IS NULL',
+                       (at, now, request_id))
+            # Keep the private call archive intact. This marker outlives the
+            # challenge, including a successful webhook followed by a restart.
+            db.execute('INSERT INTO notification_bridge VALUES(?,?)', (key, now))
+            record_call(db, 'matched', token_id, request_id)
+        return deferred
+
+    def _match(self, pending):
         journal = self.notices.telephony.store
         try:
             revision = journal.path.stat().st_mtime_ns
         except FileNotFoundError:
             return
-        marker = (revision, tuple(row['id'] for row in pending))
+        marker = (revision, pending)
         if self._last_scan == marker:
             return
-        callers = {(row['modem'], row['caller_hash']): row for row in pending}
-        matches = {}
-        for record in journal.read().get('records', {}).values():
-            if record.get('kind') != 'call' or record.get('direction') != 'incoming' or not record.get('phone'):
-                continue
-            at = instant(record.get('timestamp'))
-            if not now - WINDOW - 300 <= at <= self.clock():
-                continue
-            try:
-                phone = valid_phone(record['phone'])
-            except ValueError:
-                continue
-            row = callers.get((record.get('modem_id'), self.notices.identity._hash('call:' + phone)))
-            if row and row['created'] <= at < row['expires']:
-                matches[row['id']] = min(at, matches.get(row['id'], at))
-        if matches:
-            with self.store.connect() as db:
-                db.executemany('UPDATE service_call_checks SET received=?,send_after=? WHERE id=? AND received IS NULL',
-                               [(at, now, key) for key, at in matches.items()])
+        records = journal.read().get('records', {}).values()
+        with self.store.connect() as db:
+            self.claim_calls(db, records)
         self._last_scan = marker
 
     def process_once(self):
         with self.store.connect() as db:
-            now = self.clock()
             if not db.execute('SELECT 1 FROM service_call_checks LIMIT 1').fetchone():
                 self._active.clear()
                 self._last_scan = None
                 return False
-            pending = db.execute('SELECT id,modem,caller_hash,created,expires FROM service_call_checks WHERE received IS NULL ORDER BY created').fetchall()
+            pending = tuple(r['id'] for r in db.execute('SELECT id FROM service_call_checks WHERE received IS NULL ORDER BY id'))
         if pending:
-            self._match(pending, now)
+            self._match(pending)
         with self.store.connect() as db:
             # Match by time of the first ring, including after a short restart.
-            db.execute("""DELETE FROM service_call_checks WHERE (received IS NULL AND expires<=?)
-                          OR expires<=? OR (attempts>? AND send_after<=?)""",
-                       (now, now-300, len(RETRIES), now))
+            now = self.clock()
+            stale = db.execute("""SELECT id,token_id,received FROM service_call_checks WHERE
+                               (received IS NULL AND expires<=?) OR expires<=? OR (attempts>? AND send_after<=?)""",
+                               (now-CALLER_ID_GRACE, now-300, len(RETRIES), now)).fetchall()
+            for old in stale:
+                record_call(db, 'expired' if old['received'] is None else 'failed', old['token_id'], old['id'])
+                db.execute('DELETE FROM service_call_checks WHERE id=?', (old['id'],))
             row = db.execute('SELECT * FROM service_call_checks WHERE send_after<=? ORDER BY send_after LIMIT 1', (now,)).fetchone()
             if not row:
                 return False
@@ -201,6 +241,8 @@ class CallVerification:
             pass
         attempt = row['attempts']
         with self.store.connect() as db:
+            result = 'delivered' if success else ('retry' if attempt < len(RETRIES) else 'failed')
+            record_call(db, result, row['token_id'], row['id'])
             if success or attempt >= len(RETRIES):
                 db.execute('DELETE FROM service_call_checks WHERE id=?', (row['id'],))
             else:

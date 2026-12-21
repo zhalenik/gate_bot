@@ -19,7 +19,7 @@
 <div class="form-group"><label for="confirmPassword">Повторите пароль</label><input id="confirmPassword" name="confirmation" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required></div>
 <button class="btn-primary" type="submit">Сохранить новый пароль</button>
 </form>
-<a class="btn-action" href="/admin/login">Вернуться ко входу</a>
+<a class="btn-action" href="{{ '/office/login' if office_login else '/admin/login' }}">Вернуться ко входу</a>
 </section></main>
 {% endblock %}
 {% block scripts %}<script src="/static/js/admin.js"></script><script src="/static/js/recovery.js"></script>{% endblock %}

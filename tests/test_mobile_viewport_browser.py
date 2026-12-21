@@ -108,8 +108,9 @@ def test_standalone_scrolling_keyboard_and_navigation(hours_web,browser_ui):
         # Desktop Chromium builds which ignore this emulation setting still
         # support exercising the standalone detection used by iOS home screens.
         page.add_init_script("Object.defineProperty(navigator,'standalone',{get:()=>true});")
-    for route,nav,editor in ((scoped,'.client-pwa-tabs','dialog[open] textarea'),('/office/clients','.office-nav','#searchInput')):
+    for route,nav,editor in ((scoped,'body.client-pwa-installed','dialog[open] textarea'),('/office/clients','.office-nav','#searchInput')):
         page.goto(origin+route)
+        expect(page.locator('.client-pwa-tabs')).to_have_count(0)
         bar=page.locator(nav)
         expect(bar).to_be_visible()
         assert 'maximum-scale=1' in page.locator('meta[name=viewport]').get_attribute('content')
@@ -138,7 +139,7 @@ def test_standalone_scrolling_keyboard_and_navigation(hours_web,browser_ui):
             page.keyboard.press('Escape')
         page.wait_for_function("selector=>Math.abs(document.querySelector(selector).getBoundingClientRect().bottom-568)<=1",arg=nav)
         assert page.evaluate('scrollX===0 && scrollY===0 && document.documentElement.scrollWidth<=320')
-        link=bar.get_by_role('link',name='Уведомления' if route==scoped else 'События')
+        link=page.locator('#preferencesLink') if route==scoped else bar.get_by_role('link',name='События')
         link.click()
         expect(page).to_have_url(origin+('/pwa/'+web.token_a+'/preferences' if route==scoped else '/office/notifications'))
     assert not errors and not web.calls

@@ -22,10 +22,11 @@
         const {steps, intro, revision} = guide;
         if (position >= steps.length) return dismiss();
         const step = position < 0 ? intro : steps[position];
-        const [path, tab] = (step.endpoint || '').split('#');
+        const [endpoint, tab] = (step.endpoint || '').split('#');
+        const path = endpoint && window.gateBotOfficeURL ? window.gateBotOfficeURL(endpoint) : endpoint;
         if (path && path !== location.pathname) {
             // The server only publishes destinations from its list of branch cabinet pages.
-            location.replace(path + '?view=desktop#tour-' + revision + '-' + position);
+            location.replace(path + (window.gateBotOfficeURL ? '' : '?view=desktop') + '#tour-' + revision + '-' + position);
             return;
         }
         index = position;

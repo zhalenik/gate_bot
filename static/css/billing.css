@@ -6,3 +6,11 @@
 .billing-rule-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
 .billing-rule-grid p{line-height:1.6}.billing-rule-editor{display:grid;gap:12px;margin-top:15px}
 .billing-rule-editor textarea{width:100%;font:inherit}.billing-rule-editor button{justify-self:start}
+.billing-plan-identity>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:720px){
+  .billing-hero-actions{align-items:stretch;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .billing-hero-actions>button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;margin:0}
+}
+@media(max-width:440px){
+  .billing-form-grid{grid-template-columns:minmax(0,1fr)}
+}

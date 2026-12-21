@@ -38,9 +38,10 @@ def test_notification_status_icons_modal_scope_connections_and_mobile(table_stat
     sign_in(page,origin,'tenant-a');page.locator('#searchInput').fill('Client A')
     status=page.locator('#usersTableBody .client-notifications-status')
     expect(status).to_have_attribute('data-active-channels','telegram')
-    expect(status.locator('img')).to_have_attribute('src','/static/images/telegram.svg')
+    expect(status.locator('svg')).to_have_attribute('stroke','currentColor')
     bots=page.locator('#usersTableBody [data-label="Боты"]')
     expect(bots.get_by_role('img',name='Telegram')).to_be_visible()
+    expect(bots.locator('svg')).to_have_attribute('stroke','currentColor')
     expect(bots.get_by_role('img',name='MAX')).to_have_count(0)
     expect(page.locator('#usersTableBody [data-label="Уведомления"] input[type=checkbox]')).to_have_count(0)
     status.click();modal=page.get_by_role('dialog',name='Уведомления клиента',exact=True)
@@ -58,12 +59,19 @@ def test_notification_status_icons_modal_scope_connections_and_mobile(table_stat
     modal.get_by_role('button',name='Проверить подключения',exact=True).click()
     expect(modal.get_by_role('switch',name='MAX Bot',exact=True)).to_be_checked()
     expect(status).to_have_attribute('data-active-channels','max')
-    expect(status.locator('img')).to_have_attribute('src','/static/images/max.svg')
+    expect(status.locator('[title="MAX Bot"] svg')).to_have_attribute('stroke','currentColor')
+    expect(modal.locator('.preference-channel-icon svg[stroke="currentColor"]')).to_have_count(4)
+    expect(modal.locator('.preference-channel-icon img')).to_have_count(0)
     modal.get_by_role('switch',name='Email',exact=True).click();modal.get_by_label('Email клиента',exact=True).fill('client@example.invalid')
     modal.get_by_role('button',name='Отправить подтверждение',exact=True).click()
     expect(modal).to_contain_text('Письмо принято к отправке')
     assert state.sent[-1][0:2]==('email','client@example.invalid')
     page.set_viewport_size({'width':390,'height':844})
+    stop=modal.get_by_role('button',name='Отключить все уведомления')
+    expect(stop).to_be_visible()
+    first=modal.locator('.preference-channel').first
+    assert abs(stop.bounding_box()['width']-first.bounding_box()['width'])<1
+    assert stop.evaluate('e=>getComputedStyle(e).borderRadius')==first.evaluate('e=>getComputedStyle(e).borderRadius')
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.screenshot(path=str(tmp_path/'client-notification-modal.png'),full_page=True)
     assert web.calls==[] and not errors
@@ -130,6 +138,14 @@ def test_selected_clients_and_role_filter(web,browser_ui):
     rows.first.locator('.btn-pass').click()
     dialog=page.get_by_role('dialog',name='Управление пропуском')
     expect(dialog).to_contain_text('клиентам: 2')
+    for width in (390, 350, 1100):
+        page.set_viewport_size({'width':width,'height':840})
+        assert dialog.locator('.modal-buttons button').evaluate_all("""controls=>{
+            const height=controls[0].getBoundingClientRect().height;
+            return controls.length>2 && controls.every(button=>
+                Math.abs(button.getBoundingClientRect().height-height)<1 &&
+                button.scrollWidth<=button.clientWidth+1 && button.scrollHeight<=button.clientHeight+1);
+        }""")
     dialog.get_by_role('button',name='Заблокировать',exact=True).click()
     expect(page.locator('#usersTableBody .btn-pass-blocked')).to_have_count(2)
     page.get_by_label('Выбрать всех клиентов в выборке').check()

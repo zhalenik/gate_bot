@@ -26,3 +26,17 @@
 .office-install-hint div{flex:1;min-width:0}.office-install-hint p{margin:4px 0;color:var(--muted);font-size:.88rem}
 .office-dismiss{border:0;background:var(--gb-color-office-background-84caae3a0db0, transparent);cursor:pointer;font-size:1.5rem;color:var(--muted);padding:5px}
 .office-install-hint[hidden],.office-menu [hidden]{display:none}
+.office-menu-items{width:min(360px,calc(100vw - 28px));max-height:calc(80dvh - env(safe-area-inset-bottom) - 48px);overscroll-behavior:contain;gap:8px;box-sizing:border-box}
+.office-menu-items section{display:grid;min-width:0;gap:3px}
+.office-menu-items section+section{padding-top:8px;border-top:1px solid var(--line)}
+.office-menu-items h2{font-size:.77rem;letter-spacing:.04em;text-transform:uppercase;font-weight:650;margin:10px 12px 4px;color:var(--muted)}
+.office-menu-items :is(button,a,input){min-height:44px;font-size:1rem;line-height:1.3;border-radius:12px;box-sizing:border-box}
+.office-menu-items a{display:flex;align-items:center}
+.office-menu-items :is(a[aria-current],a:hover,button:hover){background:var(--lavender);font-weight:600}
+.office-menu-items input{position:sticky;top:0;width:100%;margin:0;padding:10px 12px;background:var(--surface);border:1px solid var(--line)}
+.office-menu-items p{padding:10px 12px}
+.installed-viewport .office-header{padding-top:max(12px,env(safe-area-inset-top))}
+.installed-viewport .office-menu [data-office-desktop]{display:none}
+.installed-viewport body[data-office]>.office-nav{z-index:90}
+.office-menu-items form{margin:0}
+@media(max-width:359px){.office-nav>a,.office-nav .office-menu>summary{font-size:11px;padding-inline:1px}.office-brand img{width:90px}}

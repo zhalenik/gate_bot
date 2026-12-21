@@ -137,7 +137,7 @@ def protect_request():
         return None
     supplied = request.headers.get("X-CSRF-Token")
     if supplied is None and request.mimetype in {"application/x-www-form-urlencoded", "multipart/form-data"}:
-        if request.endpoint == 'legal.upload':
+        if request.endpoint in {'legal.upload', 'legal.upload_office'}:
             from legal_documents import MAX_SIZE
             request.max_content_length = MAX_SIZE + 65536
         supplied = request.form.get("csrf_token")
@@ -465,7 +465,8 @@ def pwa_manifest(token):
                 'short_name': 'GateBot', 'lang': 'ru', 'dir': 'ltr',
                 'description': 'Ваш пропуск и настройки уведомлений',
                 'start_url': metadata['gate_url'], 'scope': metadata['scope'],
-                'display': 'standalone', 'background_color': theme['background_color'] if theme else '#EFF0E8',
+                'display': 'standalone', 'orientation': 'portrait',
+                'background_color': theme['background_color'] if theme else '#EFF0E8',
                 'theme_color': theme['theme_color'] if theme else '#FFFFFF',
                 'prefer_related_applications': False, 'categories': ['utilities'],
                 'icons': [{'src': brand['icon192_url'], 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
@@ -577,14 +578,14 @@ def bulk_notifications():
 @admin_auth.require_auth
 def client_notices_page():
     from client_notice_views import settings
-    return settings(product_provider())
+    return settings(product_provider(), office=request.path.startswith('/office/'))
 
 
 @app.route('/admin/client-delivery', methods=['GET', 'POST'])
 @admin_auth.require_auth
 def client_delivery_page():
     from client_notice_views import delivery
-    return delivery(product_provider())
+    return delivery(product_provider(), office=request.path.startswith('/office/'))
 
 
 @app.post('/api/access/contact')
@@ -1543,7 +1544,7 @@ from help_support_web import create_blueprint as help_support_blueprint
 from palette_web import create_blueprint as palette_blueprint
 from branding import create_blueprint as branding_blueprint
 from pwa_web import create_blueprint as pwa_blueprint
-from office_web import create_blueprint as office_blueprint
+from office_web import create_blueprint as office_blueprint, register_office_pages
 app.register_blueprint(office_blueprint(product_provider))
 from client_feedback import create_blueprint as feedback_blueprint
 from branch_desk_web import create_blueprint as branch_desk_blueprint
@@ -1551,6 +1552,8 @@ app.register_blueprint(branch_desk_blueprint(product_provider))
 app.register_blueprint(feedback_blueprint(product_provider))
 from service_api import create_blueprint as service_api_blueprint
 app.register_blueprint(service_api_blueprint(product_provider))
+from api_events import create_blueprint as api_events_blueprint
+app.register_blueprint(api_events_blueprint(product_provider))
 from native_gate import blueprint as native_gate_blueprint
 app.register_blueprint(native_gate_blueprint(product_provider))
 from person_bot_web import blueprint as person_bot_blueprint
@@ -1584,6 +1587,7 @@ from legal_documents_web import create_blueprint as document_blueprint
 app.register_blueprint(document_blueprint(product_provider))
 app.register_blueprint(identity_blueprint(product_provider))
 app.register_blueprint(billing_blueprint(provider=product_provider, render_admin=_admin_template))
+register_office_pages(app)
 
 from storage.sql_documents import is_sql_active
 if is_sql_active(config.DATA_DIR):

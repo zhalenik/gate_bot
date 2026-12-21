@@ -105,6 +105,13 @@ def test_menu_keeps_branch_ids_and_has_no_gate_phone(bot):
     assert "+79990000000" not in encoded
 
 
+def test_each_branch_has_a_full_keyboard_row(bot):
+    bot.service.sections[1]['active'] = True
+    text, keyboard = bot.menu('77')
+    assert 'Выберите филиал' in text
+    assert [[item.callback_data for item in row] for row in keyboard.inline_keyboard] == [['b:10:0'], ['b:20:0']]
+
+
 def test_cooldown_hides_gates_and_restores_them_at_expiry(bot):
     for remaining in (20, 7, 1):
         bot.service.sections[0]['retry_after']=remaining

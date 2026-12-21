@@ -1,6 +1,6 @@
 {% if client_pwa and client_pwa.token %}
 <footer class="client-feedback-footer" data-feedback-token="{{ client_pwa.token }}">
-  {% if public_site_url %}<a href="{{ public_site_url }}" target="_blank" rel="noopener noreferrer">Сайт GateBot ↗</a>{% endif %}
+  {% if public_site_url %}<a href="{{ public_site_url }}" target="_blank" rel="noopener noreferrer">Сайт GateBot {% include 'components/diagonal.html' %}</a>{% endif %}
   <button type="button" data-feedback-open>Пожелания и отзывы</button>
 </footer>
 <dialog class="client-pwa-dialog client-feedback-dialog" aria-labelledby="feedbackTitle"><form>

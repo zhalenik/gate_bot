@@ -55,6 +55,7 @@ def iso(at):
 
 
 def failure(code, status, wait=None):
+    g.api_failure = code
     response = jsonify(error=code)
     response.status_code = status
     if wait:
@@ -75,6 +76,8 @@ def authorize(identity, scope, *, branch_key=False):
         token = db.execute('SELECT * FROM service_api_tokens WHERE digest=?', (digest,)).fetchone()
         if not token:
             return failure('invalid_token', 401)
+        g.api_token_id = token['id']
+        g.api_branch_id = token['branch_id']
         db.execute('UPDATE service_api_tokens SET requests=requests+1,last_used=? WHERE id=?', (now, token['id']))
         db.execute('DELETE FROM service_api_requests WHERE at<=?', (now-60,))
         count, first = db.execute('SELECT COUNT(*),MIN(at) FROM service_api_requests WHERE token_id=?', (token['id'],)).fetchone()
@@ -388,7 +391,9 @@ def create_blueprint(provider):
         if denied is not None:
             return denied
         try:
-            return jsonify(services['call_verification'].create(g.service_token_id, request.get_json(silent=True))), 202
+            result = services['call_verification'].create(g.service_token_id, request.get_json(silent=True))
+            g.verification_id = result['request_id']
+            return jsonify(result), 202
         except CallError as error:
             return failure(error.code, error.status, error.wait)
 

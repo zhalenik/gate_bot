@@ -220,7 +220,8 @@ class TelegramBot:
 
     async def _workflow_view(self, message, user_id, view, query=None):
         from telegram import InlineKeyboardMarkup, InlineKeyboardButton
-        rows = [[InlineKeyboardButton(a['label'], **({'url': a['url']} if a.get('url') else {'callback_data': a['callback']}))]
+        rows = [[InlineKeyboardButton(a['label'], style='primary' if a.get('callback','').startswith('x:branch:') else None,
+                                      **({'url': a['url']} if a.get('url') else {'callback_data': a['callback']}))]
                 for a in view.get('actions', [])]
         text = view['text']
         if view.get('request_contact'):

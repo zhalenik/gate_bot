@@ -1,6 +1,6 @@
 {% set is_admin_view = admin_page | default(false) %}
 <header class="app-bar{% if is_admin_view %} full-cabinet-bar{% endif %}{% if client_page | default(false) or centered_brand | default(false) %} app-bar-centered{% endif %}" data-shared-header>
-  {% if client_page | default(false) %}<div class="brand" aria-label="GateBot">{% else %}<a class="brand" href="{{ '/admin/users' if is_admin_view else '/' }}" aria-label="GateBot — главная">{% endif %}
+  {% if client_page | default(false) %}<div class="brand" aria-label="GateBot">{% else %}<a class="brand" href="{{ '/office/login' if office_login else '/admin/users' if is_admin_view else '/' }}" aria-label="GateBot — главная">{% endif %}
     <img src="{{ branding.logo_url if branding is defined else '/static/images/logo.svg' }}" alt="GateBot" width="152" height="36" data-brand-logo>
     {% if is_admin_view %}<span class="brand-scope">{{ 'Все филиалы · Суперадминистратор' if is_super else (admin_branch_name or 'Администратор филиала') }}</span>{% endif %}
   {% if client_page | default(false) %}</div>{% else %}</a>{% endif %}
@@ -27,7 +27,7 @@
       {% if is_super %}<a href="/admin/telephony">Связь</a>{% else %}<a href="/admin/subscription">Подписка</a>{% endif %}
       <a href="/admin/statistics">Статистика</a>
     </div>
-    {% if not is_super %}<a href="/office/?view=mobile">Мобильный кабинет</a>{% endif %}
+    <a href="/office/?view=mobile">Мобильный кабинет</a>
     {% if not is_super %}<a href="/admin/settings#phones">Номера телефонов</a>{% endif %}
     <a href="/admin/client-messages">Переписка с клиентами</a>
     <a href="/admin/client-notices">Рассылка клиентам</a>
@@ -37,7 +37,7 @@
     <a href="/admin/notifications">Мои события</a><a href="/admin/notification-settings">Мои уведомления</a>{% if admin_yclients_enabled | default(true) or admin_sms_enabled %}<a href="/admin/integrations">Интеграции</a>{% endif %}
     {% if is_super %}<a href="/admin/branch-plans">Тарифы филиалов</a><a href="/admin/tariffs">Тарифы</a><a href="/admin/documents">Документы</a><a href="/admin/packages">Пакеты</a><a href="/admin/system-settings">Системные настройки</a><a href="/admin/palette">Цвета и логотип</a><a href="/admin/logs">Журнал событий</a>{% endif %}
     {% if is_super %}<a href="/admin/people">Пользователи</a><a href="/admin/ble-beacons">BLE-метки</a><a href="/admin/feedback">Пожелания и отзывы</a><a href="/admin/service-api">API GateBot</a>{% endif %}
-    {% if is_super %}<a href="/admin/setup-guide">Гид по настройке</a>{% endif %}
+    {% if is_super %}<a href="/admin/api-events">События API</a><a href="/admin/setup-guide">Гид по настройке</a>{% endif %}
     <a href="/admin/change-password">Сменить пароль</a>
     <a href="/admin/help">Помощь</a>
     <form method="POST" action="/admin/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit">Выйти</button></form>

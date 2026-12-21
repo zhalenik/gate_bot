@@ -1,5 +1,5 @@
 {
-  "catalog_version": "5e15c0683f75ac8d120ebb8581be7d04384fdc13f3d1c876c22b72b70659463d",
+  "catalog_version": "56ed02349bd38ed5af3e1e401c60fc52df365cf0237df9070dc0535cd53f9be1",
   "entries": [
     {
       "id": "theme-sidebar-0e4ee20f4ddc",
@@ -452,13 +452,6 @@
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 12,
-          "selector": ".client-pwa-tabs a",
-          "property": "color",
-          "context": ""
-        },
-        {
-          "file": "static/css/client-pwa.css",
           "line": 23,
           "selector": ".client-feedback-footer",
           "property": "color",
@@ -580,6 +573,13 @@
           "file": "static/css/office.css",
           "line": 27,
           "selector": ".office-dismiss",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/office.css",
+          "line": 32,
+          "selector": ".office-menu-items h2",
           "property": "color",
           "context": ""
         },
@@ -1208,6 +1208,13 @@
           "context": ""
         },
         {
+          "file": "static/css/office.css",
+          "line": 35,
+          "selector": ".office-menu-items :is(a[aria-current],a:hover,button:hover)",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/palette.css",
           "line": 9,
           "selector": ".palette-color-card[data-configured=true]",
@@ -1506,13 +1513,6 @@
           "file": "static/css/client-preferences.css",
           "line": 6,
           "selector": ".preference-channel-icon",
-          "property": "background",
-          "context": ""
-        },
-        {
-          "file": "static/css/client-pwa.css",
-          "line": 13,
-          "selector": ".client-pwa-tabs a[aria-current=page]",
           "property": "background",
           "context": ""
         },
@@ -2072,13 +2072,6 @@
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 13,
-          "selector": ".client-pwa-tabs a[aria-current=page]",
-          "property": "color",
-          "context": ""
-        },
-        {
-          "file": "static/css/client-pwa.css",
           "line": 32,
           "selector": "#clientOfflineNotice",
           "property": "color",
@@ -2214,6 +2207,13 @@
           "file": "static/css/proxy-profiles.css",
           "line": 24,
           "selector": "#proxyProfiles dialog",
+          "property": "color",
+          "context": ""
+        },
+        {
+          "file": "static/css/pwa-viewport.css",
+          "line": 6,
+          "selector": ".installed-viewport dialog.pwa-portrait",
           "property": "color",
           "context": ""
         },
@@ -3455,13 +3455,6 @@
         },
         {
           "file": "static/css/client-pwa.css",
-          "line": 11,
-          "selector": ".client-pwa-tabs",
-          "property": "background",
-          "context": ""
-        },
-        {
-          "file": "static/css/client-pwa.css",
           "line": 32,
           "selector": "#clientOfflineNotice",
           "property": "background",
@@ -3545,6 +3538,13 @@
           "context": ""
         },
         {
+          "file": "static/css/office.css",
+          "line": 36,
+          "selector": ".office-menu-items input",
+          "property": "background",
+          "context": ""
+        },
+        {
           "file": "static/css/palette.css",
           "line": 4,
           "selector": ".palette-toolbar",
@@ -3618,6 +3618,20 @@
           "file": "static/css/proxy-profiles.css",
           "line": 24,
           "selector": "#proxyProfiles dialog",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/pwa-viewport.css",
+          "line": 6,
+          "selector": ".installed-viewport dialog.pwa-portrait",
+          "property": "background",
+          "context": ""
+        },
+        {
+          "file": "static/css/pwa-viewport.css",
+          "line": 9,
+          "selector": ".installed-viewport dialog.pwa-portrait::backdrop",
           "property": "background",
           "context": ""
         },
@@ -4183,13 +4197,6 @@
           "context": ""
         },
         {
-          "file": "static/css/client-pwa.css",
-          "line": 11,
-          "selector": ".client-pwa-tabs",
-          "property": "border-top",
-          "context": ""
-        },
-        {
           "file": "static/css/help.css",
           "line": 2,
           "selector": ".help-search input",
@@ -4291,6 +4298,20 @@
           "file": "static/css/office.css",
           "line": 25,
           "selector": ".office-install-hint",
+          "property": "border",
+          "context": ""
+        },
+        {
+          "file": "static/css/office.css",
+          "line": 31,
+          "selector": ".office-menu-items section+section",
+          "property": "border-top",
+          "context": ""
+        },
+        {
+          "file": "static/css/office.css",
+          "line": 36,
+          "selector": ".office-menu-items input",
           "property": "border",
           "context": ""
         },

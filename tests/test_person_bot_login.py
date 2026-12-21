@@ -224,6 +224,12 @@ def test_telegram_main_app_launch_at_root_without_query_id_or_external_sdk(hours
     page.goto(origin+'/#'+fragment)
     expect(page.get_by_role('heading',name='Branch 12',exact=True)).to_be_visible()
     assert page.url.startswith(origin+'/mini/telegram#')
+    page.set_viewport_size({'width': 360, 'height': 780})
+    assert page.locator('#mini-actions').evaluate('''box => {
+        const buttons = [...box.querySelectorAll('button')];
+        return buttons.length > 0 && buttons.every(node =>
+            Math.abs(node.getBoundingClientRect().width - box.getBoundingClientRect().width) <= 1);
+    }''')
     assert not site.calls
     assert site.app.test_client().get('/mini/telegram/').status_code==200
 

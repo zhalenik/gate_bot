@@ -12,7 +12,10 @@ pytestmark=pytest.mark.skipif(os.environ.get('GATEBOT_BROWSER_TESTS')!='1',reaso
 
 
 def mobile(cdp, height=568):
-    cdp.send('Emulation.setDeviceMetricsOverride',{'width':320,'height':height,'deviceScaleFactor':2,'mobile':True})
+    # A portrait device keeps the same orientation even when the keyboard
+    # shrinks its viewport. CDP otherwise reports the host's landscape screen.
+    cdp.send('Emulation.setDeviceMetricsOverride',{'width':320,'height':height,'deviceScaleFactor':2,'mobile':True,
+             'screenOrientation':{'type':'portraitPrimary','angle':0}})
 
 
 def test_statistics_filters_at_320(hours_web,browser_ui):

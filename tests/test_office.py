@@ -8,7 +8,7 @@ from storage import config
 from storage.sql_documents import DocumentStore, migrate_legacy
 from test_identity_product import identities
 from test_pwa_push import subscription
-from test_web_security import web, login, post
+from test_web_security import web, login, post, TEST_PASSWORD
 from test_ui_browser import browser_ui, sign_in
 
 
@@ -25,7 +25,9 @@ def test_office_navigation_login_and_role(web,tmp_path,monkeypatch):
     assert c.get('/office/messages?thread=12').location.endswith('/office/login')
     csrf=login(c,'super')
     assert '/office/telephony' in c.get('/office/').text
-    assert post(c,csrf,'/office/push/state',{}).status_code==403  # no phone linked yet
+    # Migration creates the owner's global identity, even on an older console account.
+    assert identity.web_admin('super')['person_id']
+    assert post(c,csrf,'/office/push/state',{}).status_code==200
     identity.attach_console_account('super','+15550100902')
     assert post(c,csrf,'/office/push/state',{}).status_code==200
     for path in ('/office/service-api','/office/branch-api','/office/logs','/office/telephony'):
@@ -33,6 +35,10 @@ def test_office_navigation_login_and_role(web,tmp_path,monkeypatch):
     assert c.get('/office/billing').location=='/office/branch-plans'
     assert c.get('/office/api/notification-inbox').status_code==404
     assert c.get('/office/branches/123/appearance-preview').status_code==404
+    old=web.app.test_client(); old_csrf=login(old,'tenant-b')
+    assert not identity.web_admin('tenant-b')['person_id']
+    assert old.get('/office/clients').status_code==200
+    assert post(old,old_csrf,'/office/push/state',{}).status_code==403
     c=web.app.test_client(); csrf=login(c,'tenant-a')
     for section in ('clients','billing','new-client','guest','settings','messages','help','notifications'):
         response=c.get('/office/'+section)
@@ -41,6 +47,8 @@ def test_office_navigation_login_and_role(web,tmp_path,monkeypatch):
     for path in ('/office/logs','/office/telephony','/office/branch-plans','/office/service-api'):
         assert c.get(path).status_code==403, path
     assert c.get('/office/branch-api?branch_id=123').status_code==403
+    for action in ('roles','token/revoke'):
+        assert c.post('/office/people/synthetic/'+action, data={'csrf_token':csrf}).status_code==403
     assert c.get('/office/branch-api').status_code==200
     assert c.get('/office/branch').status_code==200
     assert c.get('/office/statistics').status_code==200
@@ -53,6 +61,27 @@ def test_office_navigation_login_and_role(web,tmp_path,monkeypatch):
     assert post(c,csrf,'/office/push/state',{'endpoint':device['endpoint']}).json['connected']
     assert c.post('/office/logout',data={'csrf_token':csrf,'mobile_office':'1'}).location.endswith('/office/login')
     assert not web.module.product_services().pwa.office.settings('tenant-a',device['endpoint'])['connected']
+
+
+def test_office_deep_link_reauthentication_and_full_browser_switch(web,tmp_path,monkeypatch):
+    migrate_legacy(tmp_path,activate=True)
+    monkeypatch.setattr(web.auth,'store',DocumentStore(tmp_path/'admins.json'))
+    mobile = {'Sec-CH-UA-Mobile':'?1'}
+    c = web.app.test_client()
+    assert c.get('/admin/login',headers=mobile).location=='/office/login'
+    assert c.get('/office/messages?thread=synthetic-01').location=='/office/login'
+    assert '/office/recover' in c.get('/office/login').text
+    with c.session_transaction() as state:
+        token = state['csrf_token']
+    logged = c.post('/office/login',data={'csrf_token':token,'username':'super','password':TEST_PASSWORD})
+    assert logged.location=='/office/messages?thread=synthetic-01'
+    assert c.get('/admin/settings?branch_id=12',headers=mobile).location=='/office/branch?branch_id=12'
+    assert c.get('/admin/users?view=desktop',headers=mobile).status_code==200
+    assert c.get('/admin/settings',headers=mobile).status_code==200
+    assert c.get('/office/?view=mobile',headers=mobile).status_code==200
+    assert c.get('/admin/settings',headers=mobile).location=='/office/branch'
+    assert c.post('/office/logout').status_code==403
+    assert not web.calls
 
 
 def test_office_device_event_and_revalidation(identities,monkeypatch):
@@ -176,7 +205,6 @@ def test_full_office_super_navigation_and_orientation(web,tmp_path,monkeypatch,b
     sign_in(page,origin)
     page.set_extra_http_headers({'Sec-CH-UA-Mobile':'?1'})
     page.set_viewport_size({'width':365,'height':742})
-    page.add_init_script("""() => {}""")
     page.add_init_script("""
         Object.defineProperty(navigator,'standalone',{get:()=>true});
         const simulated = Object.assign(new EventTarget(), {
@@ -192,6 +220,7 @@ def test_full_office_super_navigation_and_orientation(web,tmp_path,monkeypatch,b
     assert page.evaluate("window.gateBotOfficeURL('/admin/api/anything')")== '/admin/api/anything'
     assert page.evaluate("window.gateBotOfficeURL('/admin/branches/12/appearance-preview')")== '/admin/branches/12/appearance-preview'
     assert page.evaluate("window.gateBotOfficeURL('/admin/people/abc01?q=1#s')")== '/office/people/abc01?q=1#s'
+    assert page.evaluate("window.gateBotOfficeURL('/admin/people/abc01/roles')")== '/office/people/abc01/roles'
     page.locator('.office-menu summary').click()
     expect(page.locator('[data-office-desktop]')).to_be_hidden()
     page.locator('[data-office-search]').fill('API')

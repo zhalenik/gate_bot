@@ -8,7 +8,7 @@
     try { url = new URL(value, location.href); } catch { return value; }
     if(url.origin !== location.origin || !url.pathname.startsWith('/admin/')) return value;
     const path = url.pathname.slice('/admin/'.length);
-    const dynamicPage = /^people\/[\w-]+$|^documents\/[\w-]+$/.test(path);
+    const dynamicPage = /^people\/[\w-]+(?:\/roles|\/token\/revoke)?$|^documents\/[\w-]+$/.test(path);
     if (!Object.hasOwn(names, path) && !dynamicPage) return value;
     url.pathname = '/office/' + (dynamicPage ? path : names[path]);
     return url.pathname + url.search + url.hash;
@@ -49,7 +49,11 @@
     menu.querySelector('.office-menu-items').scrollTop = 0;
   }
   search?.addEventListener('input', filterMenu);
-  menu?.addEventListener('toggle', () => { if(menu.open){search.value='';filterMenu();} });
+  // The native toggle event can arrive after the first input in the search box.
+  menu?.addEventListener('toggle', () => {
+    if (!menu.open) search.value = '';
+    filterMenu();
+  });
   document.addEventListener('click', event => { if(menu?.open && !menu.contains(event.target)) menu.open=false; });
   document.addEventListener('keydown', event => {
     if(event.key==='Escape' && menu?.open){menu.open=false;menu.querySelector('summary').focus();}

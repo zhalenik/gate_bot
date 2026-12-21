@@ -20,7 +20,8 @@ SCREENS = frozenset({
     'client-notices', 'client-delivery', 'settings', 'invitations', 'statistics', 'change-password',
     'subscription', 'tariffs', 'packages', 'billing-rules', 'integrations', 'branch-api', 'help', 'support',
     'branch-plans', 'documents', 'documents/<kind>', 'system-settings', 'smtp', 'palette', 'logs',
-    'telephony', 'people', 'people/<person_id>', 'ble-beacons', 'feedback', 'service-api',
+    'telephony', 'people', 'people/<person_id>', 'people/<person_id>/roles', 'people/<person_id>/token/revoke',
+    'ble-beacons', 'feedback', 'service-api',
     'service-api/guide', 'api-events', 'setup-guide', 'recover', 'logout',
 })
 

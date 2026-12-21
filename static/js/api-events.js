@@ -120,8 +120,8 @@
   $('Refresh').onclick = () => load();
   $('More').onclick = () => load(true);
   $('Clear').onclick = () => {
-    $('Description').textContent = (state.filtered ? 'По выбранному фильтру' : 'Из журнала') +
-      ' будет удалено событий: ' + state.total + '. Отменить удаление нельзя.';
+    $('Description').textContent = (state.filtered ? 'Событий по фильтру' : 'Всего событий в журнале') +
+      ' — ' + state.total + '. Восстановить записи после удаления не получится.';
     $('Confirmation').showModal();
   };
   $('Cancel').onclick = () => $('Confirmation').close();

@@ -26,9 +26,11 @@ def test_journal_scope_metadata_and_filtered_clear_snapshot(api):
     assert client.get(REVIEWS, headers=header).status_code == 403
     assert client.get(REVIEWS).status_code == 401
     assert client.get(PAGE).status_code == 403
+    assert client.get('/office/api-events').status_code == 403
     assert client.get(EVENTS).status_code == 403
     assert api.web.app.test_client().get(EVENTS).status_code == 401
     assert 'События API' in support.get(PAGE).text
+    assert 'id="journalFilters"' in support.get('/office/api-events').text
     records = support.get(EVENTS)
     values = records.json
     assert values['total'] == 3
